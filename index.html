@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SOXL V1">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SOXL V1</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <b>SOXL V1</b>
+  <nav id="tabs"></nav>
+  <button id="reload" title="새로 고침">↻</button>
+  <button id="gear" title="설정">⚙</button>
+</header>
+<div id="status" class="muted"></div>
+<main id="main"><div class="card muted">불러오는 중…</div></main>
+
+<dialog id="setup">
+  <form id="setupForm">
+    <h2>처음 설정</h2>
+    <p class="muted">이 휴대폰에만 저장됩니다. 저장소·서버로 보내지 않습니다.</p>
+    <label>데이터 주소 (…/exec)
+      <input id="url" type="url" required placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+    </label>
+    <label>비밀키
+      <input id="key" type="password" required autocomplete="off">
+    </label>
+    <div class="row">
+      <button type="button" id="forget" class="ghost">지우기</button>
+      <button type="submit">저장</button>
+    </div>
+    <p id="setupMsg" class="bad"></p>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
