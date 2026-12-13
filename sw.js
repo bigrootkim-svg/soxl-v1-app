@@ -1,5 +1,5 @@
 // 앱 껍데기만 저장(오프라인에서도 열림). 데이터 요청(script.google.com)은 저장하지 않음.
-const CACHE = 'soxl-v1-app-4';
+const CACHE = 'soxl-v1-app-5';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

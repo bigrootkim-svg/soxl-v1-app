@@ -107,6 +107,9 @@ function ago(t) {
   const mins = Math.round((Date.now() - Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5])) / 60000);
   return mins < 1 ? '방금 갱신' : mins < 60 ? mins + '분 전 갱신' : mins < 1440 ? Math.floor(mins / 60) + '시간 전 갱신' : Math.floor(mins / 1440) + '일 전 갱신';
 }
+// 가격 = 소수 둘째 자리, 수량 = X주 (서버가 이미 바꿔 보내도, 예전 형식이어도 같게 보임)
+function P(v) { const n = parseFloat(v); return v === '' || v == null ? '' : isFinite(n) && /^-?[\d.]+$/.test(String(v).trim()) ? n.toFixed(2) : String(v); }
+function Q(v) { if (v === '' || v == null) return ''; const n = parseFloat(v); return isFinite(n) ? (Number.isInteger(n) ? n : n) + '주' : String(v); }
 function num(x) { const n = parseFloat(x); return isFinite(n) ? n : null; }
 
 // 장마감 기준 초 → 읽기 쉬운 시각
@@ -144,7 +147,7 @@ function viewHome() {
     const ords = o ? o.orders.filter((x) => x.acct === a) : [];
     const py = !p ? '' : pyDiff.has(a) ? '<span class="chip s-warn">🐍 다름</span>' : pyOk ? '<span class="chip s-ok">🐍 일치</span>' : '';
     const lines = ords.length ? ords.map((x) => { const k = ST_KIND(x.st);
-      return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(x.qty || '-')}주 @${esc(x.px || '-')}</span><span class="t-${k}">${+x.fqty > 0 ? '체결 ' + (+x.fqty === +x.qty ? '' : esc(x.fqty) + '주 ') + '@' + esc(x.fpx) : esc(x.st)}</span></div>`; }).join('')
+      return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</span><span class="t-${k}">${num(x.fqty) > 0 ? '체결 ' + (num(x.fqty) === num(x.qty) ? '' : esc(Q(x.fqty)) + ' ') + '@' + esc(P(x.fpx)) : esc(x.st)}</span></div>`; }).join('')
       : '<div class="dim small">오늘 주문 없음</div>';
     return `<div class="card acard"><div class="acct-h"><b>${esc(a)}</b><span class="chips">${['bad', 'warn'].includes(w) ? chip(w) : ''}${py}</span></div>${lines}</div>`;
   }).join('');
@@ -173,8 +176,8 @@ function viewOrders() {
   o.orders.forEach((x) => (by[x.acct] = by[x.acct] || []).push(x));
   const cards = Object.keys(by).sort().map((a) => `<div class="card"><div class="acct-h"><b>${esc(a)}</b><span class="dim small">${by[a].length}건</span></div>
     ${by[a].map((x) => `<div class="ord"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span>
-      <div class="ord-m"><b>${esc(x.px || '-')} × ${esc(x.qty || '-')}</b>${x.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
-        <div class="dim small">${+x.fqty > 0 ? '체결 ' + esc(x.fqty) + '주 @ ' + esc(x.fpx) : ''}</div></div>${chip(ST_KIND(x.st), x.st)}</div>`).join('')}</div>`).join('');
+      <div class="ord-m"><b>${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</b>${x.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
+        <div class="dim small">${num(x.fqty) > 0 ? '체결 ' + esc(Q(x.fqty)) + ' @' + esc(P(x.fpx)) : ''}</div></div>${chip(ST_KIND(x.st), x.st)}</div>`).join('')}</div>`).join('');
   const rw = o.runway.length ? `<div class="sec">예수금 여유 <span class="dim">다음 매수 몇 번 가능한지</span></div><div class="card rows">${o.runway.map((r) =>
     `<div class="r"><span>${esc(r.acct)}</span><span><b class="big2">${r.n === '' ? '?' : esc(r.n) + '회'}</b> ${chip(r.st === '충분' ? 'ok' : r.st === '이체 권장' ? 'warn' : r.st === '부족' ? 'bad' : 'skip', r.st)}</span></div>`).join('')}</div>` : '';
   return `<div class="cols"><div><div class="sec">${esc(o.title)} <span class="dim">${esc(String(o.updated).replace(/^\d{4}-/, '').replace(/:\d\d KST$/, ''))}</span></div>
@@ -211,8 +214,8 @@ function viewPy() {
   const k = kind(p.code);
   const keyed = p.tabs.filter((t) => t.src === 'BROKER_T105'), rest = p.tabs.filter((t) => t.src !== 'BROKER_T105');
   const card = (t) => `<div class="card tabc"><div class="h"><span>${esc(t.tab.replace(/SOXL$/, ''))}</span>${t.src === 'BROKER_T105' ? '<span class="chip s-ok">실계좌</span>' : '<span class="chip s-skip">시트 보유</span>'}</div>
-    <div class="ln"><span>매수</span><b>${t.bp ? esc(t.bp) + ' × ' + esc(t.bq) : '–'}</b></div>
-    <div class="ln"><span>매도</span><b>${t.sp ? esc(t.sp) + ' × ' + esc(t.sq) : '–'}</b></div></div>`;
+    <div class="ln"><span>매수</span><b>${t.bp ? esc(Q(t.bq)) + ' @' + esc(P(t.bp)) : '–'}</b></div>
+    <div class="ln"><span>매도</span><b>${t.sp ? esc(Q(t.sq)) + ' @' + esc(P(t.sp)) : '–'}</b></div></div>`;
   const hero = `<div class="card hero c-${k}">
     <div class="state"><span class="dot"></span>${k === 'ok' ? '시트와 일치' : k === 'bad' ? '시트와 다름' : esc(p.code)}</div>
     <div class="when">파이썬이 따로 계산한 주문 vs 시트 주문 · 주문은 시트 값으로 나감</div>
@@ -220,7 +223,7 @@ function viewPy() {
       <div class="kpi"><small>다른 칸</small><b class="${+p.diffs ? 't-bad' : 't-ok'}">${esc(p.diffs || 0)}</b></div>
       <div class="kpi"><small>설정 차이</small><b class="${+p.drift ? 't-warn' : 't-ok'}">${esc(p.drift || 0)}</b></div></div></div>`;
   const diffs = p.diffRows.length ? `<div class="sec">다른 칸</div><div class="card"><div class="diff"><div class="dim">계좌·항목</div><div class="dim">시트</div><div class="dim">파이썬</div>${
-    p.diffRows.slice(0, 40).map((d) => `<div>${esc(d.acct)} ${esc(d.side === 'BUY' ? '매수' : '매도')} ${esc(/px/.test(d.field) ? '가격' : '수량')}</div><div>${esc(d.sheet || '빈칸')}</div><div class="t-warn">${esc(d.py)}</div>`).join('')}</div></div>` : '';
+    p.diffRows.slice(0, 40).map((d) => `<div>${esc(d.acct)} ${esc(d.side === 'BUY' ? '매수' : '매도')} ${esc(/px/.test(d.field) ? '가격' : '수량')}</div><div>${esc((/px/.test(d.field) ? P : Q)(d.sheet) || '빈칸')}</div><div class="t-warn">${esc((/px/.test(d.field) ? P : Q)(d.py))}</div>`).join('')}</div></div>` : '';
   return `<div class="cols"><div>${hero}${diffs}</div><div><div class="sec">실계좌</div><div class="grid2">${keyed.map(card).join('')}</div>
     <div class="sec">나머지 계좌 (모의)</div><div class="grid2">${rest.map(card).join('')}</div></div></div>`;
 }
@@ -254,7 +257,7 @@ function viewHist() {
   const closeSec = pts.length ? `<div class="sec">종가 차이 <span class="dim">장마감 직후 확정값 − 공식 종가</span></div><div class="card">${closeChart(cl)}
     <div class="dim small">최대 ${mx.pct > 0 ? '+' : ''}${esc(mx.pct.toFixed(2))}% (${esc(mx.day.slice(5))})${seen != null ? ` · 공식값 반영 평균 약 ${seen}분` : ''}</div>
     <details class="more"><summary>날짜별 보기</summary><div class="diff cl"><div class="dim">날짜</div><div class="dim">확정 → 공식</div><div class="dim">차이</div>${pts.slice(0, 20).map((x) =>
-      `<div>${esc(x.day.slice(5))}</div><div>${esc(x.conf || '-')} → ${esc(x.off || '-')}</div><div class="${Math.abs(x.pct) >= 0.5 ? 't-bad' : Math.abs(x.pct) >= 0.2 ? 't-warn' : 't-ok'}">${(x.pct > 0 ? '+' : '') + x.pct.toFixed(2) + '%'}</div>`).join('')}</div></details></div>` : '';
+      `<div>${esc(x.day.slice(5))}</div><div>${esc(P(x.conf) || '-')} → ${esc(P(x.off) || '-')}</div><div class="${Math.abs(x.pct) >= 0.5 ? 't-bad' : Math.abs(x.pct) >= 0.2 ? 't-warn' : 't-ok'}">${(x.pct > 0 ? '+' : '') + x.pct.toFixed(2) + '%'}</div>`).join('')}</div></details></div>` : '';
   const list = `<details class="more"><summary>날짜별 자세히 (${h.length}일)</summary><div class="hrows">${h.map((r) => {
     const [k, l] = OVERALL[r.overall] || [K(r.overall), r.overall];
     return `<div class="hrow"><span class="d">${esc(r.day.slice(5))}</span><div class="chips">${chip(k, l)}${c(r.loc, 'LOC ' + (r.loc === 'OK' ? '전송' : r.loc === 'BLOCKED' ? '차단' : r.loc))}${c(r.shadow, '시트대조')}${c(r.py, '파이썬')}</div></div>`;
