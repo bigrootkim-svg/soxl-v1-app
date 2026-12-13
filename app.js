@@ -147,7 +147,7 @@ function viewHome() {
     const ords = o ? o.orders.filter((x) => x.acct === a) : [];
     const py = !p ? '' : pyDiff.has(a) ? '<span class="chip s-warn">🐍 다름</span>' : pyOk ? '<span class="chip s-ok">🐍 일치</span>' : '';
     const lines = ords.length ? ords.map((x) => { const k = ST_KIND(x.st);
-      return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</span><span class="t-${k}">${num(x.fqty) > 0 ? '체결 ' + (num(x.fqty) === num(x.qty) ? '' : esc(Q(x.fqty)) + ' ') + '@' + esc(P(x.fpx)) : esc(x.st)}</span></div>`; }).join('')
+      return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</span><span class="t-${k}">${num(x.fqty) > 0 ? '체결 ' + esc(Q(x.fqty)) + ' @' + esc(P(x.fpx)) : esc(x.st)}</span></div>`; }).join('')
       : '<div class="dim small">오늘 주문 없음</div>';
     return `<div class="card acard"><div class="acct-h"><b>${esc(a)}</b><span class="chips">${['bad', 'warn'].includes(w) ? chip(w) : ''}${py}</span></div>${lines}</div>`;
   }).join('');
@@ -189,7 +189,7 @@ function closeChart(c) {
   const W = 320, H = 120, pad = 18, max = Math.max(0.3, ...pts.map((p) => Math.abs(p.pct)));
   const bw = (W - pad * 2) / pts.length, mid = H / 2;
   const bars = pts.map((p, i) => { const h = Math.abs(p.pct) / max * (mid - 12); const y = p.pct >= 0 ? mid - h : mid;
-    return `<rect x="${(pad + i * bw + bw * 0.15).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="2" class="${p.pct >= 0 ? 'bar-up' : 'bar-dn'}"><title>${esc(p.day)} ${p.pct}%</title></rect>`; }).join('');
+    return `<rect x="${(pad + i * bw + bw * 0.15).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="2" class="${p.pct >= 0 ? 'bar-up' : 'bar-dn'}"><title>${esc(p.day)} ${(p.pct > 0 ? '+' : '') + p.pct.toFixed(2)}%</title></rect>`; }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="확정값과 공식 종가 차이">
     <line x1="${pad}" x2="${W - pad}" y1="${mid}" y2="${mid}" class="axis"/>${bars}
     <text x="${pad}" y="11" class="lbl">+${max.toFixed(2)}%</text><text x="${pad}" y="${H - 3}" class="lbl">−${max.toFixed(2)}%</text></svg>`;
@@ -268,7 +268,7 @@ function viewHist() {
 function raw(tab) {
   const rows = (data.tabs[tab] || []).filter((r) => !blank(r));
   if (!rows.length) return '<div class="empty">아직 내용이 없습니다</div>';
-  return `<div class="card scroll"><table class="raw">${rows.map((r) => '<tr>' + r.map((x) => `<td>${esc(x)}</td>`).join('') + '</tr>').join('')}</table></div>`;
+  return `<div class="card scroll"><table class="raw">${rows.map((r) => '<tr>' + r.map((x) => `<td>${esc(/^-?\d+\.\d{3,}$/.test(String(x)) ? P(x) : x)}</td>`).join('') + '</tr>').join('')}</table></div>`;
 }
 
 const VIEWS = { home: viewHome, ord: viewOrders, acct: viewAccounts, py: viewPy, hist: viewHist };
