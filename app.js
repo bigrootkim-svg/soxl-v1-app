@@ -39,6 +39,8 @@ function parseSummary(rows) {
   if (!rows || rows.length < 2) return null;
   const head = rows[1] || [];
   const s = { updated: (rows[0] || [])[7] || '', day: head[1], overall: head[3], orders: head[5], mode: head[7], stages: [], accounts: {} };
+  const nx = rows[2] || [];
+  if (nx[0] === '다음 사전점검') { s.next = nx[1]; s.phase = nx[3]; }
   sections(rows.slice(2)).forEach((sec) => {
     const h = sec[0][0];
     if (h === '단계') sec.slice(1).forEach((r) => s.stages.push({ name: r[0], state: r[1], code: r[2], start: num(r[3]), end: num(r[4]) }));
@@ -59,6 +61,29 @@ function parsePy(rows) {
 function parseHist(rows) {
   if (!rows || rows.length < 2 || rows[0][0] !== '날짜') return null;
   return rows.slice(1).filter((r) => !blank(r)).map((r) => ({ day: r[0], overall: r[1], loc: r[2], shadow: r[3], ind: r[4], py: r[5] }));
+}
+function parseOrders(rows) {
+  if (!rows || rows.length < 2) return null;
+  const o = { title: (rows[0] || [])[0] || '', updated: (rows[0] || [])[7] || '', orders: [], runway: [] };
+  sections(rows.slice(1)).forEach((sec) => {
+    if (sec[0][0] === '계좌' && sec[0][1] === '방향') sec.slice(1).forEach((r) => { if (r[1]) o.orders.push({ acct: r[0], side: r[1], kind: r[2], px: r[3], qty: r[4], fpx: r[5], fqty: r[6], st: r[7] }); else o.note = r[0]; });
+    if (sec[0][0] === '계좌' && sec[0][1] === '다음 매수 가능 회차') sec.slice(1).forEach((r) => { if (r[2]) o.runway.push({ acct: r[0], n: r[1], st: r[2] }); });
+  });
+  return o;
+}
+function parseClose(rows) {
+  if (!rows || rows.length < 3 || rows[1][0] !== '날짜') return null;
+  return rows.slice(2).filter((r) => !blank(r) && /^\d{4}-/.test(r[0])).map((r) => ({ day: r[0], conf: r[1], off: r[2], pct: num(r[3]), seen: num(r[4]) }));
+}
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+function nextText(t) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(String(t || ''));
+  if (!m) return '';
+  const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]);
+  const mins = Math.round((at - Date.now()) / 60000);
+  const wd = WD[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  const left = mins <= 0 ? '진행 중이거나 지남' : mins < 60 ? mins + '분 후' : mins < 2880 ? Math.floor(mins / 60) + '시간 ' + (mins % 60) + '분 후' : Math.round(mins / 1440) + '일 후';
+  return `${+m[2]}/${+m[3]}(${wd}) ${m[4]}:${m[5]} · ${left}`;
 }
 function num(x) { const n = parseFloat(x); return isFinite(n) ? n : null; }
 
@@ -82,7 +107,8 @@ function viewHome() {
   const pyk = p ? kind(p.code) : 'skip';
   const hero = `<div class="card hero c-${ok}">
     <div class="state"><span class="dot"></span>${esc(olabel)}</div>
-    <div class="when">NY 세션 ${esc(s.day)} · 갱신 ${esc(s.updated)}</div>
+    <div class="when">NY 세션 ${esc(s.day)} · ${esc(s.phase || '게시')} ${esc(String(s.updated).replace(/^\d{4}-/, '').replace(/:\d\d KST$/, ''))}</div>
+    ${s.next ? `<div class="next">⏭ 다음 사전점검 <b>${esc(nextText(s.next))}</b></div>` : ''}
     <div class="kpis">
       <div class="kpi"><small>실주문</small><b>${esc(s.orders || 0)}건</b></div>
       <div class="kpi"><small>매수 방식</small><b>${esc(s.mode || '-')}</b></div>
@@ -109,6 +135,32 @@ function viewHome() {
   return `<div class="cols"><div>${hero}${alerts}${acc}${roles}</div><div>${tl}</div></div>`;
 }
 
+const ST_KIND = (t) => /^체결$/.test(t) ? 'ok' : /일부/.test(t) ? 'warn' : /미체결|안 보냄|모의/.test(t) ? 'skip' : /전송됨/.test(t) ? 'lock' : /불명|실패|거부|못 찾음/.test(t) ? 'bad' : 'skip';
+function viewOrders() {
+  const o = parseOrders(data.tabs['주문']);
+  if (!o) return '<div class="empty">주문 기록이 아직 없습니다<br><span class="dim">서버 RC168 설치 뒤 생깁니다</span></div>';
+  const by = {};
+  o.orders.forEach((x) => (by[x.acct] = by[x.acct] || []).push(x));
+  const cards = Object.keys(by).sort().map((a) => `<div class="card"><div class="acct-h"><b>${esc(a)}</b><span class="dim small">${by[a].length}건</span></div>
+    ${by[a].map((x) => `<div class="ord"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span>
+      <div class="ord-m"><b>${esc(x.px || '-')} × ${esc(x.qty || '-')}</b>${x.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
+        <div class="dim small">${+x.fqty > 0 ? '체결 ' + esc(x.fqty) + '주 @ ' + esc(x.fpx) : ''}</div></div>${chip(ST_KIND(x.st), x.st)}</div>`).join('')}</div>`).join('');
+  const rw = o.runway.length ? `<div class="sec">예수금 여유 <span class="dim">다음 매수 몇 번 가능한지</span></div><div class="card rows">${o.runway.map((r) =>
+    `<div class="r"><span>${esc(r.acct)}</span><span><b class="big2">${r.n === '' ? '?' : esc(r.n) + '회'}</b> ${chip(r.st === '충분' ? 'ok' : r.st === '이체 권장' ? 'warn' : r.st === '부족' ? 'bad' : 'skip', r.st)}</span></div>`).join('')}</div>` : '';
+  return `<div class="cols"><div><div class="sec">${esc(o.title)} <span class="dim">${esc(String(o.updated).replace(/^\d{4}-/, '').replace(/:\d\d KST$/, ''))}</span></div>
+    ${cards || `<div class="card empty">${esc(o.note || '주문 없음')}</div>`}</div><div>${rw}</div></div>`;
+}
+function closeChart(c) {
+  const pts = c.filter((x) => x.pct != null).slice(0, 20).reverse();
+  if (!pts.length) return '';
+  const W = 320, H = 120, pad = 18, max = Math.max(0.3, ...pts.map((p) => Math.abs(p.pct)));
+  const bw = (W - pad * 2) / pts.length, mid = H / 2;
+  const bars = pts.map((p, i) => { const h = Math.abs(p.pct) / max * (mid - 12); const y = p.pct >= 0 ? mid - h : mid;
+    return `<rect x="${(pad + i * bw + bw * 0.15).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="2" class="${p.pct >= 0 ? 'bar-up' : 'bar-dn'}"><title>${esc(p.day)} ${p.pct}%</title></rect>`; }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="확정값과 공식 종가 차이">
+    <line x1="${pad}" x2="${W - pad}" y1="${mid}" y2="${mid}" class="axis"/>${bars}
+    <text x="${pad}" y="11" class="lbl">+${max.toFixed(2)}%</text><text x="${pad}" y="${H - 3}" class="lbl">−${max.toFixed(2)}%</text></svg>`;
+}
 function viewAccounts() {
   const s = parseSummary(data.tabs['요약']);
   if (!s) return raw('요약');
@@ -147,18 +199,23 @@ function viewHist() {
   const h = parseHist(data.tabs['기록']);
   if (!h) return raw('기록');
   const c = (v, t) => v ? chip(kind(v), t) : '';
-  return `<div class="sec">최근 세션</div><div class="card"><div class="hrows">${h.map((r) => {
+  const cl = parseClose(data.tabs['종가']);
+  const closeSec = cl && cl.length ? `<div class="sec">종가 비교 <span class="dim">장마감 직후 확정값 − 공식 종가</span></div><div class="card">${closeChart(cl)}
+    <div class="diff cl"><div class="dim">날짜</div><div class="dim">확정 → 공식</div><div class="dim">차이</div>${cl.slice(0, 10).map((x) =>
+      `<div>${esc(x.day.slice(5))}</div><div>${esc(x.conf || '-')} → ${esc(x.off || '-')}</div><div class="${x.pct == null ? 'dim' : Math.abs(x.pct) >= 0.5 ? 't-bad' : Math.abs(x.pct) >= 0.2 ? 't-warn' : 't-ok'}">${x.pct == null ? '-' : (x.pct > 0 ? '+' : '') + x.pct + '%'}</div>`).join('')}</div></div>` : '';
+  return `<div class="cols"><div><div class="sec">최근 세션</div><div class="card"><div class="hrows">${h.map((r) => {
     const [k, l] = OVERALL[r.overall] || [kind(r.overall), r.overall];
     return `<div class="hrow"><span class="d">${esc(r.day.slice(5))}</span><div class="chips">${chip(k, l)}${c(r.loc, 'LOC ' + (r.loc === 'OK' ? '전송' : r.loc === 'BLOCKED' ? '차단' : r.loc))}${c(r.shadow, '시트대조')}${c(r.py, '파이썬')}</div></div>`;
-  }).join('')}</div></div>`;
+  }).join('')}</div></div></div><div>${closeSec}</div></div>`;
 }
 
 function raw(tab) {
   const rows = (data.tabs[tab] || []).filter((r) => !blank(r));
+  if (!rows.length) return '<div class="empty">아직 내용이 없습니다</div>';
   return `<div class="card scroll"><table class="raw">${rows.map((r) => '<tr>' + r.map((x) => `<td>${esc(x)}</td>`).join('') + '</tr>').join('')}</table></div>`;
 }
 
-const VIEWS = { home: viewHome, acct: viewAccounts, py: viewPy, hist: viewHist };
+const VIEWS = { home: viewHome, ord: viewOrders, acct: viewAccounts, py: viewPy, hist: viewHist };
 function render() {
   document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
   if (!data || !data.tabs) { $('main').innerHTML = '<div class="empty">아직 받은 데이터가 없습니다<br><br>⚙에서 연결을 설정하세요</div>'; return; }
