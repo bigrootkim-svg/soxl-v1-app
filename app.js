@@ -14,8 +14,11 @@ const blank = (r) => !r || !r.some((x) => x !== '' && x != null);
 
 // ---------- 상태 분류 ----------
 function kindRow(state, code) { return /^NO_|NOT_APPLICABLE|SELL_FILLED_TODAY/.test(String(code || '')) && !/실패|FAILED|UNKNOWN/.test(String(state)) ? 'skip' : kind(state); }
+const KW = { '정상': 'ok', '주의': 'warn', '차단': 'bad', '잠김': 'lock', '해당 없음': 'skip', '대기': 'wait', '기록 없음': 'wait' };
+const K = (w) => KW[w] || kind(w);
 function kind(v) {
   v = String(v || '');
+  if (KW[v]) return KW[v];
   if (/^(성공|OK|SHADOW_MATCH|PY_MATCH|IND_MATCH|COMPUTED)$/.test(v)) return 'ok';
   if (/잠김|_LOCKED|^LOCKED/.test(v)) return 'lock';
   if (/아님|해당 없음|SKIPPED|^$/.test(v)) return 'skip';
@@ -23,10 +26,10 @@ function kind(v) {
   if (/BLOCKED|WARN|차단|대기/.test(v)) return 'warn';
   return 'skip';
 }
-const ICON = { ok: '✓', bad: '!', warn: '•', lock: '🔒', skip: '–' };
-const LABEL = { ok: '정상', bad: '확인 필요', warn: '주의', lock: '잠김', skip: '해당 없음' };
+const ICON = { ok: '✓', bad: '!', warn: '•', lock: '🔒', skip: '–', wait: '·' };
+const LABEL = { ok: '정상', bad: '차단', warn: '주의', lock: '잠김', skip: '해당 없음', wait: '대기' };
 const chip = (k, t) => `<span class="chip s-${k}">${esc(t || LABEL[k])}</span>`;
-const OVERALL = { OK: ['ok', '정상 운용'], WARN: ['warn', '주의'], ALERT: ['bad', '확인 필요'], BLOCKED: ['warn', '차단 있음'] };
+const OVERALL = { OK: ['ok', '정상'], WARN: ['warn', '주의'], ALERT: ['bad', '차단'], BLOCKED: ['warn', '주의'], NONE: ['wait', '대기'] };
 
 // ---------- 대시보드 시트 해석 (서버 RC165 형식, 실패하면 원본 표로) ----------
 function sections(rows) {
@@ -38,13 +41,26 @@ function sections(rows) {
 function parseSummary(rows) {
   if (!rows || rows.length < 2) return null;
   const head = rows[1] || [];
-  const s = { updated: (rows[0] || [])[7] || '', day: head[1], overall: head[3], orders: head[5], mode: head[7], stages: [], accounts: {} };
-  const nx = rows[2] || [];
-  if (nx[0] === '다음 사전점검') { s.next = nx[1]; s.phase = nx[3]; }
+  const s = { updated: (rows[0] || [])[7] || '', day: head[1], overall: head[3], orders: head[5], mode: head[7], stages: [], accounts: {}, phases: [] };
+  rows.forEach((r) => {
+    if (!r) return;
+    if (r[0] === '다음 사전점검') { s.next = r[1]; s.phase = r[3]; }
+    if (r[0] === '오늘') { s.hk = r[1]; s.htext = r[2]; }
+    if (r[0] === '진행') for (let i = 1; i + 1 < r.length; i += 2) if (r[i]) s.phases.push({ label: r[i], kind: K(r[i + 1]), word: r[i + 1] });
+    if (r[0] === '파이썬 연속 일치') { s.streak = num(r[1]); s.target = num(r[3]); }
+  });
   sections(rows.slice(2)).forEach((sec) => {
-    const h = sec[0][0];
-    if (h === '단계') sec.slice(1).forEach((r) => s.stages.push({ name: r[0], state: r[1], code: r[2], start: num(r[3]), end: num(r[4]) }));
-    if (h === '계좌별') sec.slice(1).forEach((r) => { (s.accounts[r[1]] = s.accounts[r[1]] || []).push({ stage: r[0], state: r[2], code: r[3] }); });
+    const h = sec[0].map((x) => String(x || '')); const at = (re, d) => { const i = h.findIndex((x) => re.test(x)); return i < 0 ? d : i; };
+    if (h[0] === '단계') {
+      const ik = h.indexOf('상태'), ist = at(/^결과$/, 1), ic = at(/^코드$/, 2), is = at(/^시작/, 3), ie = at(/^끝/, 4), ir = h.indexOf('사유');
+      sec.slice(1).forEach((r) => s.stages.push({ name: r[0], kind: ik < 0 ? kind(r[ist]) : K(r[ik]), state: r[ist], code: r[ic],
+        start: num(r[is]), end: num(r[ie]), reason: ir < 0 ? '' : r[ir] }));
+    }
+    if (h[0] === '계좌별') {
+      const ik = h.indexOf('상태'), ist = at(/^결과$/, 2), ic = at(/^코드$/, 3), ir = h.indexOf('사유');
+      sec.slice(1).forEach((r) => { (s.accounts[r[1]] = s.accounts[r[1]] || []).push({ stage: r[0], kind: ik < 0 ? kindRow(r[ist], r[ic]) : K(r[ik]),
+        state: r[ist], code: r[ic], reason: ir < 0 ? '' : r[ir] }); });
+    }
   });
   return s.stages.length ? s : null;
 }
@@ -85,6 +101,12 @@ function nextText(t) {
   const left = mins <= 0 ? '진행 중이거나 지남' : mins < 60 ? mins + '분 후' : mins < 2880 ? Math.floor(mins / 60) + '시간 ' + (mins % 60) + '분 후' : Math.round(mins / 1440) + '일 후';
   return `${+m[2]}/${+m[3]}(${wd}) ${m[4]}:${m[5]} · ${left}`;
 }
+function ago(t) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(String(t || ''));
+  if (!m) return '';
+  const mins = Math.round((Date.now() - Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5])) / 60000);
+  return mins < 1 ? '방금 갱신' : mins < 60 ? mins + '분 전 갱신' : mins < 1440 ? Math.floor(mins / 60) + '시간 전 갱신' : Math.floor(mins / 1440) + '일 전 갱신';
+}
 function num(x) { const n = parseFloat(x); return isFinite(n) ? n : null; }
 
 // 장마감 기준 초 → 읽기 쉬운 시각
@@ -100,39 +122,47 @@ const STAGE_HIDE = /^애프터 (수식|조건|중복|지정가|주문번호)/;
 
 // ---------- 화면 ----------
 function viewHome() {
-  const s = parseSummary(data.tabs['요약']); const p = parsePy(data.tabs['파이썬대조']);
+  const s = parseSummary(data.tabs['요약']); const p = parsePy(data.tabs['파이썬대조']); const o = parseOrders(data.tabs['주문']);
   if (!s) return raw('요약');
-  const [ok, olabel] = OVERALL[s.overall] || [kind(s.overall), s.overall];
-  const bad = s.stages.filter((x) => kind(x.state) === 'bad');
-  const pyk = p ? kind(p.code) : 'skip';
-  const hero = `<div class="card hero c-${ok}">
-    <div class="state"><span class="dot"></span>${esc(olabel)}</div>
-    <div class="when">NY 세션 ${esc(s.day)} · ${esc(s.phase || '게시')} ${esc(String(s.updated).replace(/^\d{4}-/, '').replace(/:\d\d KST$/, ''))}</div>
-    ${s.next ? `<div class="next">⏭ 다음 사전점검 <b>${esc(nextText(s.next))}</b></div>` : ''}
-    <div class="kpis">
-      <div class="kpi"><small>실주문</small><b>${esc(s.orders || 0)}건</b></div>
-      <div class="kpi"><small>매수 방식</small><b>${esc(s.mode || '-')}</b></div>
-      <div class="kpi"><small>파이썬</small><b class="t-${pyk}">${pyk === 'ok' ? '일치' : pyk === 'bad' ? '다름' : '-'}</b></div>
-      <div class="kpi"><small>확인 필요</small><b class="${bad.length ? 't-bad' : 't-ok'}">${bad.length}개</b></div>
-    </div></div>`;
-  const alerts = bad.length ? `<div class="card"><div class="sec sec0">확인 필요한 단계</div>${bad.map((b) =>
-    `<div class="rows"><div class="r"><span>${esc(SHORT(b.name))}</span><span class="t-bad">${esc(b.state)}</span></div></div><div class="dim small">${esc(b.code)}</div>`).join('')}</div>` : '';
-  const main = s.stages.filter((x) => !STAGE_HIDE.test(x.name)), hidden = s.stages.filter((x) => STAGE_HIDE.test(x.name));
-  const li = (x) => { const k = kind(x.state); return `<li class="s-${k}"><span class="ic">${ICON[k]}</span>
-      <div><div class="nm">${esc(SHORT(x.name))}</div>${k === 'ok' ? '' : `<div class="cd"><span class="t-${k}">${esc(x.state)}</span> · ${esc(x.code)}</div>`}</div>
+  const [ok0, olabel] = OVERALL[s.overall] || [kind(s.overall), s.overall];
+  const hk = s.hk ? K(s.hk) : ok0;
+  const problems = s.stages.filter((x) => x.kind === 'bad' || x.kind === 'warn');
+  const band = `<div class="card hero c-${hk}">
+    <div class="state"><span class="dot"></span>${esc(s.hk || olabel)}</div>
+    <div class="headline">${esc(s.htext || '')}</div>
+    <div class="when">NY ${esc(s.day)} · ${esc(s.phase || '게시')} · <b>${esc(ago(s.updated))}</b></div>
+    ${s.next ? `<div class="next">⏭ 다음 사전점검 <b>${esc(nextText(s.next))}</b></div>` : ''}</div>`;
+  const prog = s.phases.length ? `<div class="prog">${s.phases.map((x) => `<div class="seg s-${x.kind}"><i></i><span>${esc(x.label)}</span><small>${esc(x.word)}</small></div>`).join('')}</div>` : '';
+  const alerts = problems.length ? `<div class="card c-bad-l"><div class="sec sec0">확인할 것</div>${problems.map((b) =>
+    `<div class="alert"><span class="chip s-${b.kind}">${esc(LABEL[b.kind])}</span><div><b>${esc(SHORT(b.name))}</b><div class="dim small">${esc(b.reason || b.code || '')}</div></div></div>`).join('')}</div>` : '';
+  // 계좌 카드: 주문 + 파이썬 일치 + 계좌 상태
+  const names = [...new Set([...Object.keys(s.accounts), ...(o ? o.orders.map((x) => x.acct) : [])])].filter(Boolean).sort();
+  const pyDiff = new Set(p ? p.diffRows.map((d) => d.acct) : []);
+  const pyOk = p && kind(p.code) === 'ok';
+  const acards = names.map((a) => {
+    const w = (s.accounts[a] || []).map((r) => r.kind).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
+    const ords = o ? o.orders.filter((x) => x.acct === a) : [];
+    const py = !p ? '' : pyDiff.has(a) ? '<span class="chip s-warn">🐍 다름</span>' : pyOk ? '<span class="chip s-ok">🐍 일치</span>' : '';
+    const lines = ords.length ? ords.map((x) => { const k = ST_KIND(x.st);
+      return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(x.qty || '-')}주 @${esc(x.px || '-')}</span><span class="t-${k}">${+x.fqty > 0 ? '체결 ' + (+x.fqty === +x.qty ? '' : esc(x.fqty) + '주 ') + '@' + esc(x.fpx) : esc(x.st)}</span></div>`; }).join('')
+      : '<div class="dim small">오늘 주문 없음</div>';
+    return `<div class="card acard"><div class="acct-h"><b>${esc(a)}</b><span class="chips">${['bad', 'warn'].includes(w) ? chip(w) : ''}${py}</span></div>${lines}</div>`;
+  }).join('');
+  const streak = s.streak != null ? s.streak : (p ? (+p.streak || 0) : 0), target = s.target || 28;
+  const pct = Math.max(0, Math.min(100, Math.round(streak / target * 100)));
+  const gauge = `<div class="card"><div class="gl"><span>파이썬 전환까지 연속 일치</span><b>${esc(streak)} / ${esc(target)}일</b></div>
+    <div class="gauge"><i class="w${Math.round(pct / 5) * 5}"></i></div><div class="dim tiny">매일 시트 주문과 파이썬 계산이 같으면 1일씩 늘어납니다. 기준을 채우면 전환을 검토합니다.</div></div>`;
+  const main = s.stages.filter((x) => !STAGE_HIDE.test(x.name) && x.kind !== 'wait'), hidden = s.stages.filter((x) => STAGE_HIDE.test(x.name) || x.kind === 'wait');
+  const li = (x) => { const k = x.kind; return `<li class="s-${k}"><span class="ic">${ICON[k]}</span>
+      <div><div class="nm">${esc(SHORT(x.name))}</div>${['ok', 'wait'].includes(k) ? '' : `<div class="cd"><span class="t-${k}">${esc(LABEL[k])}</span> · ${esc(x.reason || x.code)}</div>`}</div>
       <div class="tm"><b>${esc(rel(x.end))}</b>${esc(dur(x.start, x.end))}</div></li>`; };
   const tl = `<div class="sec">단계 <span class="dim">장마감 기준 끝난 시각</span></div><div class="card"><ul class="tl">${main.map(li).join('')}</ul>
-    ${hidden.length ? `<details class="more"><summary>애프터 단계 ${hidden.length}개 보기</summary><ul class="tl">${hidden.map(li).join('')}</ul></details>` : ''}</div>`;
-  const accts = Object.keys(s.accounts).map((a) => {
-    const w = s.accounts[a].map((r) => kindRow(r.state, r.code)).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
-    return `<div class="r"><span>${esc(a)}</span><span>${chip(w)}</span></div>`; }).join('');
-  const streak = p ? (+p.streak || 0) : 0;
+    ${hidden.length ? `<details class="more"><summary>애프터·대기 단계 ${hidden.length}개 보기</summary><ul class="tl">${hidden.map(li).join('')}</ul></details>` : ''}</div>`;
   const roles = `<div class="sec">운용 구조 <span class="dim">지금 → 최종</span></div><div class="card rows">
-    <div class="r"><span>주문 계산</span><span><b>구글 시트</b><div class="dim tiny">파이썬 검증 중 · 연속 일치 ${streak}일</div></span></div>
+    <div class="r"><span>주문 계산</span><span><b>구글 시트</b><div class="dim tiny">파이썬은 검증 중 → 나중에 주문 담당</div></span></div>
     <div class="r"><span>알림·조작</span><span><b>텔레그램</b><div class="dim tiny">/order · /mode · /refresh</div></span></div>
-    <div class="r"><span>상세 보기</span><span><b>이 앱</b><div class="dim tiny">하루 1번 10:07쯤 갱신</div></span></div></div>`;
-  const acc = accts ? `<div class="sec">계좌 <span class="dim">자세히는 계좌 탭</span></div><div class="card rows">${accts}</div>` : '';
-  return `<div class="cols"><div>${hero}${alerts}${acc}${roles}</div><div>${tl}</div></div>`;
+    <div class="r"><span>상세 보기</span><span><b>이 앱 · 대시보드</b><div class="dim tiny">장마감 직후 · 10:07쯤 갱신</div></span></div></div>`;
+  return `<div class="cols"><div>${band}${prog}${alerts}${acards ? `<div class="sec">계좌 <span class="dim">${esc(s.mode ? '매수 방식 ' + s.mode : '')}</span></div>${acards}` : ''}${gauge}</div><div>${tl}${roles}</div></div>`;
 }
 
 const ST_KIND = (t) => /^체결$/.test(t) ? 'ok' : /일부/.test(t) ? 'warn' : /미체결|안 보냄|모의/.test(t) ? 'skip' : /전송됨/.test(t) ? 'lock' : /불명|실패|거부|못 찾음/.test(t) ? 'bad' : 'skip';
@@ -167,13 +197,13 @@ function viewAccounts() {
   const names = Object.keys(s.accounts);
   if (!names.length) return '<div class="empty">계좌별 기록이 없습니다</div>';
   const cards = names.map((a) => {
-    const rows = s.accounts[a]; const worst = rows.map((r) => kindRow(r.state, r.code)).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
+    const rows = s.accounts[a]; const worst = rows.map((r) => r.kind).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
     return `<div class="card"><div class="acct-h"><b>${esc(a)}</b>${chip(worst)}</div>
-      <div class="rows mt8">${rows.map((r) => `<div class="r"><span>${esc(SHORT(r.stage))}</span><span>${chip(kindRow(r.state, r.code), kindRow(r.state, r.code) === 'skip' ? '해당 없음' : r.state)}<div class="dim tiny">${esc(r.code)}</div></span></div>`).join('')}</div></div>`;
+      <div class="rows mt8">${rows.map((r) => `<div class="r"><span>${esc(SHORT(r.stage))}</span><span>${chip(r.kind)}${['ok', 'wait'].includes(r.kind) ? '' : `<div class="dim tiny">${esc(r.reason || r.code)}</div>`}</span></div>`).join('')}</div></div>`;
   }).join('');
   return `<div class="sec">계좌별 결과 <span class="dim">NY ${esc(s.day)}</span></div><div class="acct-grid">${cards}</div>`;
 }
-function rank(k) { return { bad: 4, warn: 3, lock: 2, ok: 1, skip: 0 }[k] || 0; }
+function rank(k) { return { bad: 5, warn: 4, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
 
 function viewPy() {
   const p = parsePy(data.tabs['파이썬대조']);
@@ -195,18 +225,41 @@ function viewPy() {
     <div class="sec">나머지 계좌 (모의)</div><div class="grid2">${rest.map(card).join('')}</div></div></div>`;
 }
 
+function calendar(h) {
+  const by = {}; h.forEach((r) => { by[r.day] = r; });
+  const months = [...new Set(h.map((r) => r.day.slice(0, 7)))].sort().reverse().slice(0, 2);
+  return months.map((ym) => {
+    const [y, m] = ym.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    let cells = '', first = true;
+    for (let d = 1; d <= last; d++) {
+      const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); if (wd === 0 || wd === 6) continue;
+      if (first) { cells += '<span class="cal-e"></span>'.repeat(wd - 1); first = false; }
+      const key = `${ym}-${String(d).padStart(2, '0')}`, r = by[key];
+      const k = r ? (OVERALL[r.overall] || [K(r.overall)])[0] : 'none';
+      cells += `<span class="cal-d s-${k}" title="${esc(key)} ${esc(r ? r.overall : '기록 없음')}">${d}</span>`;
+    }
+    return `<div class="cal-m">${y}년 ${m}월</div><div class="cal"><b>월</b><b>화</b><b>수</b><b>목</b><b>금</b>${cells}</div>`;
+  }).join('');
+}
 function viewHist() {
   const h = parseHist(data.tabs['기록']);
   if (!h) return raw('기록');
   const c = (v, t) => v ? chip(kind(v), t) : '';
   const cl = parseClose(data.tabs['종가']);
-  const closeSec = cl && cl.length ? `<div class="sec">종가 비교 <span class="dim">장마감 직후 확정값 − 공식 종가</span></div><div class="card">${closeChart(cl)}
-    <div class="diff cl"><div class="dim">날짜</div><div class="dim">확정 → 공식</div><div class="dim">차이</div>${cl.slice(0, 10).map((x) =>
-      `<div>${esc(x.day.slice(5))}</div><div>${esc(x.conf || '-')} → ${esc(x.off || '-')}</div><div class="${x.pct == null ? 'dim' : Math.abs(x.pct) >= 0.5 ? 't-bad' : Math.abs(x.pct) >= 0.2 ? 't-warn' : 't-ok'}">${x.pct == null ? '-' : (x.pct > 0 ? '+' : '') + x.pct + '%'}</div>`).join('')}</div></div>` : '';
-  return `<div class="cols"><div><div class="sec">최근 세션</div><div class="card"><div class="hrows">${h.map((r) => {
-    const [k, l] = OVERALL[r.overall] || [kind(r.overall), r.overall];
+  const cnt = { ok: 0, warn: 0, bad: 0, lock: 0 }; h.forEach((r) => { const k = (OVERALL[r.overall] || [K(r.overall)])[0]; if (k in cnt) cnt[k]++; });
+  const legend = `<div class="legend"><span class="s-ok"><i></i>정상 ${cnt.ok}</span><span class="s-warn"><i></i>주의 ${cnt.warn}</span><span class="s-bad"><i></i>차단 ${cnt.bad}</span><span class="s-lock"><i></i>잠김 ${cnt.lock}</span><span class="s-none"><i></i>기록 없음</span></div>`;
+  const pts = cl ? cl.filter((x) => x.pct != null) : [];
+  const mx = pts.length ? pts.reduce((a, x) => Math.abs(x.pct) > Math.abs(a.pct) ? x : a) : null;
+  const avgSeen = pts.filter((x) => x.seen != null); const seen = avgSeen.length ? Math.round(avgSeen.reduce((a, x) => a + x.seen, 0) / avgSeen.length / 60) : null;
+  const closeSec = pts.length ? `<div class="sec">종가 차이 <span class="dim">장마감 직후 확정값 − 공식 종가</span></div><div class="card">${closeChart(cl)}
+    <div class="dim small">최대 ${mx.pct > 0 ? '+' : ''}${esc(mx.pct.toFixed(2))}% (${esc(mx.day.slice(5))})${seen != null ? ` · 공식값 반영 평균 약 ${seen}분` : ''}</div>
+    <details class="more"><summary>날짜별 보기</summary><div class="diff cl"><div class="dim">날짜</div><div class="dim">확정 → 공식</div><div class="dim">차이</div>${pts.slice(0, 20).map((x) =>
+      `<div>${esc(x.day.slice(5))}</div><div>${esc(x.conf || '-')} → ${esc(x.off || '-')}</div><div class="${Math.abs(x.pct) >= 0.5 ? 't-bad' : Math.abs(x.pct) >= 0.2 ? 't-warn' : 't-ok'}">${(x.pct > 0 ? '+' : '') + x.pct.toFixed(2) + '%'}</div>`).join('')}</div></details></div>` : '';
+  const list = `<details class="more"><summary>날짜별 자세히 (${h.length}일)</summary><div class="hrows">${h.map((r) => {
+    const [k, l] = OVERALL[r.overall] || [K(r.overall), r.overall];
     return `<div class="hrow"><span class="d">${esc(r.day.slice(5))}</span><div class="chips">${chip(k, l)}${c(r.loc, 'LOC ' + (r.loc === 'OK' ? '전송' : r.loc === 'BLOCKED' ? '차단' : r.loc))}${c(r.shadow, '시트대조')}${c(r.py, '파이썬')}</div></div>`;
-  }).join('')}</div></div></div><div>${closeSec}</div></div>`;
+  }).join('')}</div></details>`;
+  return `<div class="cols"><div><div class="sec">세션 달력 <span class="dim">평일만</span></div><div class="card">${calendar(h)}${legend}${list}</div></div><div>${closeSec}</div></div>`;
 }
 
 function raw(tab) {
