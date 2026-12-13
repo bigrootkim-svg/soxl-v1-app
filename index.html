@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#0b1020">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SOXL V1">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,19 +16,26 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <b>SOXL V1</b>
-  <nav id="tabs"></nav>
-  <button id="reload" title="새로 고침">↻</button>
-  <button id="gear" title="설정">⚙</button>
+<header class="top">
+  <div class="brand"><span class="logo"></span><div><b>SOXL V1</b><small id="sub">대시보드</small></div></div>
+  <div class="actions">
+    <button id="reload" class="icon" aria-label="새로 고침">↻</button>
+    <button id="gear" class="icon" aria-label="설정">⚙</button>
+  </div>
 </header>
-<div id="status" class="muted"></div>
-<main id="main"><div class="card muted">불러오는 중…</div></main>
+<div id="banner" class="banner" hidden></div>
+<main id="main"><div class="skeleton"></div><div class="skeleton"></div></main>
+<nav class="tabbar" id="tabbar">
+  <button data-v="home" class="on"><span>◉</span>오늘</button>
+  <button data-v="acct"><span>▤</span>계좌</button>
+  <button data-v="py"><span>π</span>파이썬</button>
+  <button data-v="hist"><span>☰</span>기록</button>
+</nav>
 
 <dialog id="setup">
   <form id="setupForm">
-    <h2>처음 설정</h2>
-    <p class="muted">이 휴대폰에만 저장됩니다. 저장소·서버로 보내지 않습니다.</p>
+    <h2>연결 설정</h2>
+    <p class="muted">이 기기에만 저장됩니다. 저장소·서버로 보내지 않습니다.</p>
     <label>데이터 주소 (…/exec)
       <input id="url" type="url" required placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
     </label>
@@ -36,10 +43,11 @@
       <input id="key" type="password" required autocomplete="off">
     </label>
     <div class="row">
-      <button type="button" id="forget" class="ghost">지우기</button>
-      <button type="submit">저장</button>
+      <button type="button" id="forget" class="ghost">모두 지우기</button>
+      <button type="button" id="cancel" class="ghost">닫기</button>
+      <button type="submit" class="primary">저장</button>
     </div>
-    <p id="setupMsg" class="bad"></p>
+    <p id="setupMsg" class="t-bad"></p>
   </form>
 </dialog>
 <script src="app.js"></script>
