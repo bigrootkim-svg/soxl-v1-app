@@ -1,6 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+const APP_VER = 'v12.15a';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 const $ = (id) => document.getElementById(id);
@@ -44,7 +45,7 @@ function parseSummary(rows) {
   const s = { updated: (rows[0] || [])[7] || '', day: head[1], overall: head[3], orders: head[5], mode: head[7], stages: [], accounts: {}, phases: [] };
   rows.forEach((r) => {
     if (!r) return;
-    if (r[0] === '다음 사전점검') { s.next = r[1]; s.phase = r[3]; }
+    if (r[0] === '다음 사전점검') { s.next = r[1]; s.phase = r[3]; if (r[4] === '서버') s.server = r[5]; }
     if (r[0] === '오늘') { s.hk = r[1]; s.htext = r[2]; }
     if (r[0] === '진행') for (let i = 1; i + 1 < r.length; i += 2) if (r[i]) s.phases.push({ label: r[i], kind: K(r[i + 1]), word: r[i + 1] });
     if (r[0] === '파이썬 연속 일치') { s.streak = num(r[1]); s.target = num(r[3]); }
@@ -305,7 +306,14 @@ function raw(tab) {
 }
 
 const VIEWS = { home: viewHome, ord: viewOrders, acct: viewAccounts, py: viewPy, strat: viewStrat, hist: viewHist };
+function showVer() {
+  let srv = ''; try { srv = String((parseSummary(data.tabs['요약']) || {}).server || ''); } catch (e) { srv = ''; }
+  const el = $('ver'); el.textContent = APP_VER + (srv ? ' · ' + srv.replace(/\?$/, '') : '');
+  el.classList.toggle('warn', srv.endsWith('?'));
+  el.title = srv.endsWith('?') ? '서버 실행기 신호가 없거나 오래됨' : '앱 판 · 서버 버전';
+}
 function render() {
+  try { showVer(); } catch (e) { /* 표시만 */ }
   document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
   if (!data || !data.tabs) { $('main').innerHTML = '<div class="empty">아직 받은 데이터가 없습니다<br><br>⚙에서 연결을 설정하세요</div>'; return; }
   try { $('main').innerHTML = VIEWS[view](); } catch (e) { $('main').innerHTML = raw('요약'); }
