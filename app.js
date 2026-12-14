@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15c';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.15d';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 const $ = (id) => document.getElementById(id);
@@ -162,7 +162,7 @@ function viewHome() {
     <div class="state"><span class="dot"></span>${esc(s.hk || olabel)}</div>
     <div class="headline">${esc(s.htext || '')}</div>
     <div class="when">${esc(sessionText(s.day))}</div>
-    <div class="when">${esc(s.phase || '게시')} · <b>${esc(ago(s.updated))}</b></div>
+    <div class="when"><b>${esc(ago(s.updated))}</b></div>
     ${s.next ? `<div class="next">⏭ 다음 사전점검 <b>${esc(nextText(s.next))}</b></div>` : ''}</div>`;
   const prog = s.phases.length ? `<div class="prog">${s.phases.map((x) => `<div class="seg s-${x.kind}"><i></i><span>${esc(x.label)}</span><small>${esc(x.word)}</small></div>`).join('')}</div>` : '';
   const alerts = problems.length ? `<div class="card c-bad-l"><div class="sec sec0">확인할 것</div>${problems.map((b) =>
