@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15b';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.15c';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 const $ = (id) => document.getElementById(id);
@@ -93,13 +93,40 @@ function parseClose(rows) {
   return rows.slice(2).filter((r) => !blank(r) && /^\d{4}-/.test(r[0])).map((r) => ({ day: r[0], conf: r[1], off: r[2], pct: num(r[3]), seen: num(r[4]) }));
 }
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
+// 미국 조기 마감일(NY 13:00, V1 거래일 달력과 같음). 그 밖의 날은 NY 16:00 마감.
+const EARLY_CLOSE = { '2026-11-27': 13, '2026-12-24': 13, '2027-11-26': 13 };
+function nyOffsetH(y, mo, d) {   // 그날 NY 정오의 UTC 차이(시간): 겨울 -5, 서머타임 -4
+  try {
+    const t = new Date(Date.UTC(y, mo - 1, d, 17));
+    const h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(t);
+    return h - 17;
+  } catch (e) { return -5; }
+}
+function closeUtcMs(day) {      // 'YYYY-MM-DD'(NY 세션일) → 장마감 UTC ms
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''));
+  if (!m) return null;
+  const h = EARLY_CLOSE[day] || 16;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], h - nyOffsetH(+m[1], +m[2], +m[3]));
+}
+function kstParts(ms) { const t = new Date(ms + 9 * 3600e3); return { mo: t.getUTCMonth() + 1, d: t.getUTCDate(), wd: WD[t.getUTCDay()], hh: String(t.getUTCHours()).padStart(2, '0'), mi: String(t.getUTCMinutes()).padStart(2, '0'), ss: String(t.getUTCSeconds()).padStart(2, '0') }; }
+function sessionText(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''));
+  if (!m) return 'NY ' + (day || '');
+  const ny = WD[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  const k = kstParts(closeUtcMs(day));
+  return `NY ${+m[2]}/${+m[3]}(${ny}) 세션 · 한국 ${k.mo}/${k.d}(${k.wd}) ${k.hh}:${k.mi} 마감${EARLY_CLOSE[day] ? ' (조기 마감)' : ''}`;
+}
+function clockAt(day, s) {      // 장마감 기준 초 → 한국 시각 HH:MM:SS
+  const c = closeUtcMs(day); if (c == null || s == null) return '';
+  const k = kstParts(c + s * 1000); return `${k.hh}:${k.mi}:${k.ss}`;
+}
 function nextText(t) {
   const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(String(t || ''));
   if (!m) return '';
   const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]);
   const mins = Math.round((at - Date.now()) / 60000);
   const wd = WD[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
-  const left = mins <= 0 ? '진행 중이거나 지남' : mins < 60 ? mins + '분 후' : mins < 2880 ? Math.floor(mins / 60) + '시간 ' + (mins % 60) + '분 후' : Math.round(mins / 1440) + '일 후';
+  const left = mins <= 0 ? (mins > -15 ? '지금 진행 중' : '지남 · 다음 게시 때 새 시각이 나옵니다') : mins < 60 ? mins + '분 후' : mins < 2880 ? Math.floor(mins / 60) + '시간 ' + (mins % 60) + '분 후' : Math.round(mins / 1440) + '일 후';
   return `${+m[2]}/${+m[3]}(${wd}) ${m[4]}:${m[5]} · ${left}`;
 }
 function ago(t) {
@@ -134,7 +161,8 @@ function viewHome() {
   const band = `<div class="card hero c-${hk}">
     <div class="state"><span class="dot"></span>${esc(s.hk || olabel)}</div>
     <div class="headline">${esc(s.htext || '')}</div>
-    <div class="when">NY ${esc(s.day)} · ${esc(s.phase || '게시')} · <b>${esc(ago(s.updated))}</b></div>
+    <div class="when">${esc(sessionText(s.day))}</div>
+    <div class="when">${esc(s.phase || '게시')} · <b>${esc(ago(s.updated))}</b></div>
     ${s.next ? `<div class="next">⏭ 다음 사전점검 <b>${esc(nextText(s.next))}</b></div>` : ''}</div>`;
   const prog = s.phases.length ? `<div class="prog">${s.phases.map((x) => `<div class="seg s-${x.kind}"><i></i><span>${esc(x.label)}</span><small>${esc(x.word)}</small></div>`).join('')}</div>` : '';
   const alerts = problems.length ? `<div class="card c-bad-l"><div class="sec sec0">확인할 것</div>${problems.map((b) =>
@@ -159,8 +187,8 @@ function viewHome() {
   const main = s.stages.filter((x) => !STAGE_HIDE.test(x.name) && x.kind !== 'wait'), hidden = s.stages.filter((x) => STAGE_HIDE.test(x.name) || x.kind === 'wait');
   const li = (x) => { const k = x.kind; return `<li class="s-${k}"><span class="ic">${ICON[k]}</span>
       <div><div class="nm">${esc(SHORT(x.name))}</div>${['ok', 'wait'].includes(k) ? '' : `<div class="cd"><span class="t-${k}">${esc(LABEL[k])}</span> · ${esc(x.reason || x.code)}</div>`}</div>
-      <div class="tm"><b>${esc(rel(x.end))}</b>${esc(dur(x.start, x.end))}</div></li>`; };
-  const tl = `<div class="sec">단계 <span class="dim">장마감 기준 끝난 시각</span></div><div class="card"><ul class="tl">${main.map(li).join('')}</ul>
+      <div class="tm"><b>${esc(clockAt(s.day, x.end) || rel(x.end))}</b>${esc([clockAt(s.day, x.end) ? rel(x.end) : '', dur(x.start, x.end)].filter(Boolean).join(' · '))}</div></li>`; };
+  const tl = `<div class="sec">단계 <span class="dim">끝난 시각(한국) · 장마감 기준</span></div><div class="card"><ul class="tl">${main.map(li).join('')}</ul>
     ${hidden.length ? `<details class="more"><summary>애프터·대기 단계 ${hidden.length}개 보기</summary><ul class="tl">${hidden.map(li).join('')}</ul></details>` : ''}</div>`;
   const roles = `<div class="sec">운용 구조 <span class="dim">지금 → 최종</span></div><div class="card rows">
     <div class="r"><span>주문 계산</span><span><b>구글 시트</b><div class="dim tiny">파이썬은 검증 중 → 나중에 주문 담당</div></span></div>
@@ -172,7 +200,7 @@ function viewHome() {
 const ST_KIND = (t) => /^체결$/.test(t) ? 'ok' : /일부/.test(t) ? 'warn' : /미체결|안 보냄|모의/.test(t) ? 'skip' : /전송됨/.test(t) ? 'lock' : /불명|실패|거부|못 찾음/.test(t) ? 'bad' : 'skip';
 function viewOrders() {
   const o = parseOrders(data.tabs['주문']);
-  if (!o) return '<div class="empty">주문 기록이 아직 없습니다<br><span class="dim">서버 RC168 설치 뒤 생깁니다</span></div>';
+  if (!o) return '<div class="empty">오늘 주문 기록이 아직 없습니다<br><span class="dim">장마감 직후 게시되면 나옵니다</span></div>';
   const by = {};
   o.orders.forEach((x) => (by[x.acct] = by[x.acct] || []).push(x));
   const cards = Object.keys(by).sort().map((a) => `<div class="card"><div class="acct-h"><b>${esc(a)}</b><span class="dim small">${by[a].length}건</span></div>
@@ -205,10 +233,17 @@ function viewAccounts() {
     return `<div class="card"><div class="acct-h"><b>${esc(a)}</b>${chip(worst)}</div>
       <div class="rows mt8">${rows.map((r) => `<div class="r"><span>${esc(SHORT(r.stage))}</span><span>${chip(r.kind)}${['ok', 'wait'].includes(r.kind) ? '' : `<div class="dim tiny">${esc(r.reason || r.code)}</div>`}</span></div>`).join('')}</div></div>`;
   }).join('');
-  return `<div class="sec">계좌별 결과 <span class="dim">NY ${esc(s.day)}</span></div><div class="acct-grid">${cards}</div>`;
+  return `<div class="sec">계좌별 결과 <span class="dim">${esc(sessionText(s.day))}</span></div><div class="acct-grid">${cards}</div>`;
 }
 function rank(k) { return { bad: 5, warn: 4, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
 
+function pyWord(c) {
+  c = String(c || '');
+  if (!c || /NOT_RUN|NO_|NONE|PENDING|WAIT|SKIP/.test(c)) return '아직 비교 전';
+  if (/FAIL|ERROR|TIMEOUT|UNAVAIL/.test(c)) return '비교 실패 — 다음 장마감 전에 다시 비교합니다';
+  if (/DRIFT/.test(c)) return '설정이 시트와 다름';
+  return '확인 중';
+}
 function viewPy() {
   const p = parsePy(data.tabs['파이썬대조']);
   if (!p) return raw('파이썬대조');
@@ -218,7 +253,7 @@ function viewPy() {
     <div class="ln"><span>매수</span><b>${t.bp ? esc(Q(t.bq)) + ' @' + esc(P(t.bp)) : '–'}</b></div>
     <div class="ln"><span>매도</span><b>${t.sp ? esc(Q(t.sq)) + ' @' + esc(P(t.sp)) : '–'}</b></div></div>`;
   const hero = `<div class="card hero c-${k}">
-    <div class="state"><span class="dot"></span>${k === 'ok' ? '시트와 일치' : k === 'bad' ? '시트와 다름' : esc(p.code)}</div>
+    <div class="state"><span class="dot"></span>${k === 'ok' ? '시트와 일치' : k === 'bad' ? '시트와 다름' : esc(pyWord(p.code))}</div>
     <div class="when">파이썬이 따로 계산한 주문 vs 시트 주문 · 주문은 시트 값으로 나감</div>
     <div class="kpis"><div class="kpi"><small>연속 일치</small><b>${esc(p.streak || 0)}일</b></div>
       <div class="kpi"><small>다른 칸</small><b class="${+p.diffs ? 't-bad' : 't-ok'}">${esc(p.diffs || 0)}</b></div>
@@ -261,7 +296,7 @@ function parseStrat(rows) {
 }
 function viewStrat() {
   const o = parseStrat(data.tabs['전략설정']);
-  if (!o) return `<div class="empty">전략 조건값이 아직 없습니다<br><br>서버를 RC172 이상으로 설치하고 대시보드를 한 번 게시하면 나타납니다</div>`;
+  if (!o) return `<div class="empty">전략 조건값을 아직 받지 못했습니다<br><br><span class="dim">대시보드가 다음에 게시되면 나옵니다</span></div>`;
   if (o.none) return `<div class="empty">${esc(o.none)}</div>`;
   const hero = `<div class="card hero c-${o.drift ? 'warn' : 'ok'}">
     <div class="state"><span class="dot"></span>${o.drift ? '오늘 시트와 ' + esc(o.drift) + '곳 다름' : '오늘 시트와 같음'}</div>
@@ -284,7 +319,7 @@ function viewHist() {
   const c = (v, t) => v ? chip(kind(v), t) : '';
   const cl = parseClose(data.tabs['종가']);
   const cnt = { ok: 0, warn: 0, bad: 0, lock: 0 }; h.forEach((r) => { const k = (OVERALL[r.overall] || [K(r.overall)])[0]; if (k in cnt) cnt[k]++; });
-  const legend = `<div class="legend"><span class="s-ok"><i></i>정상 ${cnt.ok}</span><span class="s-warn"><i></i>주의 ${cnt.warn}</span><span class="s-bad"><i></i>차단 ${cnt.bad}</span><span class="s-lock"><i></i>잠김 ${cnt.lock}</span><span class="s-none"><i></i>기록 없음</span></div>`;
+  const legend = `<div class="legend"><span class="s-ok"><i></i>정상 ${cnt.ok}</span><span class="s-warn"><i></i>주의 ${cnt.warn}</span><span class="s-bad"><i></i>차단 ${cnt.bad}</span><span class="s-lock"><i></i>잠김 ${cnt.lock}</span><span class="s-none"><i></i>기록 없음</span></div><div class="dim tiny">잠김 = 일부러 꺼 둔 기능(애프터 매수 등)이라 문제가 아닙니다.</div>`;
   const pts = cl ? cl.filter((x) => x.pct != null) : [];
   const mx = pts.length ? pts.reduce((a, x) => Math.abs(x.pct) > Math.abs(a.pct) ? x : a) : null;
   const avgSeen = pts.filter((x) => x.seen != null); const seen = avgSeen.length ? Math.round(avgSeen.reduce((a, x) => a + x.seen, 0) / avgSeen.length / 60) : null;
@@ -332,12 +367,12 @@ async function load() {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key }),
     });
     const j = await r.json();
-    if (!j.ok) { banner(j.error === 'KEY' ? '비밀키가 맞지 않습니다 — ⚙에서 다시 입력하세요' : '데이터 오류', true); return; }
+    if (!j.ok) { banner(j.error === 'KEY' ? '비밀키가 맞지 않습니다 — ⚙에서 다시 입력하세요' : '대시보드를 읽지 못했습니다 — 잠시 뒤 ↻를 눌러 보세요', true); return; }
     data = j; ls(LS.cache, JSON.stringify(j)); banner('');
-    sub('받은 시각 ' + new Date(j.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }));
+    sub('대시보드');
     render();
   } catch (e) {
-    banner(data ? '연결 실패 — 마지막으로 받은 화면입니다' : '연결 실패 — 인터넷 연결을 확인하세요', !data);
+    banner(data ? '연결이 안 됩니다 — 마지막으로 받은 화면입니다. 잠시 뒤 ↻' : '연결이 안 됩니다 — 인터넷 연결을 확인한 뒤 ↻를 눌러 보세요', !data);
   } finally { $('reload').classList.remove('spin'); }
 }
 
@@ -362,5 +397,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 view = VIEWS[ls(LS.view)] ? ls(LS.view) : 'home';
 try { const c = JSON.parse(ls(LS.cache) || 'null'); if (c && c.tabs) { data = c; sub('마지막 받은 화면'); } } catch (e) {}
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+}
 load();
