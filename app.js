@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15a';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.15b';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,7 @@ const blank = (r) => !r || !r.some((x) => x !== '' && x != null);
 
 // ---------- 상태 분류 ----------
 function kindRow(state, code) { return /^NO_|NOT_APPLICABLE|SELL_FILLED_TODAY/.test(String(code || '')) && !/실패|FAILED|UNKNOWN/.test(String(state)) ? 'skip' : kind(state); }
-const KW = { '정상': 'ok', '주의': 'warn', '차단': 'bad', '잠김': 'lock', '해당 없음': 'skip', '대기': 'wait', '기록 없음': 'wait' };
+const KW = { '정상': 'ok', '주의': 'warn', '차단': 'bad', '잠김': 'lock', '해당 없음': 'skip', '대기': 'wait', '시작 전': 'wait', '기록 없음': 'wait' };
 const K = (w) => KW[w] || kind(w);
 function kind(v) {
   v = String(v || '');
