@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15d';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.15e';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,7 @@ const blank = (r) => !r || !r.some((x) => x !== '' && x != null);
 
 // ---------- 상태 분류 ----------
 function kindRow(state, code) { return /^NO_|NOT_APPLICABLE|SELL_FILLED_TODAY/.test(String(code || '')) && !/실패|FAILED|UNKNOWN/.test(String(state)) ? 'skip' : kind(state); }
-const KW = { '정상': 'ok', '주의': 'warn', '차단': 'bad', '잠김': 'lock', '해당 없음': 'skip', '대기': 'wait', '시작 전': 'wait', '기록 없음': 'wait' };
+const KW = { '정상': 'ok', '주의': 'warn', '차단': 'bad', '잠김': 'lock', '해당 없음': 'skip', '대기': 'wait', '진행 중': 'run', '시작 전': 'wait', '기록 없음': 'wait' };
 const K = (w) => KW[w] || kind(w);
 function kind(v) {
   v = String(v || '');
@@ -235,7 +235,7 @@ function viewAccounts() {
   }).join('');
   return `<div class="sec">계좌별 결과 <span class="dim">${esc(sessionText(s.day))}</span></div><div class="acct-grid">${cards}</div>`;
 }
-function rank(k) { return { bad: 5, warn: 4, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
+function rank(k) { return { bad: 5, warn: 4, run: 3.5, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
 
 function pyWord(c) {
   c = String(c || '');
@@ -284,13 +284,13 @@ function parseStrat(rows) {
   if (!rows || rows.length < 2) return null;
   const o = { updated: (rows[0] || [])[7] || '', now: '', later: '', hash: '', drift: 0, items: [], mult: [], tabs: [], diffs: [], hidden: '' };
   if (rows[1]) { o.now = rows[1][1] || ''; o.later = rows[1][3] || ''; }
-  rows.forEach((r) => { if (r && r[0] === '확정 설정') { o.hash = r[1]; o.drift = num(r[5]) || 0; } if (r && /^확정 설정 없음/.test(r[0] || '')) o.none = r[0]; });
+  rows.forEach((r) => { if (r && (r[0] === '오늘 쓴 설정' || r[0] === '확정 설정')) { o.hash = r[1]; o.used = r[3]; o.drift = num(r[5]) || 0; } if (r && /^(확정 설정|설정 기록) 없음/.test(r[0] || '')) o.none = r[0]; });
   sections(rows.slice(2)).forEach((sec) => {
     const h = sec[0];
     if (h[0] === '구분') sec.slice(1).forEach((r) => o.items.push({ g: r[0], label: r[1], cell: r[2], ib: r[3], ta: r[4], note: r[5] }));
     if (h[0] === '분할 배수') sec.slice(1).forEach((r) => o.mult.push({ n: r[1], ib: r[3], ta: r[4] }));
     if (h[0] === '계좌별 탭') sec.slice(1).forEach((r) => o.tabs.push({ name: r[1], start: r[2], diff: r[3] }));
-    if (h[0] === '오늘 시트와 다른 곳') sec.slice(1).forEach((r) => { if (r[2]) o.diffs.push({ tab: r[1], cell: r[2], conf: r[3], sheet: r[4] }); else if (r[1]) o.hidden = r[1]; });
+    if (h[0] === '오늘 시트와 다른 곳' || h[0] === '전날과 바뀐 곳') sec.slice(1).forEach((r) => { if (r[2]) o.diffs.push({ tab: r[1], cell: r[2], conf: r[3], sheet: r[4] }); else if (r[1]) o.hidden = r[1]; });
   });
   return o;
 }
@@ -299,17 +299,17 @@ function viewStrat() {
   if (!o) return `<div class="empty">전략 조건값을 아직 받지 못했습니다<br><br><span class="dim">대시보드가 다음에 게시되면 나옵니다</span></div>`;
   if (o.none) return `<div class="empty">${esc(o.none)}</div>`;
   const hero = `<div class="card hero c-${o.drift ? 'warn' : 'ok'}">
-    <div class="state"><span class="dot"></span>${o.drift ? '오늘 시트와 ' + esc(o.drift) + '곳 다름' : '오늘 시트와 같음'}</div>
+    <div class="state"><span class="dot"></span>${o.drift ? '전날과 ' + esc(o.drift) + '곳 바뀜' : '전날과 같음'}</div>
     <div class="note2 mt8"><span>지금</span><b>${esc(o.now)}</b><span>전환 뒤</span><b>${esc(o.later)}</b></div>
-    <div class="when">확정 설정 ${esc(o.hash || '-')} · ${esc(ago(o.updated))}</div></div>`;
+    <div class="when">장마감 전 시트 설정${o.used ? ' · ' + esc(o.used) + ' 세션' : ''} · ${esc(ago(o.updated))}</div></div>`;
   const groups = [...new Set(o.items.map((x) => x.g))];
   const grp = groups.map((g) => `<div class="sec">${esc(g)}</div><div class="card"><div class="sg"><div class="h">항목</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${o.items.filter((x) => x.g === g).map((x) =>
     `<div>${esc(x.label)}<span class="c">${esc(x.cell)}</span></div><div class="v">${esc(x.ib || '–')}</div><div class="v">${esc(x.ta || '–')}</div>${x.note ? `<div class="n">${esc(x.note)}</div>` : ''}`).join('')}</div></div>`).join('');
   const mult = o.mult.length ? `<div class="sec">분할 배수</div><div class="card"><div class="sg"><div class="h">회차</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${o.mult.map((m) =>
     `<div>${esc(m.n)}</div><div class="v">${esc(m.ib || '–')}</div><div class="v">${esc(m.ta || '–')}</div>`).join('')}</div></div>` : '';
   const tabs = o.tabs.length ? `<div class="sec">계좌별 탭</div><div class="card rows">${o.tabs.map((t) =>
-    `<div class="r"><span>${esc(t.name)}<div class="dim tiny">시작 ${esc(t.start || '-')}</div></span><span>${chip(t.diff === '같음' ? 'ok' : 'warn', t.diff)}</span></div>`).join('')}</div>` : '';
-  const diffs = o.diffs.length || o.hidden ? `<div class="sec">오늘 시트와 다른 곳</div><div class="card"><div class="sg"><div class="h">탭·칸</div><div class="h v">확정</div><div class="h v">오늘 시트</div>${o.diffs.map((d) =>
+    `<div class="r"><span>${esc(t.name)}<div class="dim tiny">시작 ${esc(t.start || '-')}</div></span><span>${chip(t.diff === '같음' ? 'ok' : 'warn', t.diff === '같음' ? '같음' : t.diff + ' 바뀜')}</span></div>`).join('')}</div>` : '';
+  const diffs = o.diffs.length || o.hidden ? `<div class="sec">전날과 바뀐 곳</div><div class="card"><div class="sg"><div class="h">탭·칸</div><div class="h v">전날</div><div class="h v">오늘</div>${o.diffs.map((d) =>
     `<div>${esc(d.tab)} <span class="c">${esc(d.cell)}</span></div><div class="v">${esc(d.conf)}</div><div class="v t-warn">${esc(d.sheet)}</div>`).join('')}${o.hidden ? `<div class="n">${esc(o.hidden)}</div>` : ''}</div></div>` : '';
   return `<div class="cols"><div>${hero}${grp.split('<div class="sec">매도</div>')[0]}</div><div>${'<div class="sec">매도</div>' + (grp.split('<div class="sec">매도</div>')[1] || '')}${mult}${tabs}${diffs}</div></div>`;
 }

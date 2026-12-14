@@ -185,3 +185,5 @@ input:focus{outline:2px solid var(--accent);outline-offset:0}
 .note2 b{color:var(--fg);font-weight:600}
 .ver{display:inline-block;margin-left:6px;font-size:11px;font-weight:500;letter-spacing:0;padding:2px 7px;border-radius:999px;background:#23314a;color:#9cc2ff;border:.5px solid #34507c;vertical-align:2px}
 .ver.warn{background:#3a2c12;color:#f3c66b;border-color:#7a5a1c}
+/* v12.15e: running stage */
+.s-run{--bg-ic:rgba(96,165,250,.14);--fg-ic:var(--accent)}.t-run{color:var(--accent)}.c-run{--c:var(--accent)}
