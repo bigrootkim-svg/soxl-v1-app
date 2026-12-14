@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15e';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.15f';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 const $ = (id) => document.getElementById(id);
@@ -280,38 +280,75 @@ function calendar(h) {
     return `<div class="cal-m">${y}년 ${m}월</div><div class="cal"><b>월</b><b>화</b><b>수</b><b>목</b><b>금</b>${cells}</div>`;
   }).join('');
 }
-function parseStrat(rows) {
-  if (!rows || rows.length < 2) return null;
-  const o = { updated: (rows[0] || [])[7] || '', now: '', later: '', hash: '', drift: 0, items: [], mult: [], tabs: [], diffs: [], hidden: '' };
-  if (rows[1]) { o.now = rows[1][1] || ''; o.later = rows[1][3] || ''; }
-  rows.forEach((r) => { if (r && (r[0] === '오늘 쓴 설정' || r[0] === '확정 설정')) { o.hash = r[1]; o.used = r[3]; o.drift = num(r[5]) || 0; } if (r && /^(확정 설정|설정 기록) 없음/.test(r[0] || '')) o.none = r[0]; });
+// RC181: ⚙ 화면 = 대시보드 '설정' 탭(입력, 금액 칸은 Apps Script가 비워서 보냄) + '전략설정' 탭의 원본 대조 결과
+function parseSet(rows) {
+  if (!rows || !rows.length || !/^SOXL V1 설정/.test(String((rows[0] || [])[0] || ''))) return null;
+  const o = { acct: [], items: [], mult: [], exc: [] };
+  const T = { '① 계좌': 'acct', '② 전략 조건': 'cond', '③ 분할 배수': 'mult', '④ 계좌별 예외': 'exc' };
+  let cur = null, head = false;
+  rows.forEach((r) => {
+    const a = String(r[0] || '').trim();
+    if (T[a]) { cur = T[a]; head = false; return; }
+    if (!cur) return;
+    if (!head) { head = true; return; }
+    if (blank(r)) { if (cur !== 'exc') cur = null; return; }
+    if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], rate: r[5] });
+    if (cur === 'cond') o.items.push({ g: r[0], label: r[1], cell: r[2], ib: r[3], ta: r[4] });
+    if (cur === 'mult') o.mult.push({ n: r[0], ib: r[1], ta: r[2] });
+    if (cur === 'exc' && (a || r[1])) o.exc.push({ code: a, cell: r[1], v: r[2], memo: r[3] });
+  });
+  return o;
+}
+function parseCheck(rows) {
+  const o = { state: '', day: '', n: 0, diffs: [], probs: [], tabs: [], drift: [], driftN: 0, hidden: '', used: '', updated: '' };
+  if (!rows || !rows.length) return o;
+  o.updated = (rows[0] || [])[7] || '';
+  rows.forEach((r) => {
+    if (r[0] === '설정 탭 대조') { o.state = r[1]; o.day = r[3]; o.n = num(r[5]) || 0; }
+    if (r[0] === '대조') o.diffs.push({ where: r[1], what: r[2], label: r[3], tab: r[4], sheet: r[5] });
+    if (r[0] === '입력 오류') o.probs.push({ where: r[1], what: r[2], label: r[3], code: r[4] });
+    if (r[0] === '오늘 쓴 설정') { o.used = r[3]; o.driftN = num(r[5]) || 0; }
+  });
   sections(rows.slice(2)).forEach((sec) => {
     const h = sec[0];
-    if (h[0] === '구분') sec.slice(1).forEach((r) => o.items.push({ g: r[0], label: r[1], cell: r[2], ib: r[3], ta: r[4], note: r[5] }));
-    if (h[0] === '분할 배수') sec.slice(1).forEach((r) => o.mult.push({ n: r[1], ib: r[3], ta: r[4] }));
-    if (h[0] === '계좌별 탭') sec.slice(1).forEach((r) => o.tabs.push({ name: r[1], start: r[2], diff: r[3] }));
-    if (h[0] === '오늘 시트와 다른 곳' || h[0] === '전날과 바뀐 곳') sec.slice(1).forEach((r) => { if (r[2]) o.diffs.push({ tab: r[1], cell: r[2], conf: r[3], sheet: r[4] }); else if (r[1]) o.hidden = r[1]; });
+    if (h[0] === '계좌별 탭' && h[1] === '종류') sec.slice(1).forEach((r) => o.tabs.push({ name: r[1], start: r[2], diff: r[3] }));
+    if (h[0] === '전날과 바뀐 곳') sec.slice(1).forEach((r) => { if (r[2]) o.drift.push({ tab: r[1], cell: r[2], before: r[3], after: r[4] }); else if (r[1]) o.hidden = r[1]; });
   });
   return o;
 }
 function viewStrat() {
-  const o = parseStrat(data.tabs['전략설정']);
-  if (!o) return `<div class="empty">전략 조건값을 아직 받지 못했습니다<br><br><span class="dim">대시보드가 다음에 게시되면 나옵니다</span></div>`;
-  if (o.none) return `<div class="empty">${esc(o.none)}</div>`;
-  const hero = `<div class="card hero c-${o.drift ? 'warn' : 'ok'}">
-    <div class="state"><span class="dot"></span>${o.drift ? '전날과 ' + esc(o.drift) + '곳 바뀜' : '전날과 같음'}</div>
-    <div class="note2 mt8"><span>지금</span><b>${esc(o.now)}</b><span>전환 뒤</span><b>${esc(o.later)}</b></div>
-    <div class="when">장마감 전 시트 설정${o.used ? ' · ' + esc(o.used) + ' 세션' : ''} · ${esc(ago(o.updated))}</div></div>`;
-  const groups = [...new Set(o.items.map((x) => x.g))];
-  const grp = groups.map((g) => `<div class="sec">${esc(g)}</div><div class="card"><div class="sg"><div class="h">항목</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${o.items.filter((x) => x.g === g).map((x) =>
-    `<div>${esc(x.label)}<span class="c">${esc(x.cell)}</span></div><div class="v">${esc(x.ib || '–')}</div><div class="v">${esc(x.ta || '–')}</div>${x.note ? `<div class="n">${esc(x.note)}</div>` : ''}`).join('')}</div></div>`).join('');
-  const mult = o.mult.length ? `<div class="sec">분할 배수</div><div class="card"><div class="sg"><div class="h">회차</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${o.mult.map((m) =>
-    `<div>${esc(m.n)}</div><div class="v">${esc(m.ib || '–')}</div><div class="v">${esc(m.ta || '–')}</div>`).join('')}</div></div>` : '';
-  const tabs = o.tabs.length ? `<div class="sec">계좌별 탭</div><div class="card rows">${o.tabs.map((t) =>
-    `<div class="r"><span>${esc(t.name)}<div class="dim tiny">시작 ${esc(t.start || '-')}</div></span><span>${chip(t.diff === '같음' ? 'ok' : 'warn', t.diff === '같음' ? '같음' : t.diff + ' 바뀜')}</span></div>`).join('')}</div>` : '';
-  const diffs = o.diffs.length || o.hidden ? `<div class="sec">전날과 바뀐 곳</div><div class="card"><div class="sg"><div class="h">탭·칸</div><div class="h v">전날</div><div class="h v">오늘</div>${o.diffs.map((d) =>
-    `<div>${esc(d.tab)} <span class="c">${esc(d.cell)}</span></div><div class="v">${esc(d.conf)}</div><div class="v t-warn">${esc(d.sheet)}</div>`).join('')}${o.hidden ? `<div class="n">${esc(o.hidden)}</div>` : ''}</div></div>` : '';
-  return `<div class="cols"><div>${hero}${grp.split('<div class="sec">매도</div>')[0]}</div><div>${'<div class="sec">매도</div>' + (grp.split('<div class="sec">매도</div>')[1] || '')}${mult}${tabs}${diffs}</div></div>`;
+  const st = parseSet(data.tabs['설정']);
+  const ck = parseCheck(data.tabs['전략설정']);
+  if (!st) return `<div class="empty">'설정' 탭을 아직 받지 못했습니다<br><br><span class="dim">대시보드 Apps Script를 새 판으로 다시 배포하면 나옵니다</span></div>`;
+  const kindOf = {}; st.acct.forEach((a) => { kindOf[a.code] = a.kind; });
+  const diffAt = (where, what) => ck.diffs.find((d) => d.where === where && d.what === what);
+  const kindDiff = (kind, cell) => ck.diffs.filter((d) => d.what === cell && (kindOf[d.where] === kind || d.where === kind));
+  const mark = (d) => d ? `<span class="t-bad"> ✗</span>` : (ck.state ? `<span class="t-ok"> ✓</span>` : '');
+  const sk = /같음/.test(ck.state) ? 'ok' : /다름/.test(ck.state) ? 'warn' : 'none';
+  const hero = `<div class="card hero c-${sk === 'none' ? 'lock' : sk}">
+    <div class="state"><span class="dot"></span>${sk === 'ok' ? '원본 시트와 같음' : sk === 'warn' ? '원본 시트와 ' + esc(ck.n) + '곳 다름' : '대조 기록 없음'}</div>
+    <div class="note2 mt8"><span>파이썬 계산</span><b>이 설정 값</b><span>실제 주문</span><b>원본 시트 값</b></div>
+    <div class="when">${ck.day ? '대조 ' + esc(ck.day) + ' 세션 · ' : ''}${esc(ago(ck.updated))}</div></div>`;
+  const probs = ck.probs.length ? `<div class="sec t-bad">입력 오류 — 그날 파이썬 계산을 하지 않음</div><div class="card rows">${ck.probs.map((p) =>
+    `<div class="r"><span>${esc(p.where)} <span class="dim">${esc(p.label || p.what)}</span></span><span class="t-bad">${esc(p.code)}</span></div>`).join('')}</div>` : '';
+  const acct = `<div class="sec">① 계좌</div><div class="card rows">${st.acct.map((a) => {
+    const seed = diffAt(a.code, '시드'), start = diffAt(a.code, '시작일'), kd = diffAt(a.code, '전략');
+    return `<div class="r"><span>${esc(a.code)} · ${esc(a.kind)}${mark(kd)}<div class="dim tiny">시작 ${esc(a.start || '-')}${mark(start)} · 가상증률 ${esc(a.rate || '-')} · 잔액·시드${mark(seed) || ' -'}</div></span><span>${chip(a.use === '켜짐' ? 'ok' : 'lock', a.use || '-')}</span></div>`;
+  }).join('')}</div>`;
+  const cellV = (x, kind, v) => { const d = kindDiff(kind, x.cell)[0]; return `<div class="v${d ? ' t-bad' : ''}">${esc(v || '–')}</div>${d ? `<div class="n">${esc(kind)} 원본 ${esc(d.sheet || '빈칸')} (${esc(d.where)})</div>` : ''}`; };
+  const groups = [...new Set(st.items.map((x) => x.g))];
+  const grp = groups.map((g) => `<div class="sec">② ${esc(g)}</div><div class="card"><div class="sg"><div class="h">항목</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${st.items.filter((x) => x.g === g).map((x) =>
+    `<div>${esc(x.label)}<span class="c">${esc(x.cell)}</span></div>${cellV(x, 'IBS3', x.ib)}${cellV(x, 'TAIL', x.ta)}`).join('')}</div></div>`).join('');
+  const mult = st.mult.length ? `<div class="sec">③ 분할 배수</div><div class="card"><div class="sg"><div class="h">회차</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${st.mult.map((m) =>
+    `<div>${esc(m.n)}회</div><div class="v${diffAt('IBS3', '배수 ' + m.n + '회') ? ' t-bad' : ''}">${esc(m.ib ? m.ib + '배' : '–')}</div><div class="v${diffAt('TAIL', '배수 ' + m.n + '회') ? ' t-bad' : ''}">${esc(m.ta ? m.ta + '배' : '–')}</div>`).join('')}</div></div>` : '';
+  const exc = st.exc.length ? `<div class="sec">④ 계좌별 예외</div><div class="card rows">${st.exc.map((e) =>
+    `<div class="r"><span>${esc(e.code)} <span class="c">${esc(e.cell)}</span></span><span>${esc(e.v)}${mark(diffAt(e.code, e.cell))}</span></div>`).join('')}</div>` : '';
+  const tabs = ck.tabs.length ? `<div class="sec">계좌별 탭 <span class="dim">원본</span></div><div class="card rows">${ck.tabs.map((t) =>
+    `<div class="r"><span>${esc(t.name)}<div class="dim tiny">시작 ${esc(t.start || '-')}</div></span><span>${chip(t.diff === '같음' ? 'ok' : 'warn', t.diff === '같음' ? '전날과 같음' : t.diff + ' 바뀜')}</span></div>`).join('')}</div>` : '';
+  const drift = ck.drift.length || ck.hidden ? `<div class="sec">전날과 바뀐 곳</div><div class="card"><div class="sg"><div class="h">탭·칸</div><div class="h v">전날</div><div class="h v">오늘</div>${ck.drift.map((d) =>
+    `<div>${esc(d.tab)} <span class="c">${esc(d.cell)}</span></div><div class="v">${esc(d.before)}</div><div class="v t-warn">${esc(d.after)}</div>`).join('')}${ck.hidden ? `<div class="n">${esc(ck.hidden)}</div>` : ''}</div></div>` : '';
+  const half = grp.split('<div class="sec">② 매도</div>');
+  return `<div class="cols"><div>${hero}${probs}${acct}${half[0]}</div><div>${half[1] !== undefined ? '<div class="sec">② 매도</div>' + half[1] : ''}${mult}${exc}${tabs}${drift}</div></div>`;
 }
 function viewHist() {
   const h = parseHist(data.tabs['기록']);
