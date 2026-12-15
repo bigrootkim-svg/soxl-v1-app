@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15h';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.15i';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 const $ = (id) => document.getElementById(id);
@@ -140,6 +140,16 @@ function parseFinal(rows) {
     if (h[0] === 'NY 세션') { f.day = h[1]; f.code = h[3]; f.close = h[5];
       sec.slice(2).forEach((r) => { if (/^T-\d+$/.test(r[0])) f.times.push({ at: r[0], st: r[1], px: r[2], q: r[3], c: r[4], ready: r[5], margin: r[6], ok: r[7] });
         else if (r[0] === 'T-72 중복 확인') f.dup = { st: r[1], what: r[2], took: r[3] }; }); }
+    else if (h[0] === '사후 대조') {             // RC185: 사본 시트 + T-67 시세
+      const p = { diffs: [], res: null, sett: null, tot: null, empty: '' };
+      sec.slice(1).forEach((r) => {
+        if (r[0] === '결과') p.res = { st: r[1], what: r[2], n: r[3], w: r[4], drift: r[5] };
+        else if (r[0] === '설정 탭 vs 원본') p.sett = { st: r[1], what: r[2] };
+        else if (r[0] === '' && r[1] && r[2]) p.diffs.push({ kind: r[1], who: r[2], side: r[3], what: r[4], l: r[5], r: r[6] });
+        else if (/^누적/.test(String(r[0]))) p.tot = { ok: r[1], fail: r[2] };
+        else if (r[0] === '' && r[1]) p.empty = r[1];
+      });
+      f.post = p; }
     else if (h[0] === '계좌 · 시세 시점') sec.slice(1).forEach((r) => f.vs.push({ who: r[0], side: r[1], sp: r[2], sq: r[3], rp: r[4], rq: r[5], sf: r[6], rf: r[7] }));
     else if (/^누적/.test(String(h[0]))) sec.slice(1).forEach((r) => f.total.push({ at: r[0], days: r[1], fail: r[2], ready: r[3], min: r[4], med: r[5], diff: r[6], flip: r[7] }));
     else if (h[0] === '' && h[1]) f.empty = h[1];
@@ -359,7 +369,19 @@ function finalView() {
   const tot = f.total.length ? `<div class="card rows">${f.total.map((x) => `<div class="r"><span>${esc(x.at)} <span class="dim tiny">${esc(x.days)}일</span>
       <div class="dim tiny">여유 최소 ${esc(x.min === '' ? '-' : x.min)}초 · 중간 ${esc(x.med === '' ? '-' : x.med)}초 · 실패 ${esc(x.fail)}</div></span>
       <span><b>${esc(x.ready)}/${esc(x.days)}</b> 제때<div class="dim tiny">다른 주문 ${esc(x.diff)} · 판단 다름 ${esc(x.flip)}</div></span></div>`).join('')}</div>` : '';
-  return head + t + vs + (tot ? '<div class="sec">누적</div>' + tot : '');
+  return head + t + vs + postView(f.post) + (tot ? '<div class="sec">누적</div>' + tot : '');
+}
+function postView(p) {
+  if (!p) return '';
+  const head = `<div class="sec">사후 대조 <span class="dim">사본 시트 + T-67 시세 · 10:06</span></div>`;
+  if (!p.res) return head + `<div class="card empty">${esc(p.empty || '기록 없음')}</div>`;
+  const kk = (st) => (st === '정상' ? 'ok' : st === '차단' ? 'bad' : 'warn');
+  const rows = `<div class="r"><span>시트 계산 vs 파이썬<div class="dim tiny wrap">${esc([p.res.n, p.res.w, p.res.drift].filter(Boolean).join(' · '))}</div></span><span>${chip(kk(p.res.st), p.res.what || p.res.st)}</span></div>`
+    + (p.sett ? `<div class="r"><span>설정 탭 vs 원본 설정</span><span>${chip(kk(p.sett.st), p.sett.what)}</span></div>` : '')
+    + (p.tot ? `<div class="r"><span class="dim tiny">최근 30회 · ${esc(p.tot.ok)} · ${esc(p.tot.fail)}</span></div>` : '');
+  const d = p.diffs.length ? `<div class="card"><div class="diff fin"><div class="dim">계좌 · 항목</div><div class="dim">왼쪽</div><div class="dim">오른쪽</div>${
+    p.diffs.map((x) => `<div>${esc(x.who)} ${esc(x.side)} ${esc(x.what)}<div class="dim tiny">${esc(x.kind)}</div></div><div class="t-warn">${esc(x.l)}</div><div>${esc(x.r)}</div>`).join('')}</div></div>` : '';
+  return head + `<div class="card rows">${rows}</div>` + d;
 }
 
 function calendar(h) {
