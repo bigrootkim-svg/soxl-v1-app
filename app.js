@@ -1,9 +1,17 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15i';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.15j';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
+// 예전 대시보드가 '-'를 "'-"(작은따옴표 붙은 글자)로 써서 "'- @'-"처럼 보였음 → 받은 칸의 앞 작은따옴표를 뗌
+function clean(j) {
+  Object.keys(j.tabs || {}).forEach((t) => { j.tabs[t] = (j.tabs[t] || []).map((r) => (r || []).map((v) =>
+    (typeof v === 'string' && v.charAt(0) === "'" ? v.slice(1) : v))); });
+  return j;
+}
+const NONE = (v) => v === undefined || v === null || v === '' || v === '-' || v === '–';
+const ORD = (q, p) => (NONE(q) || NONE(p) ? '없음' : `${Q(q)} @${P(p)}`);
 const $ = (id) => document.getElementById(id);
 
 function ls(k, v) {
@@ -347,8 +355,8 @@ function viewPy() {
   const diffs = p.diffRows.length ? `<div class="sec">다른 칸</div><div class="card"><div class="diff"><div class="dim">계좌·항목</div><div class="dim">원본 시트</div><div class="dim">파이썬</div>${
     p.diffRows.slice(0, 40).map((d) => `<div>${esc(d.acct)} ${esc(d.side)} ${esc(d.what)}${d.hold ? `<div class="dim tiny">${esc(d.hold)}</div>` : ''}</div><div>${esc((d.what === '가격' ? P : Q)(d.sheet) || '빈칸')}</div><div class="t-warn">${esc((d.what === '가격' ? P : Q)(d.py) || '빈칸')}</div>`).join('')}</div></div>` : '';
   const card = (t) => `<div class="card tabc"><div class="h"><span>${esc(String(t.tab).replace(/SOXL$/, ''))}</span>${t.kind === '실계좌' ? '<span class="chip s-ok">실계좌</span>' : '<span class="chip s-skip">모의</span>'}</div>
-    <div class="ln"><span>매수</span><b>${t.bp && t.bp !== '-' ? esc(Q(t.bq)) + ' @' + esc(P(t.bp)) : '–'}</b></div>
-    <div class="ln"><span>매도</span><b>${t.sp && t.sp !== '-' ? esc(Q(t.sq)) + ' @' + esc(P(t.sp)) : '–'}</b></div></div>`;
+    <div class="ln"><span>매수</span><b class="${NONE(t.bp) ? 'dim' : ''}">${esc(ORD(t.bq, t.bp))}</b></div>
+    <div class="ln"><span>매도</span><b class="${NONE(t.sp) ? 'dim' : ''}">${esc(ORD(t.sq, t.sp))}</b></div></div>`;
   const real = p.tabs.filter((t) => t.kind === '실계좌'), sim = p.tabs.filter((t) => t.kind !== '실계좌');
   return `<div class="cols"><div>${hero}${checks}${diffs}${finalView()}</div><div>${howView()}<div class="sec">실계좌</div><div class="grid2">${real.map(card).join('')}</div>
     <div class="sec">모의 계좌</div><div class="grid2">${sim.map(card).join('')}</div></div></div>`;
@@ -365,7 +373,7 @@ function finalView() {
       <div class="r"><span class="dim tiny">공식 종가 ${esc(f.close || '-')}</span></div></div>` : '';
   const vs = f.vs.length ? `<div class="card"><div class="diff fin"><div class="dim">계좌 · 시점</div><div class="dim">모의</div><div class="dim">실제</div>${
     f.vs.map((v) => { const same = v.sp === v.rp && v.sq === v.rq;
-      return `<div>${esc(v.who)} ${esc(v.side)}</div><div class="${same ? '' : 't-warn'}">${esc(v.sq)} @${esc(v.sp)}${v.sf !== '-' ? `<div class="dim tiny">체결 ${esc(v.sf)}</div>` : ''}</div><div>${esc(v.rq)} @${esc(v.rp)}${v.rf !== '-' ? `<div class="dim tiny">체결 ${esc(v.rf)}</div>` : ''}</div>`; }).join('')}</div></div>` : '';
+      return `<div>${esc(v.who)} ${esc(v.side)}</div><div class="${same ? '' : 't-warn'}">${esc(ORD(v.sq, v.sp))}${!NONE(v.sf) ? `<div class="dim tiny">체결 ${esc(v.sf)}</div>` : ''}</div><div>${esc(ORD(v.rq, v.rp))}${!NONE(v.rf) ? `<div class="dim tiny">체결 ${esc(v.rf)}</div>` : ''}</div>`; }).join('')}</div></div>` : '';
   const tot = f.total.length ? `<div class="card rows">${f.total.map((x) => `<div class="r"><span>${esc(x.at)} <span class="dim tiny">${esc(x.days)}일</span>
       <div class="dim tiny">여유 최소 ${esc(x.min === '' ? '-' : x.min)}초 · 중간 ${esc(x.med === '' ? '-' : x.med)}초 · 실패 ${esc(x.fail)}</div></span>
       <span><b>${esc(x.ready)}/${esc(x.days)}</b> 제때<div class="dim tiny">다른 주문 ${esc(x.diff)} · 판단 다름 ${esc(x.flip)}</div></span></div>`).join('')}</div>` : '';
@@ -525,7 +533,7 @@ async function load() {
     });
     const j = await r.json();
     if (!j.ok) { banner(j.error === 'KEY' ? '비밀키가 맞지 않습니다 — ⚙에서 다시 입력하세요' : '대시보드를 읽지 못했습니다 — 잠시 뒤 ↻를 눌러 보세요', true); return; }
-    data = j; ls(LS.cache, JSON.stringify(j)); banner('');
+    data = clean(j); ls(LS.cache, JSON.stringify(data)); banner('');
     sub('대시보드');
     render();
   } catch (e) {
@@ -552,7 +560,7 @@ $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('but
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ls(LS.key)) load(); });
 
 view = VIEWS[ls(LS.view)] ? ls(LS.view) : 'home';
-try { const c = JSON.parse(ls(LS.cache) || 'null'); if (c && c.tabs) { data = c; sub('마지막 받은 화면'); } } catch (e) {}
+try { const c = JSON.parse(ls(LS.cache) || 'null'); if (c && c.tabs) { data = clean(c); sub('마지막 받은 화면'); } } catch (e) {}
 render();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
