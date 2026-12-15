@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15g';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.15h';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 const $ = (id) => document.getElementById(id);
@@ -108,6 +108,43 @@ function parseOrders(rows) {
 function parseClose(rows) {
   if (!rows || rows.length < 3 || rows[1][0] !== '날짜') return null;
   return rows.slice(2).filter((r) => !blank(r) && /^\d{4}-/.test(r[0])).map((r) => ({ day: r[0], conf: r[1], off: r[2], pct: num(r[3]), seen: num(r[4]) }));
+}
+// RC184: '주문과정' 탭 = 오늘 매수가·매도가가 정해진 과정(원본 시트 계산 그대로)
+function parseHow(rows) {
+  if (!rows || rows.length < 2 || !/주문가가 정해진 과정/.test(String((rows[0] || [])[0]))) return null;
+  const t = String((rows[0] || [])[0]), m = /\(([^)]*)\)/.exec(t);
+  const out = { note: (rows[1] || [])[0] || '', src: m ? m[1] : '', accts: [] };
+  sections(rows.slice(2)).forEach((sec) => {
+    const h = sec[0]; if (!h || !/^(IBS3|TAIL)$/.test(String(h[1]))) return;
+    const a = { code: h[0], kind: h[1], day: h[2], split: h[3], used: h[4], inputs: [], buy: { cands: [] }, sell: {} };
+    let cur = null;
+    sec.slice(1).forEach((r) => {
+      if (r[0] === '입력' || (r[0] === '' && cur === 'in')) { a.inputs.push(...r.slice(1).filter((x) => x !== '')); cur = 'in'; return; }
+      if (r[0] === '매수가') { a.buy.px = r[1]; a.buy.why = r[2]; cur = 'buy'; return; }
+      if (r[0] === '매수량') { a.buy.qty = r[1]; a.buy.qtyRule = r[2]; a.buy.qtyNew = r[3] || ''; cur = 'bq'; return; }
+      if (r[0] === '매도가') { a.sell.px = r[1]; a.sell.why = r[2]; cur = 'sell'; return; }
+      if (r[0] === '매도량') { a.sell.qty = r[1]; a.sell.qtyRule = r[2]; cur = 'sq'; return; }
+      if (r[0] === '' && cur === 'buy') a.buy.cands.push({ on: r[1] === '✓', rule: r[2], v: r[3] });
+      if (r[0] === '' && cur === 'sell') a.sell.floor = { on: r[1] === '✓', rule: r[2] };
+    });
+    out.accts.push(a);
+  });
+  return out;
+}
+// RC184: '최종모의' 탭 = 파이썬 주문 가정(T-70/T-67/T-65 시세 → T-63 전송) 모의와 실제 주문 비교
+function parseFinal(rows) {
+  if (!rows || rows.length < 2 || !/최종 구조 모의/.test(String((rows[0] || [])[0]))) return null;
+  const f = { times: [], dup: null, vs: [], total: [], empty: '' };
+  sections(rows.slice(2)).forEach((sec) => {
+    const h = sec[0];
+    if (h[0] === 'NY 세션') { f.day = h[1]; f.code = h[3]; f.close = h[5];
+      sec.slice(2).forEach((r) => { if (/^T-\d+$/.test(r[0])) f.times.push({ at: r[0], st: r[1], px: r[2], q: r[3], c: r[4], ready: r[5], margin: r[6], ok: r[7] });
+        else if (r[0] === 'T-72 중복 확인') f.dup = { st: r[1], what: r[2], took: r[3] }; }); }
+    else if (h[0] === '계좌 · 시세 시점') sec.slice(1).forEach((r) => f.vs.push({ who: r[0], side: r[1], sp: r[2], sq: r[3], rp: r[4], rq: r[5], sf: r[6], rf: r[7] }));
+    else if (/^누적/.test(String(h[0]))) sec.slice(1).forEach((r) => f.total.push({ at: r[0], days: r[1], fail: r[2], ready: r[3], min: r[4], med: r[5], diff: r[6], flip: r[7] }));
+    else if (h[0] === '' && h[1]) f.empty = h[1];
+  });
+  return f;
 }
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 // 미국 조기 마감일(NY 13:00, V1 거래일 달력과 같음). 그 밖의 날은 NY 16:00 마감.
@@ -229,6 +266,26 @@ function viewOrders() {
   return `<div class="cols"><div><div class="sec">${esc(o.title)} <span class="dim">${esc(String(o.updated).replace(/^\d{4}-/, '').replace(/:\d\d KST$/, ''))}</span></div>
     ${cards || `<div class="card empty">${esc(o.note || '주문 없음')}</div>`}</div><div>${rw}</div></div>`;
 }
+function howView() {
+  const h = parseHow(data.tabs['주문과정']);
+  if (!h) return '';
+  if (!h.accts.length) return `<div class="sec">모의 파이썬이 가격을 구한 과정</div><div class="card empty">오늘 기록 없음 <span class="dim">T-70 시세 뒤 채워짐</span></div>`;
+  const one = (a) => {
+    const bp = a.buy.px && a.buy.px !== '없음' ? P(a.buy.px) : '없음', sp = a.sell.px && a.sell.px !== '없음' ? (a.sell.px === 'MOC' ? 'MOC' : P(a.sell.px)) : '없음';
+    const cands = a.buy.cands.map((c) => `<div class="cand${c.on ? ' on' : ''}${c.on && P(c.v) === bp ? ' pick' : ''}"><span>${c.on ? '✓' : '·'}</span><span>${esc(c.rule)}</span><b>${c.on ? esc(P(c.v)) : ''}</b></div>`).join('');
+    return `<details class="card how"><summary><b>${esc(String(a.code))}</b> <span class="chip s-skip">${esc(a.kind)}</span>
+      <span class="how-s">매수 <b>${esc(bp)}</b> · 매도 <b>${esc(sp)}</b></span></summary>
+      <div class="dim tiny">${esc(a.day)} · ${esc(a.split)} · ${esc(a.used)}</div>
+      <div class="chips mt8">${a.inputs.map((x) => `<span class="chip s-skip">${esc(x)}</span>`).join('')}</div>
+      <div class="how-h">매수가 <b>${esc(bp)}</b></div><div class="dim tiny">${esc(a.buy.why || '')}</div>${cands}
+      ${a.buy.qty ? `<div class="how-q">매수량 <b>${esc(Q(String(a.buy.qty).replace('주', '')))}</b><div class="dim tiny">${esc(a.buy.qtyRule || '')}${a.buy.qtyNew ? ' · ' + esc(a.buy.qtyNew) : ''}</div></div>` : ''}
+      <div class="how-h">매도가 <b>${esc(sp)}</b></div><div class="dim tiny">${esc(a.sell.why || '')}</div>
+      ${a.sell.floor ? `<div class="cand${a.sell.floor.on ? ' on pick' : ''}"><span>${a.sell.floor.on ? '✓' : '·'}</span><span>${esc(a.sell.floor.rule)}</span><b></b></div>` : ''}
+      <div class="how-q">매도량 <b>${esc(a.sell.qty || '-')}</b><div class="dim tiny">${esc(a.sell.qtyRule || '')}</div></div></details>`;
+  };
+  return `<div class="sec">모의 파이썬이 가격을 구한 과정 <span class="dim">${esc(h.src.replace(/^모의 파이썬 · /, ''))} · 눌러서 펼치기</span></div>${h.accts.map(one).join('')}
+    <div class="dim tiny mt8">${esc(h.note)}</div>`;
+}
 function closeChart(c) {
   const pts = c.filter((x) => x.pct != null).slice(0, 20).reverse();
   if (!pts.length) return '';
@@ -283,8 +340,26 @@ function viewPy() {
     <div class="ln"><span>매수</span><b>${t.bp && t.bp !== '-' ? esc(Q(t.bq)) + ' @' + esc(P(t.bp)) : '–'}</b></div>
     <div class="ln"><span>매도</span><b>${t.sp && t.sp !== '-' ? esc(Q(t.sq)) + ' @' + esc(P(t.sp)) : '–'}</b></div></div>`;
   const real = p.tabs.filter((t) => t.kind === '실계좌'), sim = p.tabs.filter((t) => t.kind !== '실계좌');
-  return `<div class="cols"><div>${hero}${checks}${diffs}</div><div><div class="sec">실계좌</div><div class="grid2">${real.map(card).join('')}</div>
+  return `<div class="cols"><div>${hero}${checks}${diffs}${finalView()}</div><div>${howView()}<div class="sec">실계좌</div><div class="grid2">${real.map(card).join('')}</div>
     <div class="sec">모의 계좌</div><div class="grid2">${sim.map(card).join('')}</div></div></div>`;
+}
+function finalView() {
+  const f = parseFinal(data.tabs['최종모의']);
+  if (!f) return '';
+  const head = `<div class="sec">최종 구조 모의 <span class="dim">T-70·67·65 시세 → T-63 전송 가정 · 전송 없음</span></div>`;
+  if (!f.times.length && !f.total.length) return head + `<div class="card empty">${esc(f.empty || '기록 없음')}</div>`;
+  const t = f.times.length ? `<div class="card rows">${f.times.map((x) => { const fail = x.st !== '정상';
+      return `<div class="r"><span>${esc(x.at)} ${fail ? '시세 못 받음' : '시세 ' + esc(P(x.px))}<div class="dim tiny wrap">${fail ? esc(x.px) : `받기 ${esc(x.q)}초 · 계산 ${esc(x.c)}초`}</div></span>
+      <span>${fail ? chip('warn', '실패') : x.ok === '예' ? chip('ok', '여유 ' + x.margin + '초') : chip('bad', '늦음 ' + x.margin + '초')}</span></div>`; }).join('')}
+      ${f.dup ? `<div class="r"><span>T-72 중복 확인<div class="dim tiny">${esc(f.dup.what)}${f.dup.took ? ' · ' + esc(f.dup.took) + '초' : ''}</div></span><span>${chip(f.dup.st === '정상' ? 'ok' : 'warn', f.dup.st)}</span></div>` : ''}
+      <div class="r"><span class="dim tiny">공식 종가 ${esc(f.close || '-')}</span></div></div>` : '';
+  const vs = f.vs.length ? `<div class="card"><div class="diff fin"><div class="dim">계좌 · 시점</div><div class="dim">모의</div><div class="dim">실제</div>${
+    f.vs.map((v) => { const same = v.sp === v.rp && v.sq === v.rq;
+      return `<div>${esc(v.who)} ${esc(v.side)}</div><div class="${same ? '' : 't-warn'}">${esc(v.sq)} @${esc(v.sp)}${v.sf !== '-' ? `<div class="dim tiny">체결 ${esc(v.sf)}</div>` : ''}</div><div>${esc(v.rq)} @${esc(v.rp)}${v.rf !== '-' ? `<div class="dim tiny">체결 ${esc(v.rf)}</div>` : ''}</div>`; }).join('')}</div></div>` : '';
+  const tot = f.total.length ? `<div class="card rows">${f.total.map((x) => `<div class="r"><span>${esc(x.at)} <span class="dim tiny">${esc(x.days)}일</span>
+      <div class="dim tiny">여유 최소 ${esc(x.min === '' ? '-' : x.min)}초 · 중간 ${esc(x.med === '' ? '-' : x.med)}초 · 실패 ${esc(x.fail)}</div></span>
+      <span><b>${esc(x.ready)}/${esc(x.days)}</b> 제때<div class="dim tiny">다른 주문 ${esc(x.diff)} · 판단 다름 ${esc(x.flip)}</div></span></div>`).join('')}</div>` : '';
+  return head + t + vs + (tot ? '<div class="sec">누적</div>' + tot : '');
 }
 
 function calendar(h) {

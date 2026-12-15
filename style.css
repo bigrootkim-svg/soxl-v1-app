@@ -187,3 +187,19 @@ input:focus{outline:2px solid var(--accent);outline-offset:0}
 .ver.warn{background:#3a2c12;color:#f3c66b;border-color:#7a5a1c}
 /* v12.15e: running stage */
 .s-run{--bg-ic:rgba(96,165,250,.14);--fg-ic:var(--accent)}.t-run{color:var(--accent)}.c-run{--c:var(--accent)}
+/* RC184: 가격이 정해진 과정 · 최종 구조 모의 */
+.how summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.how summary::-webkit-details-marker{display:none}
+.how summary::after{content:'▾';margin-left:auto;color:var(--muted)}
+.how[open] summary::after{content:'▴'}
+.how-s{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.how-s b{color:var(--fg)}
+.how-h{margin-top:12px;font-weight:650}
+.how-q{margin-top:10px;font-size:14px}
+.cand{display:grid;grid-template-columns:18px 1fr auto;gap:6px;padding:6px 0;border-top:1px solid rgba(36,48,82,.6);font-size:12.5px;color:var(--dim)}
+.cand.on{color:var(--muted)}
+.cand.pick{color:var(--fg)}
+.cand.pick b{color:var(--ok)}
+.cand b{font-variant-numeric:tabular-nums}
+.diff.fin{grid-template-columns:1fr auto auto}
+.wrap{overflow-wrap:anywhere;word-break:break-all}.rows .r span{min-width:0}
