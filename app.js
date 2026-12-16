@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17g';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17h';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -708,7 +708,7 @@ function parseBt(rows) {
   rows.slice(1).forEach((r) => {
     if (r[0] === '기간') { o.period = r[1]; o.years = r[2]; o.seedNote = r[4] || ''; }
     if (r[0] === '설정 탭') o.tabErr = r[1];
-    if (r[0] === '시작일') o.start = { f: r[1], s: r[2], note: r[3] || '' };
+    if (r[0] === '시작일') o.start = { used: r[1], dflt: r[2], note: r[3] || '' };
     if (r[0] === '설정 탭과 파일이 다른 조건') o.nChanged = r[1];
     if (r[0] === '' && (r[1] === 'IBS3' || r[1] === 'TAIL') && r[2]) o.changes.push({ kind: r[1], key: r[2], a: String(r[3] || '').replace(/^파일 /, ''), b: String(r[4] || '').replace(/^설정 /, '') });
   });
@@ -745,13 +745,41 @@ function eqChart(mo, iF, iS) {
     <path d="${path(4)}" class="ln-hold"/><path d="${path(iF)}" class="ln-file"/>${iS != null ? `<path d="${path(iS)}" class="ln-set"/>` : ''}${endLbl}</svg>
     <div class="lg"><span class="k-file"><i></i>백테스트파일</span><span class="k-set"><i></i>설정 탭</span><span class="k-hold"><i></i>SOXL 존버</span><span class="dim">로그 눈금 · 시드 $10,000</span></div>`;
 }
+// RC202: 백테스트 시작일 — 앱에서 입력 (대시보드 직접 수정 없음). 저장 = Apps Script가 '설정' 탭 한 칸에 씀, 서버가 2분 안에 다시 계산.
+let btPending = ls('soxl_bt_pending');
+function btStartBox(st) {
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  if (btPending && (btPending === st.used || (btPending === '-' && st.used === st.dflt))) { btPending = null; ls('soxl_bt_pending', null); }
+  const wait = btPending ? `<div class="tiny t-warn">저장됨 → ${esc(btPending === '-' ? '기본값' : btPending)} · 서버가 다시 계산하는 중 (2분 안팎, ↻로 확인)</div>` : '';
+  return `${esc(st.used)}${st.used === st.dflt ? ' <span class="dim tiny">(기본)</span>' : ''}
+    <div class="btedit"><input type="date" id="btDate" min="2016-07-01" max="${today}" value="${esc(st.used)}">
+    <button class="mini" data-act="bt-save">저장</button><button class="mini ghost" data-act="bt-reset">기본값</button></div>
+    ${wait}<div id="btMsg" class="dim tiny">${esc(st.note)}</div>`;
+}
+async function btSave(date) {
+  const url = ls(LS.url), key = ls(LS.key), msg = $('btMsg');
+  if (!url || !key) { openSetup(); return; }
+  if (msg) msg.textContent = '저장 중…';
+  try {
+    const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, op: 'set_bt_start', date }) });
+    const j = await r.json();
+    if (!j.ok) { if (msg) msg.textContent = { DATE: '날짜 형식이 아닙니다', RANGE: '2016-07-01부터 오늘까지만 됩니다', NO_ROW: "대시보드에 '백테스트 시작일' 줄이 없습니다", KEY: '비밀키가 맞지 않습니다' }[j.error] || ('저장 못 함 (' + (j.error || '?') + ') — Apps Script 새 버전 배포가 필요할 수 있습니다'); return; }
+    btPending = date || '-'; ls('soxl_bt_pending', btPending); render();
+  } catch (e) { if (msg) msg.textContent = '연결이 안 됩니다 — 잠시 뒤 다시'; }
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v) btSave(v); }
+  if (b.dataset.act === 'bt-reset') btSave('');
+});
 function viewBt() {
   const b = parseBt(data.tabs['백테스트']);
   if (!b) return `<div class="empty">'백테스트' 탭을 아직 받지 못했습니다<br><br><span class="dim">서버 RC196 설치 뒤 다음 대시보드 게시(하루 마감 10:07 또는 수동)부터 나옵니다</span></div>`;
   const n = parseInt(b.nChanged, 10);
   const hero = `<div class="card hero c-${b.tabErr ? 'warn' : 'ok'}">
     <div class="state"><span class="dot"></span>${b.tabErr ? '설정 탭을 읽지 못해 파일 결과만' : n ? '설정 탭 조건 ' + n + '곳이 파일과 다름' : '설정 탭 = 백테스트파일 조건'}</div>
-    <div class="note2 mt8"><span>기간</span><b>${esc(b.period)} (${esc(b.years)})</b>${b.start ? `<span>시작일</span><b>파일 ${esc(b.start.f)} · 설정 탭 ${esc(b.start.s)}<br><span class="dim tiny">${esc(b.start.note)}</span></b>` : ''}<span>시드</span><b>${esc(b.seedNote || '가상 시드 $10,000')}</b><span>엔진</span><b>시트와 같은 파이썬 계산</b></div>
+    <div class="note2 mt8"><span>기간</span><b>${esc(b.period)} (${esc(b.years)})</b>${b.start ? `<span>시작일</span><b>${btStartBox(b.start)}</b>` : ''}<span>시드</span><b>${esc(b.seedNote || '가상 시드 $10,000')}</b><span>엔진</span><b>시트와 같은 파이썬 계산</b></div>
     ${b.changes.length ? `<div class="chips mt8">${b.changes.map((c) => chip('warn', `${c.kind} ${c.key} ${c.a}→${c.b}`)).join('')}</div>` : ''}
     <div class="when">${esc(ago(b.updated))} · 설정 탭을 고치면 다음 게시 때 다시 계산</div></div>`;
   const KP = ['최종 자산', '총수익률', '연평균 수익률', '최대 낙폭(MDD)', '매수 횟수', '매도 횟수', '승률(매도 기준)', '매도당 평균 손익', '평균 보유일', '최장 보유일'];
