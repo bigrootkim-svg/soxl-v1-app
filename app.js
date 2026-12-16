@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17v';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17w';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -799,8 +799,8 @@ function viewBt() {
     const endOf = (yy, i) => { const e = b.end.find((x) => x.y === yy); const r = b.yr.find((x) => x.y === yy);
       const a = e ? (e.v[i] || '') : '', p = r ? String(r.v[i] || '').replace(/^'/, '') : '';
       return a + (p ? ' (' + p + ')' : ''); };
-    const pnl = b.pnl.map((y) => { const f = y.v[iF] || '-';   // v12.17v: 구글시트(백테스트파일)만
-      return `<div>${esc(y.y)}</div><div class="v ${plCls(f)}">${esc(f)}<div class="n dim">${esc(endOf(y.y, iF))}</div></div>`; }).join('');
+    const pnl = b.pnl.map((y) => { const f = y.v[iF] || '-', s2 = b.tabErr ? '-' : (y.v[iS] || '-');
+      return `<div>${esc(y.y)}</div><div class="v ${plCls(f)}">${esc(f)}<div class="n dim">${esc(endOf(y.y, iF))}</div></div><div class="v ${plCls(s2)}${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${esc(s2)}<div class="n dim">${esc(b.tabErr ? '' : endOf(y.y, iS))}</div></div>`; }).join('');
     const yr = b.yr.map((y) => { const f = y.v[iF] || '-', s2 = b.tabErr ? '-' : (y.v[iS] || '-');
       return `<div>${esc(y.y)}</div><div class="v ${plCls(f)}">${esc(f)}</div><div class="v ${plCls(s2)}">${esc(s2)}</div>`; }).join('');
     // RC198 cell: '125회 (59%) · +4.1% (52%)' -> top '125회 · +4.1%', below '(59%)  (52%)'
@@ -812,15 +812,15 @@ function viewBt() {
       let nameH = esc(lab);
       if (lab.includes('|')) { const part = lab.replace(/^(매수회차|분할) /, '').split('|')[kIdx].trim(); const m = /^(.*?) \((.*)\)$/.exec(part);
         nameH = m ? `<span class="rl">매수회차 ${esc(m[1])}<i>(${esc(m[2])})</i></span>` : '분할 ' + esc(part); }
-      return `<div>${nameH}</div><div class="v">${sc(f)}</div>`; }).join('');
+      return `<div>${nameH}</div><div class="v">${sc(f)}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${sc(s2)}</div>`; }).join('');
     // v12.17q: 핵심 4개는 타일(설정 탭 값, 파일과 다르면 아래 작은 글씨), 나머지는 상세 표
     const tile = (lab, short, cls) => { const sv = b.tabErr ? v(lab, iF) : v(lab, iS), fv = v(lab, iF);
       return `<div class="kpi ${cls || plCls(sv)}"><small>${esc(short)}</small><b>${esc(sv)}</b><i>${!b.tabErr && fv !== sv ? '파일 ' + esc(fv) : '&nbsp;'}</i></div>`; };
     const tiles = `<div class="kpis btk">${tile('최종 자산', '최종 자산', 'k-n')}${tile('연평균 수익률', '연평균')}${tile('최대 낙폭(MDD)', '최대 낙폭')}${tile('승률(매도 기준)', '승률', 'k-n')}</div>`;
     return `<div class="sec">${esc(kind)}</div><div class="card">${tiles}<div class="chartbox">${eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
       <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg"><div class="h">항목</div><div class="h v">백테스트<br>(구글시트)</div><div class="h v">설정 탭</div>${rows}</div>
-      ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg sg2"><div class="h">연도</div><div class="h v">백테스트(구글시트)</div>${pnl}</div>` : ''}
-      <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg sg2"><div class="h">구분</div><div class="h v">백테스트(구글시트)</div>${sl}</div></div>`;
+      ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg"><div class="h">연도</div><div class="h v">백테스트<br>(구글시트)</div><div class="h v">설정 탭</div>${pnl}</div>` : ''}
+      <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg"><div class="h">구분</div><div class="h v">백테스트<br>(구글시트)</div><div class="h v">설정 탭</div>${sl}</div></div>`;
   };
   const hold = b.kpi['총수익률'] ? `<div class="dim small mt8">SOXL 존버(사서 들고만 있기): ${esc((b.kpi['최종 자산'] || [])[4] || '')} · 총 ${esc(b.kpi['총수익률'][4] || '-')} · 연 ${esc((b.kpi['연평균 수익률'] || [])[4] || '-')} · MDD ${esc((b.kpi['최대 낙폭(MDD)'] || [])[4] || '-')}</div>` : '';
   const foot = `<div class="dim tiny mt8">백테스트는 과거 일봉으로 시트 규칙을 그대로 돌린 결과입니다(번 돈을 다시 넣는 복리, LOC 체결 = 종가 기준, 수수료 포함). 자산이 커질수록 실제로는 체결가가 밀릴 수 있고, 예수금 부족·수동 매매는 반영되지 않습니다.</div>`;

@@ -348,6 +348,3 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
   .bt .cols.eq .sg .sc{gap:6px}
 }
 .bt .sg .v .n.tx{color:var(--muted)!important;font-weight:600}
-/* v12.17v 연도별 손익·매도 분석 = 구글시트 한 열 */
-.bt .sg.sg2,.bt .cols.eq .sg.sg2{grid-template-columns:minmax(0,1fr) auto}
-.bt .sg.sg2 .v{min-width:150px}
