@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17l';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17m';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -752,7 +752,7 @@ function btStartBox(st) {
   if (btPending && (btPending === st.used || (btPending === '-' && st.used === st.dflt))) { btPending = null; ls('soxl_bt_pending', null); }
   const wait = btPending ? `<div class="tiny t-warn">저장됨 → ${esc(btPending === '-' ? '기본값' : btPending)} · 서버가 다시 계산하는 중 (2분 안팎, ↻로 확인)</div>` : '';
   return `${esc(st.used)}${st.used === st.dflt ? ' <span class="dim tiny">(기본)</span>' : ''}
-    <div class="btedit"><input type="date" id="btDate" min="2016-07-01" max="${today}" value="${esc(st.used)}">
+    <div class="btedit"><input type="date" id="btDate" min="2016-07-01" max="${today}" value="${esc(btPending && btPending !== '-' ? btPending : btPending === '-' ? st.dflt : st.used)}">
     <button class="mini" data-act="bt-save">저장</button><button class="mini ghost" data-act="bt-reset">기본값</button></div>
     ${wait}<div id="btMsg" class="dim tiny">${esc(/^앱에서 바꿀 수 있음/.test(st.note) ? '' : st.note)}</div>`;
 }
