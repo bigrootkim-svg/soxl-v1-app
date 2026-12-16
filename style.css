@@ -282,3 +282,6 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .cmp-r{padding:6px 0 6px 10px;border-left:2px solid var(--line);margin:4px 0}
 .cmp-t{display:flex;align-items:center;gap:10px}.cmp-t .chip{margin-left:auto}
 .cmp-v{display:flex;gap:16px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.cmp-v b{color:var(--fg)}
+.ohlc{display:flex;flex-wrap:nowrap;gap:6px;white-space:nowrap;font-size:12px;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+.ohlc span{flex:0 0 auto}
+.ohlc-n{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}.ohlc-n .src{color:var(--accent,#8ab4ff);font-weight:600}

@@ -1,7 +1,15 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16n';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16o';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+// v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
+const movedLine = (m) => {
+  const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
+  const src = parts.length && !/^(다름|같음|1분봉)/.test(parts[0]) ? parts.shift() : '';
+  const rest = parts.join(' · ');
+  const diff = /^다름/.test(rest);
+  return `<div class="tiny ohlc-n">${src ? `<span class="src">${esc(src)}</span>` : ''}${rest ? `<span class="${diff ? 't-warn' : 'dim'}">${/^(1분봉|같음|다름)/.test(rest) ? (/^1분봉/.test(rest) ? '' : '앞 시점과 ') : ''}${esc(rest)}</span>` : ''}</div>`;
+};
 const sec2 = (v) => { const n = Number(v); return v === '' || v == null || !isFinite(n) ? String(v) : n.toFixed(2); };
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
@@ -538,7 +546,7 @@ function finalView() {
       <div class="dim tiny wrap">${esc(f.dup.what)}${f.dup.took ? ' · ' + esc(f.dup.took) + '초' : ''} · 지금은 시트 주문이 먼저 나간 뒤라 걸린 시간만 잼</div></span>
       <span>${chip(f.dup.st === '정상' ? 'ok' : 'warn', f.dup.st)}</span></div></div>` : '';
   const t = f.times.length ? `${dupRow}<div class="sub-h">시세 ${f.times.length}번 → 계산 → T-63 전송 가정</div><div class="card rows">${f.times.map((x) => { const fail = x.st !== '정상';
-      const k = f.ohlc[x.at], ohlc = k && k.o !== '-' ? `<div class="ohlc"><span>시 <b>${esc(P(k.o))}</b></span><span>고 <b>${esc(P(k.h))}</b></span><span>저 <b>${esc(P(k.l))}</b></span><span>종 <b>${esc(P(k.c))}</b></span>${k.moved ? `<span class="${/^다름/.test(k.moved) ? 't-warn' : 'dim'}">${/^1분봉/.test(k.moved) ? esc(k.moved.replace(/ · $/, '')) : '앞 시점과 ' + esc(k.moved)}</span>` : ''}</div>` : '';
+      const k = f.ohlc[x.at], ohlc = k && k.o !== '-' ? `<div class="ohlc"><span>시 <b>${esc(P(k.o))}</b></span><span>고 <b>${esc(P(k.h))}</b></span><span>저 <b>${esc(P(k.l))}</b></span><span>종 <b>${esc(P(k.c))}</b></span></div>${k.moved ? movedLine(k.moved) : ''}` : '';
       return `<div class="r ck ck2"><span>${esc(x.at)} ${fail ? '시세 못 받음' : '시세 ' + esc(P(x.px))}${ohlc}<div class="dim tiny wrap">${fail ? esc(({ MISSED_TIME: '시각을 놓침 (앞 시점 계산이 늦음)', QUOTE_FAILED: '시세 받기 실패', COMPUTE_FAILED: '계산 실패', NOT_FINISHED: '끝나지 않음' })[x.px] || x.px) : (x.q === '' ? `계산 ${esc(x.c)}초 · 실시간 시각 기록 없음` : `받기 ${esc(x.q)}초 · 계산 ${esc(x.c)}초`)}</div></span>
       <span>${fail ? chip('warn', '실패') : x.margin === '' ? chip('skip', '나중 채움') : x.ok === '예' ? chip('ok', '여유 ' + sec2(x.margin) + '초') : chip('bad', '늦음 ' + sec2(x.margin) + '초')}</span></div>`; }).join('')}
 
