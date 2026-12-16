@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17x';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17y';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -708,7 +708,7 @@ function parseBt(rows) {
   rows.slice(1).forEach((r) => {
     if (r[0] === '기간') { o.period = r[1]; o.years = r[2]; o.seedNote = String(r[4] || '').replace(/\s*\(실제 계좌 금액 아님\)/, ''); }
     if (r[0] === '설정 탭') o.tabErr = r[1];
-    if (r[0] === '시작일') o.start = { used: r[1], dflt: r[2], note: r[3] || '' };
+    if (r[0] === '시작일') o.start = { used: r[1], dflt: r[2], note: r[3] || '', min: r[4] || '', max: r[5] || '' };
     if (r[0] === '설정 탭과 파일이 다른 조건') o.nChanged = r[1];
     if (r[0] === '' && (r[1] === 'IBS3' || r[1] === 'TAIL') && r[2]) o.changes.push({ kind: r[1], key: r[2], a: String(r[3] || '').replace(/^파일 /, ''), b: String(r[4] || '').replace(/^설정 /, '') });
   });
@@ -753,10 +753,13 @@ function btStartBox(st) {
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   if (btPending && (btPending === st.used || (btPending === '-' && st.used === st.dflt))) { btPending = null; ls('soxl_bt_pending', null); }
   const wait = btPending ? `<div class="tiny t-warn">저장됨 → ${esc(btPending === '-' ? '기본값' : btPending)} · 서버가 다시 계산하는 중 (2분 안팎, ↻로 확인)</div>` : '';
+  // v12.17y: 허용 범위 = 서버가 적은 값(RC206) ∩ Apps Script 범위(2016-07-01 ~ 오늘)
+  const lo = st.min && st.min > '2016-07-01' ? st.min : '2016-07-01', hi = st.max && st.max < today ? st.max : today;
+  btRange = { lo, hi };
   return `${esc(st.used)}${st.used === st.dflt ? ' <span class="dim tiny">(기본)</span>' : ''}
-    <div class="btedit"><input type="date" id="btDate" min="2016-07-01" max="${today}" value="${esc(btPending && btPending !== '-' ? btPending : btPending === '-' ? st.dflt : st.used)}">
+    <div class="btedit"><input type="date" id="btDate" min="${lo}" max="${hi}" value="${esc(btPending && btPending !== '-' ? btPending : btPending === '-' ? st.dflt : st.used)}">
     <button class="mini" data-act="bt-save">저장</button><button class="mini ghost" data-act="bt-reset">기본값</button></div>
-    ${wait}<div id="btMsg" class="dim tiny">${esc(/^앱에서 바꿀 수 있음/.test(st.note) ? '' : st.note)}</div>`;
+    <div id="btWarn" class="btwarn" hidden></div>${wait}<div id="btMsg" class="dim tiny">${esc(/^앱에서 바꿀 수 있음/.test(st.note) ? '' : st.note)}</div>`;
 }
 async function btSave(date) {
   const url = ls(LS.url), key = ls(LS.key), msg = $('btMsg');
@@ -770,9 +773,22 @@ async function btSave(date) {
     btPending = date || '-'; ls('soxl_bt_pending', btPending); render();
   } catch (e) { if (msg) msg.textContent = '연결이 안 됩니다 — 잠시 뒤 다시'; }
 }
+// v12.17y: 고르는 즉시 범위 확인 — 벗어나면 노란 테두리 + 저장 막음 + 이유
+let btRange = { lo: '2016-07-01', hi: '9999-12-31' };
+function btCheck() {
+  const i = $('btDate'), s = document.querySelector('[data-act=bt-save]'), w = $('btWarn');
+  if (!i || !s || !w) return true;
+  const v = i.value; let msg = '';
+  if (v && v < btRange.lo) msg = `⚠ ${btRange.lo} 이후 날짜만 됩니다<span>이평·RSI 계산에 시작일 앞 약 1년(250거래일) 시세가 필요해요</span>`;
+  else if (v && v > btRange.hi) msg = `⚠ ${btRange.hi} 이전 날짜만 됩니다<span>결과 기간이 너무 짧아져요 (최소 20거래일)</span>`;
+  i.classList.toggle('bad', !!msg); s.disabled = !!msg; w.innerHTML = msg; w.hidden = !msg;
+  return !msg;
+}
+document.addEventListener('input', (ev) => { if (ev.target.id === 'btDate') btCheck(); });
+document.addEventListener('change', (ev) => { if (ev.target.id === 'btDate') btCheck(); });
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
-  if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v) btSave(v); }
+  if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v && btCheck()) btSave(v); }
   if (b.dataset.act === 'bt-reset') btSave('');
 });
 function viewBt() {

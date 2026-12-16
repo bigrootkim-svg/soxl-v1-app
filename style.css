@@ -348,3 +348,8 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
   .bt .cols.eq .sg .sc{gap:6px}
 }
 .bt .sg .v .n.tx{color:var(--muted)!important;font-weight:600}
+/* v12.17y 시작일 범위 경고 */
+.btedit input[type=date].bad{border-color:#f3c66b;box-shadow:0 0 0 2px rgba(243,198,107,.25)}
+.btedit .mini:disabled{opacity:.4;cursor:not-allowed}
+.btwarn{color:#f3c66b;font-size:12.5px;font-weight:600;margin-top:6px;line-height:1.45}
+.btwarn span{display:block;color:var(--muted);font-weight:500;font-size:11.5px}
