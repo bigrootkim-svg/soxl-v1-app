@@ -305,3 +305,4 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .lg{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin:2px 0 6px}
 .lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .lg .k-file i{background:var(--accent)}.lg .k-set i{background:var(--warn)}.lg .k-hold i{background:var(--dim)}
+@media (min-width:680px){.cols.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}

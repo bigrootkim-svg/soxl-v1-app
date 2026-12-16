@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17a';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17b';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -759,7 +759,8 @@ function viewBt() {
       <details class="more"><summary>매도 분석</summary><div class="sg"><div class="h">구분</div><div class="h v">파일</div><div class="h v">설정 탭</div>${sl}</div></details></div>`;
   };
   const hold = b.kpi['총수익률'] ? `<div class="dim small mt8">SOXL 존버(사서 들고만 있기): 총 ${esc(b.kpi['총수익률'][4] || '-')} · 연 ${esc((b.kpi['연평균 수익률'] || [])[4] || '-')} · MDD ${esc((b.kpi['최대 낙폭(MDD)'] || [])[4] || '-')}</div>` : '';
-  return `<div class="cols"><div>${hero}${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}${hold}<div class="dim tiny mt8">백테스트는 과거 일봉으로 시트 규칙을 그대로 돌린 결과입니다(LOC 체결 = 종가 기준, 수수료 포함). 실제 체결·예수금 부족·수동 매매는 반영되지 않습니다.</div></div></div>`;
+  const foot = `<div class="dim tiny mt8">백테스트는 과거 일봉으로 시트 규칙을 그대로 돌린 결과입니다(LOC 체결 = 종가 기준, 수수료 포함). 실제 체결·예수금 부족·수동 매매는 반영되지 않습니다.</div>`;
+  return `${hero}<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>${hold}${foot}`;
 }
 function viewHist() {
   const h = parseHist(data.tabs['기록']);
