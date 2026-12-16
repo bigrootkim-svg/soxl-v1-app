@@ -306,3 +306,6 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .lg .k-file i{background:var(--accent)}.lg .k-set i{background:var(--warn)}.lg .k-hold i{background:var(--dim)}
 @media (min-width:680px){.cols.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.chart .end-file{fill:var(--accent)}.chart .end-set{fill:var(--warn)}.chart .end-hold{fill:var(--dim)}
+.subh{font-size:12.5px;color:var(--muted);font-weight:600;margin:10px 0 2px}
+.sg .v .n{font-size:11px;font-weight:500;margin-top:1px;color:var(--dim)!important}
