@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16l';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16m';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const sec2 = (v) => { const n = Number(v); return v === '' || v == null || !isFinite(n) ? String(v) : n.toFixed(2); };
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
@@ -372,7 +372,7 @@ function ownerHow(h) {
     const sellTxt = sp === '없음' ? '없음' : (sp === 'MOC' ? 'MOC ' + (a.sell.qty || '') : ORD(String(a.sell.qty || '').replace('주', ''), a.sell.px));
     const why = String(a.buy.why || '').replace(/^선택: /, '');
     const own = !idleA(a) && sig(a) !== repSig[a.kind];   // 시드 0(쉬는 중)은 과정 비교에서 뺌             // 대표와 과정이 다르면 그 계좌만 따로 펼침
-    return `<div class="own-l"><div class="own-r"><span class="chip s-skip">${esc(String(a.code).slice(0, 6))}</span>
+    return `<div class="own-l"><div class="own-r"><span class="own-code">${esc(String(a.code).slice(0, 6))}</span>
         <span>매수 <b class="${bp === '없음' ? 'dim' : ''}">${esc(buyTxt)}</b></span><span>매도 <b class="${sp === '없음' ? 'dim' : ''}">${esc(sellTxt)}</b></span>${a.chk ? chip(/같음/.test(a.chk) ? 'ok' : 'warn', a.chk) : ''}</div>
       <div class="dim tiny">${esc(why)}${a.split ? ' · ' + esc(a.split) : ''}</div>
       ${sp !== '없음' && a.sell.why ? `<div class="dim tiny">매도: ${esc(a.sell.why)}</div>` : ''}

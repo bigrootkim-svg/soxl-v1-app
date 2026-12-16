@@ -270,3 +270,7 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .rows .r.ck .chip{min-width:52px;justify-content:center}
 .rows .r.ck2{grid-template-columns:minmax(0,1fr) 96px}
 .rows .r.ck2 .chip{min-width:84px}
+/* v12.16m: 파이썬 단독 계좌 코드 조금 크게 */
+.own-code{font-size:15.5px;font-weight:700;letter-spacing:.2px;min-width:68px}
+.own-r>span.own-code{color:var(--fg)}
+.own .own-l:first-child{border-top:none;padding-top:0}
