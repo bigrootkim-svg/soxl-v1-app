@@ -87,7 +87,7 @@ details.more summary::-webkit-details-marker{display:none}
 .hrow .d{font-variant-numeric:tabular-nums;font-weight:600}
 
 /* tab bar */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,1fr);padding:6px 6px calc(6px + var(--safe-b));
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + var(--safe-b));
   background:rgba(11,16,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
 .tabbar button{border:0;background:none;color:var(--dim);font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:12px}
 .tabbar button span{font-size:18px;line-height:1}
@@ -223,3 +223,10 @@ details.more2{margin-top:10px;border-top:1px solid rgba(36,48,82,.6)}
 details.more2>summary{display:block;list-style:none;cursor:pointer;padding:10px 0 2px;font-size:13px;color:var(--accent)}
 details.more2>summary::-webkit-details-marker{display:none}
 details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
+.acct-k{grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.acct-k .kpi{padding:7px 8px;border-radius:10px}
+.acct-k .kpi small{font-size:11px}
+.acct-k .kpi b{font-size:15px;margin-top:1px;white-space:nowrap}
+.acct-k .kpi b .small{font-size:11px}
+.acct-k .kpi .tiny{display:block;font-size:11px;white-space:nowrap}
+.acct-grid{align-items:start}

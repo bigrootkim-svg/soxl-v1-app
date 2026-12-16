@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16d';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16e';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 // 예전 대시보드가 '-'를 "'-"(작은따옴표 붙은 글자)로 써서 "'- @'-"처럼 보였음 → 받은 칸의 앞 작은따옴표를 뗌
@@ -550,7 +550,7 @@ function raw(tab) {
   return `<div class="card scroll"><table class="raw">${rows.map((r) => '<tr>' + r.map((x) => `<td>${esc(/^-?\d+\.\d{3,}$/.test(String(x)) ? P(x) : x)}</td>`).join('') + '</tr>').join('')}</table></div>`;
 }
 
-const VIEWS = { home: viewHome, ord: viewOrders, acct: viewAccounts, py: viewPy, strat: viewStrat, hist: viewHist };
+const VIEWS = { home: viewHome, ord: viewAccounts, acct: viewAccounts, py: viewPy, strat: viewStrat, hist: viewHist };
 function showVer() {
   let srv = ''; try { srv = String((parseSummary(data.tabs['요약']) || {}).server || ''); } catch (e) { srv = ''; }
   const el = $('ver'); el.textContent = APP_VER + (srv ? ' · ' + srv.replace(/\?$/, '') : '');
