@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17q';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17r';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -790,7 +790,7 @@ function viewBt() {
   const one = (kind, iF, iS) => {
     const v = (lab, i) => (b.kpi[lab] || [])[i] || '-';
     const rows = KP.map((lab) => { const f = v(lab, iF), s2 = b.tabErr ? '-' : v(lab, iS);
-      return `<div>${esc(lab)}</div><div class="v">${esc(f)}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${esc(s2)}</div>`; }).join('');
+      return `<div>${esc(({ '최대 낙폭(MDD)': '최대 낙폭', '승률(매도 기준)': '승률', '매도당 평균 손익': '매도당 손익' })[lab] || lab)}</div><div class="v">${esc(f)}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${esc(s2)}</div>`; }).join('');
     const endOf = (yy, i) => { const e = b.end.find((x) => x.y === yy); const r = b.yr.find((x) => x.y === yy);
       const a = e ? (e.v[i] || '') : '', p = r ? String(r.v[i] || '').replace(/^'/, '') : '';
       return a + (p ? ' (' + p + ')' : ''); };
@@ -810,7 +810,7 @@ function viewBt() {
       return `<div>${nameH}</div><div class="v">${sc(f)}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${sc(s2)}</div>`; }).join('');
     // v12.17q: 핵심 4개는 타일(설정 탭 값, 파일과 다르면 아래 작은 글씨), 나머지는 상세 표
     const tile = (lab, short, cls) => { const sv = b.tabErr ? v(lab, iF) : v(lab, iS), fv = v(lab, iF);
-      return `<div class="kpi ${cls || plCls(sv)}"><small>${esc(short)}</small><b>${esc(sv)}</b>${!b.tabErr && fv !== sv ? `<i>파일 ${esc(fv)}</i>` : ''}</div>`; };
+      return `<div class="kpi ${cls || plCls(sv)}"><small>${esc(short)}</small><b>${esc(sv)}</b><i>${!b.tabErr && fv !== sv ? '파일 ' + esc(fv) : '&nbsp;'}</i></div>`; };
     const tiles = `<div class="kpis btk">${tile('최종 자산', '최종 자산', 'k-n')}${tile('연평균 수익률', '연평균')}${tile('최대 낙폭(MDD)', '최대 낙폭')}${tile('승률(매도 기준)', '승률', 'k-n')}</div>`;
     return `<div class="sec">${esc(kind)}</div><div class="card">${tiles}<div class="chartbox">${eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
       <div class="subh">상세 지표</div><div class="sg"><div class="h">항목</div><div class="h v">파일</div><div class="h v">설정 탭</div>${rows}</div>
@@ -824,7 +824,7 @@ function viewBt() {
   const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(t.fx)}</span></div>${cell(t.tF, t.gF)}${cell(t.tS, t.gS)}`).join('');
   const taxSum = b.taxSum ? `<div><b>합계</b></div>${cell(b.taxSum.tF, b.taxSum.gF)}${cell(b.taxSum.tS, b.taxSum.gS)}` : '';
   const tax = b.tax.length ? `<div class="sec">양도세 <span class="dim">${esc(b.taxSrc || '설정 탭 조건')} · 전략별 기본공제 · 다음 해 5월 납부</span></div><div class="card">
-      <div class="sg"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v">IBS3</div><div class="h v">TAIL</div>${taxRows}${taxSum}</div>
+      <div class="sg tax"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v th2">IBS3</div><div class="h v th2">TAIL</div>${taxRows}${taxSum}</div>
       <div class="dim tiny mt8">큰 글씨 = 세금(원), 작은 글씨 = 그해 실현손익(달러). ${esc(b.taxNote)}</div></div>` : '';
   return `<div class="bt">${hero}<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>${tax}${hold}${foot}</div>`;
 }
