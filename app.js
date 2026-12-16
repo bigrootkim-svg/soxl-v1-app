@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.15j';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16b';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 // 예전 대시보드가 '-'를 "'-"(작은따옴표 붙은 글자)로 써서 "'- @'-"처럼 보였음 → 받은 칸의 앞 작은따옴표를 뗌
@@ -111,6 +111,13 @@ function parseOrders(rows) {
     if (sec[0][0] === '계좌' && sec[0][1] === '방향') sec.slice(1).forEach((r) => { if (r[1]) o.orders.push({ acct: r[0], side: r[1], kind: r[2], px: r[3], qty: r[4], fpx: r[5], fqty: r[6], st: r[7] }); else o.note = r[0]; });
     if (sec[0][0] === '계좌' && sec[0][1] === '다음 매수 가능 회차') sec.slice(1).forEach((r) => { if (r[2]) o.runway.push({ acct: r[0], n: r[1], st: r[2] }); });
   });
+  return o;
+}
+// RC187: '계좌현황' 탭 = 계좌별 보유·평단·평가손익·분할 (공식 종가 기준)
+function parseAcct(rows) {
+  if (!rows || rows.length < 3 || (rows[0] || [])[0] !== '계좌현황' || (rows[1] || [])[0] !== '계좌') return null;
+  const o = { day: rows[0][1], close: rows[0][3], accts: [] };
+  rows.slice(2).forEach((r) => { if (r && r[0] && r[1]) o.accts.push({ code: String(r[0]), real: r[1] === '실계좌', qty: r[2], avg: r[3], pct: r[4], usd: r[5], split: r[6], of: r[7] }); });
   return o;
 }
 function parseClose(rows) {
@@ -315,17 +322,48 @@ function closeChart(c) {
     <line x1="${pad}" x2="${W - pad}" y1="${mid}" y2="${mid}" class="axis"/>${bars}
     <text x="${pad}" y="11" class="lbl">+${max.toFixed(2)}%</text><text x="${pad}" y="${H - 3}" class="lbl">−${max.toFixed(2)}%</text></svg>`;
 }
+function plCls(v) { const n = num(String(v || '').replace(/[%,+]/g, '')); return n == null ? '' : n > 0 ? 'pl-up' : n < 0 ? 'pl-dn' : ''; }
+function stagesCards(s) {
+  const names = Object.keys(s.accounts);
+  if (!names.length) return '';
+  return names.map((a) => {
+    const rows = s.accounts[a]; const worst = rows.map((r) => r.kind).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
+    return `<details class="card"><summary class="acct-h"><b>${esc(a)}</b>${chip(worst)}</summary>
+      <div class="rows mt8">${rows.map((r) => `<div class="r"><span>${esc(SHORT(r.stage))}</span><span>${chip(r.kind)}${['ok', 'wait'].includes(r.kind) ? '' : `<div class="dim tiny">${esc(r.reason || r.code)}</div>`}</span></div>`).join('')}</div></details>`;
+  }).join('');
+}
 function viewAccounts() {
   const s = parseSummary(data.tabs['요약']);
-  if (!s) return raw('요약');
-  const names = Object.keys(s.accounts);
-  if (!names.length) return '<div class="empty">계좌별 기록이 없습니다</div>';
-  const cards = names.map((a) => {
-    const rows = s.accounts[a]; const worst = rows.map((r) => r.kind).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
-    return `<div class="card"><div class="acct-h"><b>${esc(a)}</b>${chip(worst)}</div>
-      <div class="rows mt8">${rows.map((r) => `<div class="r"><span>${esc(SHORT(r.stage))}</span><span>${chip(r.kind)}${['ok', 'wait'].includes(r.kind) ? '' : `<div class="dim tiny">${esc(r.reason || r.code)}</div>`}</span></div>`).join('')}</div></div>`;
-  }).join('');
-  return `<div class="sec">계좌별 결과 <span class="dim">${esc(sessionText(s.day))}</span></div><div class="acct-grid">${cards}</div>`;
+  const a = parseAcct(data.tabs['계좌현황']);
+  const o = parseOrders(data.tabs['주문']) || { orders: [], runway: [] };
+  const mine = (code, list) => list.filter((x) => String(x.acct || '').slice(0, 6) === code.slice(0, 6));
+  let top = '';
+  if (a) {
+    const real = a.accts.filter((x) => x.real), sim = a.accts.filter((x) => !x.real);
+    const card = (x) => {
+      const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
+      const ords = mine(x.code, o.orders), rw = mine(x.code, o.runway)[0];
+      return `<div class="card"><div class="acct-h"><b>${esc(x.code)}</b><span class="chip s-ok">실계좌</span></div>
+        <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
+          <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
+          <div class="kpi"><small>평가손익</small><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b><span class="dim tiny ${plCls(x.usd)}">${x.usd ? esc(String(x.usd).replace(/^([+-])/, '$1$')) : ''}</span></div>
+          <div class="kpi"><small>분할</small><b>${esc(x.split || '0')}<span class="dim small"> / ${esc(x.of || '?')}회</span></b></div></div>
+        <div class="gauge"><i class="w${w}"></i></div>
+        <div class="sub">오늘 주문</div>${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
+          <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
+          <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : '<div class="dim small">없음</div>'}
+        ${rw ? `<div class="r mt8"><span class="dim small">다음 매수 예수금</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}</div>`;
+    };
+    const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산 보유</span></div><div class="card rows">${sim.map((x) =>
+      `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
+        <span><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b> <span class="dim small">분할 ${esc(x.split || '0')}/${esc(x.of || '?')}</span></span></div>`).join('')}</div>` : '';
+    top = `<div class="sec">계좌 현황 <span class="dim">${esc(a.day)} · 공식 종가 ${esc(a.close)}</span></div>
+      <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음</div>'}</div>${simRows}`;
+  } else {
+    top = '<div class="card empty">계좌 현황이 아직 없습니다<br><span class="dim">서버 RC187 설치 뒤 하루 마감 게시 때 나옵니다</span></div>';
+  }
+  const st = s ? stagesCards(s) : '';
+  return `${top}${st ? `<div class="sec">단계별 결과 <span class="dim">눌러서 펼치기</span></div><div class="acct-grid">${st}</div>` : ''}`;
 }
 function rank(k) { return { bad: 5, warn: 4, run: 3.5, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
 
@@ -467,8 +505,15 @@ function viewStrat() {
   const groups = [...new Set(st.items.map((x) => x.g))];
   const grp = groups.map((g) => `<div class="sec">② ${esc(g)}</div><div class="card"><div class="sg"><div class="h">항목</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${st.items.filter((x) => x.g === g).map((x) =>
     `<div>${esc(x.label)}<span class="c">${esc(x.cell)}</span></div>${cellV(x, 'IBS3', x.ib)}${cellV(x, 'TAIL', x.ta)}`).join('')}</div></div>`).join('');
-  const mult = st.mult.length ? `<div class="sec">③ 분할 배수</div><div class="card"><div class="sg"><div class="h">회차</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${st.mult.map((m) =>
-    `<div>${esc(m.n)}회</div><div class="v${diffAt('IBS3', '배수 ' + m.n + '회') ? ' t-bad' : ''}">${esc(m.ib ? m.ib + '배' : '–')}</div><div class="v${diffAt('TAIL', '배수 ' + m.n + '회') ? ' t-bad' : ''}">${esc(m.ta ? m.ta + '배' : '–')}</div>`).join('')}</div></div>` : '';
+  // 분할 배수: ② 전략 조건의 분할수(AC3)까지만 (IBS3·TAIL 중 큰 값까지, 그보다 큰 회차는 그 전략에선 '–')
+  const splitOf = (k) => { const it = st.items.find((x) => x.label === '분할수'); const v = it ? Number(k === 'IBS3' ? it.ib : it.ta) : NaN;
+    return Number.isFinite(v) && v > 0 ? Math.ceil(v) : null; };
+  const sIb = splitOf('IBS3'), sTa = splitOf('TAIL'), sMax = Math.max(sIb || 0, sTa || 0);
+  const multRows = sMax ? st.mult.filter((m) => +m.n <= sMax) : st.mult;
+  const multCell = (k, m, v, lim) => (lim && +m.n > lim ? `<div class="v dim">–</div>`
+    : `<div class="v${diffAt(k, '배수 ' + m.n + '회') ? ' t-bad' : ''}">${esc(v ? v + '배' : '–')}</div>`);
+  const mult = st.mult.length ? `<div class="sec">③ 분할 배수 <span class="dim">분할수 IBS3 ${esc(sIb || '?')}회 · TAIL ${esc(sTa || '?')}회</span></div><div class="card"><div class="sg"><div class="h">회차</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${multRows.map((m) =>
+    `<div>${esc(m.n)}회</div>${multCell('IBS3', m, m.ib, sIb)}${multCell('TAIL', m, m.ta, sTa)}`).join('')}</div></div>` : '';
   const exc = st.exc.length ? `<div class="sec">④ 계좌별 예외</div><div class="card rows">${st.exc.map((e) =>
     `<div class="r"><span>${esc(e.code)} <span class="c">${esc(e.cell)}</span></span><span>${esc(e.v)}${mark(diffAt(e.code, e.cell))}</span></div>`).join('')}</div>` : '';
   const tabs = ck.tabs.length ? `<div class="sec">계좌별 탭 <span class="dim">원본</span></div><div class="card rows">${ck.tabs.map((t) =>

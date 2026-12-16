@@ -203,3 +203,10 @@ input:focus{outline:2px solid var(--accent);outline-offset:0}
 .cand b{font-variant-numeric:tabular-nums}
 .diff.fin{grid-template-columns:1fr auto auto}
 .wrap{overflow-wrap:anywhere;word-break:break-all}.rows .r span{min-width:0}
+
+/* v12.16b 계좌 현황 */
+.pl-up{color:var(--bad)}.pl-dn{color:var(--accent)}
+.acct-k{grid-template-columns:repeat(2,1fr)}
+.acct-k .kpi b{font-size:17px}
+.sub{font-size:12px;color:var(--muted);margin:10px 0 4px}
+details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webkit-details-marker{display:none}
