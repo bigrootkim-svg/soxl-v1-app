@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17d';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17e';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -767,8 +767,10 @@ function viewBt() {
       return `<span class="sc"><span>${esc(m[1])}<i>(${esc(m[2])})</i></span><span class="${plCls(m[3])}">${esc(m[3])}<i>(${esc(m[4])})</i></span></span>`; };
     const kIdx = kind === 'TAIL' ? 1 : 0;
     const sl = Object.keys(b.sells).map((lab) => { const f = (b.sells[lab] || [])[iF] || '-', s2 = b.tabErr ? '-' : ((b.sells[lab] || [])[iS] || '-');
-      const name = lab.includes('|') ? '분할 ' + lab.replace(/^분할 /, '').split('|')[kIdx].trim() : lab;
-      return `<div>${esc(name)}</div><div class="v">${sc(f)}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${sc(s2)}</div>`; }).join('');
+      let nameH = esc(lab);
+      if (lab.includes('|')) { const part = lab.replace(/^(매수회차|분할) /, '').split('|')[kIdx].trim(); const m = /^(.*?) \((.*)\)$/.exec(part);
+        nameH = m ? `<span class="rl">매수회차 ${esc(m[1])}<i>(${esc(m[2])})</i></span>` : '분할 ' + esc(part); }
+      return `<div>${nameH}</div><div class="v">${sc(f)}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${sc(s2)}</div>`; }).join('');
     return `<div class="sec">${esc(kind)}</div><div class="card">${eqChart(b.mo, iF, b.tabErr ? null : iS)}
       <div class="sg"><div class="h">항목</div><div class="h v">파일</div><div class="h v">설정 탭</div>${rows}</div>
       ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산</span></div><div class="sg"><div class="h">연도</div><div class="h v">파일</div><div class="h v">설정 탭</div>${pnl}</div>` : ''}
