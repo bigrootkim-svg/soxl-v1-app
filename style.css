@@ -34,7 +34,7 @@ main{padding:6px 14px 14px;max-width:720px;margin:0 auto}
 
 /* hero */
 .hero{position:relative;overflow:hidden;padding:18px}
-.hero::before{content:"";position:absolute;inset:0;opacity:.18;background:radial-gradient(400px 160px at 100% 0%,var(--c,var(--ok)),transparent 70%)}
+.hero::before{pointer-events:none;content:"";position:absolute;inset:0;opacity:.18;background:radial-gradient(400px 160px at 100% 0%,var(--c,var(--ok)),transparent 70%)}
 .hero .state{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:750}
 .hero .dot{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 22%,transparent)}
 .hero .when{margin-top:4px;color:var(--muted);font-size:13px}
