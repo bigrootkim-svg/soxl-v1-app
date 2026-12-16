@@ -275,7 +275,13 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .own-r>span.own-code{color:var(--fg)}
 .own .own-l:first-child{border-top:none;padding-top:0}
 /* v12.16n: 카드 위아래 여백 줄임 · 실제 주문과 비교 */
-.card{padding:11px 14px}
+.card{padding:8px 14px;margin-top:8px}
+.rows .r{padding:6px 0}
+.ord{padding:7px 0}
+.hrow{padding:7px 0}
+.alert{padding:6px 0}
+.acard{padding:9px 14px}
+.hero{padding:14px}
 .cmp-b{border-top:1px solid rgba(36,48,82,.6);padding:8px 0 4px;margin-top:6px}
 .cmp-b:first-of-type{margin-top:8px}
 .cmp-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}.cmp-h .chip{margin-left:auto}
@@ -285,3 +291,6 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .ohlc{display:flex;flex-wrap:nowrap;gap:6px;white-space:nowrap;font-size:12px;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
 .ohlc span{flex:0 0 auto}
 .ohlc-n{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}.ohlc-n .src{color:var(--accent,#8ab4ff);font-weight:600}
+.kpis{margin-top:10px;gap:6px}
+.kpi{padding:7px 10px}
+.hero .state{font-size:20px}
