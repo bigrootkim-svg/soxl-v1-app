@@ -274,3 +274,11 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .own-code{font-size:15.5px;font-weight:700;letter-spacing:.2px;min-width:68px}
 .own-r>span.own-code{color:var(--fg)}
 .own .own-l:first-child{border-top:none;padding-top:0}
+/* v12.16n: 카드 위아래 여백 줄임 · 실제 주문과 비교 */
+.card{padding:11px 14px}
+.cmp-b{border-top:1px solid rgba(36,48,82,.6);padding:8px 0 4px;margin-top:6px}
+.cmp-b:first-of-type{margin-top:8px}
+.cmp-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}.cmp-h .chip{margin-left:auto}
+.cmp-r{padding:6px 0 6px 10px;border-left:2px solid var(--line);margin:4px 0}
+.cmp-t{display:flex;align-items:center;gap:10px}.cmp-t .chip{margin-left:auto}
+.cmp-v{display:flex;gap:16px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.cmp-v b{color:var(--fg)}
