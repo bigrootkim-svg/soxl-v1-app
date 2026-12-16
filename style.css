@@ -210,3 +210,12 @@ input:focus{outline:2px solid var(--accent);outline-offset:0}
 .acct-k .kpi b{font-size:17px}
 .sub{font-size:12px;color:var(--muted);margin:10px 0 4px}
 details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webkit-details-marker{display:none}
+/* v12.16c 짧은 계좌 카드 */
+details.acard>summary{display:block;list-style:none;cursor:pointer}
+.ac-top,.ac-mid{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ac-top b{font-size:17px}
+.ac-pl{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.ac-pl small{font-size:12px;font-weight:500;margin-left:6px;opacity:.85}
+.ac-mid{margin-top:4px}
+.gauge.thin,.gauge.thin i{height:4px}.gauge.thin{margin:8px 0 0}
+details.acard[open] .ac-more{margin-top:6px}
+.prob{font-size:13px;margin-top:8px;line-height:1.35}
