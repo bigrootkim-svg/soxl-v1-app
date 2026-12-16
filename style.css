@@ -219,3 +219,7 @@ details.acard>summary{display:block;list-style:none;cursor:pointer}
 .gauge.thin,.gauge.thin i{height:4px}.gauge.thin{margin:8px 0 0}
 details.acard[open] .ac-more{margin-top:6px}
 .prob{font-size:13px;margin-top:8px;line-height:1.35}
+details.more2{margin-top:10px;border-top:1px solid rgba(36,48,82,.6)}
+details.more2>summary{display:block;list-style:none;cursor:pointer;padding:10px 0 2px;font-size:13px;color:var(--accent)}
+details.more2>summary::-webkit-details-marker{display:none}
+details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}

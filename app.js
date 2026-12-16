@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16c';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16d';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 // 예전 대시보드가 '-'를 "'-"(작은따옴표 붙은 글자)로 써서 "'- @'-"처럼 보였음 → 받은 칸의 앞 작은따옴표를 뗌
@@ -345,20 +345,24 @@ function viewAccounts() {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
     const ords = mine(x.code, o.orders), rw = mine(x.code, o.runway)[0], pr = problems(s, x.code);
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
-    return `<details class="card acard"><summary><div class="ac-top"><b>${esc(x.code)}</b>
-        <span class="ac-pl ${plCls(x.pct)}">${esc(x.pct || '-')}<small>${esc(usd)}</small></span></div>
-      <div class="ac-mid dim small"><span>${esc(x.qty || '-')}${x.avg ? ' · 평단 ' + esc(x.avg) : ''}</span>
-        <span>분할 ${esc(x.split || '0')}/${esc(x.of || '?')}${ords.length ? ' · 주문 ' + ords.length + '건' : ''}</span></div>
-      <div class="gauge thin"><i class="w${w}"></i></div>${PROB(pr)}</summary>
-      <div class="ac-more">${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
-        <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
-        <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : '<div class="dim small mt8">오늘 주문 없음</div>'}
-      ${rw ? `<div class="r mt8"><span class="dim small">다음 매수 예수금</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}</div></details>`;
+    const rwTxt = rw ? `예수금 ${rw.n === '' ? '?' : rw.n + '회'}` : '';
+    return `<div class="card"><div class="acct-h"><b>${esc(x.code)}</b><span class="chip s-ok">실계좌</span></div>
+      <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
+        <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
+        <div class="kpi"><small>평가손익</small><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b><span class="dim tiny ${plCls(x.usd)}">${esc(usd)}</span></div>
+        <div class="kpi"><small>분할</small><b>${esc(x.split || '0')}<span class="dim small"> / ${esc(x.of || '?')}회</span></b></div></div>
+      <div class="gauge"><i class="w${w}"></i></div>${PROB(pr)}
+      <details class="more2"><summary>오늘 주문 ${ords.length}건${rwTxt ? ' · ' + esc(rwTxt) : ''} <span class="caret">▾</span></summary>
+        ${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
+          <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
+          <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : '<div class="dim small mt8">오늘 주문 없음</div>'}
+        ${rw ? `<div class="r mt8"><span class="dim small">다음 매수 예수금</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}
+      </details></div>`;
   };
   const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
     `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
       <span><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b> <span class="dim small">분할 ${esc(x.split || '0')}/${esc(x.of || '?')}</span></span></div>${PROB(problems(s, x.code))}`).join('')}</div>` : '';
-  return `<div class="sec">계좌 현황 <span class="dim">${esc(a.day)} · 공식 종가 ${esc(a.close)} · 눌러서 주문 보기</span></div>
+  return `<div class="sec">계좌 현황 <span class="dim">${esc(a.day)} · 공식 종가 ${esc(a.close)}</span></div>
     <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음</div>'}</div>${simRows}`;
 }
 function rank(k) { return { bad: 5, warn: 4, run: 3.5, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
