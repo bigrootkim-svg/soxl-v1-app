@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16j';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16k';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const sec2 = (v) => { const n = Number(v); return v === '' || v == null || !isFinite(n) ? String(v) : n.toFixed(2); };
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
@@ -372,7 +372,7 @@ function ownerHow(h) {
     const sellTxt = sp === '없음' ? '없음' : (sp === 'MOC' ? 'MOC ' + (a.sell.qty || '') : ORD(String(a.sell.qty || '').replace('주', ''), a.sell.px));
     const why = String(a.buy.why || '').replace(/^선택: /, '');
     const own = !idleA(a) && sig(a) !== repSig[a.kind];   // 시드 0(쉬는 중)은 과정 비교에서 뺌             // 대표와 과정이 다르면 그 계좌만 따로 펼침
-    return `<div class="own-l"><div class="own-r"><span class="chip s-skip">${esc(a.kind)}</span>
+    return `<div class="own-l"><div class="own-r"><span class="chip s-skip">${esc(String(a.code).slice(0, 6))}</span>
         <span>매수 <b class="${bp === '없음' ? 'dim' : ''}">${esc(buyTxt)}</b></span><span>매도 <b class="${sp === '없음' ? 'dim' : ''}">${esc(sellTxt)}</b></span>${a.chk ? chip(/같음/.test(a.chk) ? 'ok' : 'warn', a.chk) : ''}</div>
       <div class="dim tiny">${esc(why)}${a.split ? ' · ' + esc(a.split) : ''}</div>
       ${sp !== '없음' && a.sell.why ? `<div class="dim tiny">매도: ${esc(a.sell.why)}</div>` : ''}
@@ -381,7 +381,7 @@ function ownerHow(h) {
   const card = (o) => {
     const list = by[o].sort((x, y) => (x.kind === 'IBS3' ? 0 : 1) - (y.kind === 'IBS3' ? 0 : 1));
     const idle = list.every((a) => /시드 0/.test(String(a.buy.why)) && !((num(String(a.sell.qty || '').replace('주', '')) || 0) > 0));
-    return `<div class="card how own"><div class="acct-h"><b>${esc(o)}</b><span class="dim small">${list.map((a) => esc(String(a.code).slice(0, 6))).join(' · ')}</span>${idle ? chip('skip', '쉬는 중 (시드 0)') : ''}</div>
+    return `<div class="card how own"><div class="acct-h"><b>${list.map((a) => esc(String(a.code).slice(0, 6))).join(' · ')}</b>${idle ? chip('skip', '쉬는 중 (시드 0)') : ''}</div>
       ${list.map(line).join('')}</div>`;
   };
   return `<div class="sec">가격을 구한 과정 <span class="dim">${esc(h.src.replace(/^모의 파이썬 · /, '').replace(/ · 전송 없음/, ''))} · 전략별</span></div>${stratCards}
@@ -481,9 +481,9 @@ function ownerOrders(tabs) {
   return owners.map((o) => {
     const list = by[o].sort((x, y) => (/IBS/.test(x.code) ? 0 : 1) - (/IBS/.test(y.code) ? 0 : 1));
     const real = list.some((t) => t.kind === '실계좌');
-    return `<div class="card grpc own"><div class="acct-h"><b>${esc(o)}</b>${real ? '<span class="chip s-ok">실계좌</span>' : '<span class="chip s-skip">모의</span>'}</div>
-      <div class="grp-h dim tiny"><span>전략</span><span>매수</span><span>매도</span></div>
-      ${list.map((t) => `<div class="grp-r"><span>${esc(t.code.slice(2))}</span><b class="${NONE(t.bp) ? 'dim' : ''}">${esc(ORD(t.bq, t.bp))}</b><b class="${NONE(t.sp) ? 'dim' : ''}">${esc(ORD(t.sq, t.sp))}</b></div>`).join('')}</div>`;
+    return `<div class="card grpc own"><div class="acct-h"><b>${list.map((t) => esc(t.code)).join(' · ')}</b>${real ? '<span class="chip s-ok">실계좌</span>' : '<span class="chip s-skip">모의</span>'}</div>
+      <div class="grp-h dim tiny"><span>계좌</span><span>매수</span><span>매도</span></div>
+      ${list.map((t) => `<div class="grp-r"><span>${esc(t.code)}</span><b class="${NONE(t.bp) ? 'dim' : ''}">${esc(ORD(t.bq, t.bp))}</b><b class="${NONE(t.sp) ? 'dim' : ''}">${esc(ORD(t.sq, t.sp))}</b></div>`).join('')}</div>`;
   }).join('');
 }
 function viewPy() {
