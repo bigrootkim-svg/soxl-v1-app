@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17m';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17n';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -706,7 +706,7 @@ function parseBt(rows) {
   if (!rows || !rows.length || !/^백테스트/.test(String(rows[0][0] || ''))) return null;
   const o = { period: '', years: '', seedNote: '', tabErr: '', nChanged: '', changes: [], kpi: {}, sells: {}, yr: [], pnl: [], end: [], mo: [], tax: [], taxSum: null, taxNote: '', updated: rows[0][7] };
   rows.slice(1).forEach((r) => {
-    if (r[0] === '기간') { o.period = r[1]; o.years = r[2]; o.seedNote = r[4] || ''; }
+    if (r[0] === '기간') { o.period = r[1]; o.years = r[2]; o.seedNote = String(r[4] || '').replace(/\s*\(실제 계좌 금액 아님\)/, ''); }
     if (r[0] === '설정 탭') o.tabErr = r[1];
     if (r[0] === '시작일') o.start = { used: r[1], dflt: r[2], note: r[3] || '' };
     if (r[0] === '설정 탭과 파일이 다른 조건') o.nChanged = r[1];
