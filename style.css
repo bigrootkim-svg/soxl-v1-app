@@ -309,3 +309,5 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .chart .end-file{fill:var(--accent)}.chart .end-set{fill:var(--warn)}.chart .end-hold{fill:var(--dim)}
 .subh{font-size:12.5px;color:var(--muted);font-weight:600;margin:10px 0 2px}
 .sg .v .n{font-size:11px;font-weight:500;margin-top:1px;color:var(--dim)!important}
+
+.sc{display:inline-flex;gap:10px;justify-content:flex-end}.sc>span{display:inline-flex;flex-direction:column;align-items:flex-end}.sc i{font-style:normal;font-size:11px;color:var(--dim)}
