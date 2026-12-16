@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16e';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16f';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 // 예전 대시보드가 '-'를 "'-"(작은따옴표 붙은 글자)로 써서 "'- @'-"처럼 보였음 → 받은 칸의 앞 작은따옴표를 뗌
@@ -128,9 +128,25 @@ function parseClose(rows) {
 function parseHow(rows) {
   if (!rows || rows.length < 2 || !/주문가가 정해진 과정/.test(String((rows[0] || [])[0]))) return null;
   const t = String((rows[0] || [])[0]), m = /\(([^)]*)\)/.exec(t);
-  const out = { note: (rows[1] || [])[0] || '', src: m ? m[1] : '', accts: [] };
+  const out = { note: (rows[1] || [])[0] || '', src: m ? m[1] : '', accts: [], strats: [], empty: '' };
   sections(rows.slice(2)).forEach((sec) => {
-    const h = sec[0]; if (!h || !/^(IBS3|TAIL)$/.test(String(h[1]))) return;
+    const h = sec[0];
+    if (h && h[0] === '' && h[1] && !out.empty) out.empty = String(h[1]);
+    if (h && h[0] === '전략') {                  // RC190: 전략별 묶음 (T-70 첫 시세)
+      const g = { kind: h[1], day: h[2], who: h[3], note: h[4] || '', chk: h[5] || '', inputs: [], cands: [], accts: [], rules: {} };
+      let cur = null, last = null;
+      sec.slice(1).forEach((r) => {
+        if (r[0] === '입력' || (r[0] === '' && cur === 'in')) { g.inputs.push(...r.slice(1).filter((x) => x !== '')); cur = 'in'; return; }
+        if (r[0] === '매수가 후보') { cur = 'c'; return; }
+        if (['매수가', '매수 관문', '매수량', '매도가', '매도량'].includes(r[0])) { g.rules[r[0]] = r[0] === '매수가' ? { px: r[1], why: r[2] } : r[1]; cur = 'r'; return; }
+        if (r[0] === '계좌') { cur = 'a'; return; }
+        if (cur === 'c' && r[0] === '') { g.cands.push({ on: r[1] === '✓', rule: r[2], v: r[3] }); return; }
+        if (cur === 'a' && r[0] !== '') { last = { code: r[0], split: r[1], bp: r[2], bq: r[3], sp: r[4], sq: r[5], chk: r[6] || '', notes: [] }; g.accts.push(last); return; }
+        if (cur === 'a' && r[1] === '└' && last) last.notes.push(...r.slice(2).filter((x) => x !== ''));
+      });
+      out.strats.push(g); return;
+    }
+    if (!h || !/^(IBS3|TAIL)$/.test(String(h[1]))) return;
     const a = { code: h[0], kind: h[1], day: h[2], split: h[3], used: h[4], inputs: [], buy: { cands: [] }, sell: {} };
     let cur = null;
     sec.slice(1).forEach((r) => {
@@ -149,15 +165,21 @@ function parseHow(rows) {
 // RC184: '최종모의' 탭 = 파이썬 주문 가정(T-70/T-67/T-65 시세 → T-63 전송) 모의와 실제 주문 비교
 function parseFinal(rows) {
   if (!rows || rows.length < 2 || !/최종 구조 모의/.test(String((rows[0] || [])[0]))) return null;
-  const f = { times: [], dup: null, vs: [], total: [], empty: '' };
+  const f = { times: [], dup: null, vs: [], total: [], empty: '', ohlc: {} };
   sections(rows.slice(2)).forEach((sec) => {
     const h = sec[0];
     if (h[0] === 'NY 세션') { f.day = h[1]; f.code = h[3]; f.close = h[5];
       sec.slice(2).forEach((r) => { if (/^T-\d+$/.test(r[0])) f.times.push({ at: r[0], st: r[1], px: r[2], q: r[3], c: r[4], ready: r[5], margin: r[6], ok: r[7] });
         else if (r[0] === 'T-72 중복 확인') f.dup = { st: r[1], what: r[2], took: r[3] }; }); }
     else if (h[0] === '사후 대조') {             // RC185: 사본 시트 + T-67 시세
-      const p = { diffs: [], res: null, sett: null, tot: null, empty: '' };
+      const p = { diffs: [], res: null, sett: null, tot: null, empty: '', proc: null, procTabs: [], procDiffs: [] };
+      let mode = '';
       sec.slice(1).forEach((r) => {
+        if (r[0] === '과정 대조') { p.proc = { st: r[1], what: r[2] }; mode = 'pt'; return; }
+        if (r[0] === '다른 과정') { mode = 'pd'; return; }
+        if (mode === 'pt' && r[0] === '') { p.procTabs.push({ tab: r[1], word: r[2], marks: r[3], extra: r[4] || '' }); return; }
+        if (mode === 'pd' && r[0] === '') { p.procDiffs.push({ tab: r[1], step: r[2], col: r[3], row: r[4], sheet: r[5], py: r[6] }); return; }
+        if (r[0] !== '') mode = '';
         if (r[0] === '결과') p.res = { st: r[1], what: r[2], n: r[3], w: r[4], drift: r[5] };
         else if (r[0] === '설정 탭 vs 원본') p.sett = { st: r[1], what: r[2] };
         else if (r[0] === '' && r[1] && r[2]) p.diffs.push({ kind: r[1], who: r[2], side: r[3], what: r[4], l: r[5], r: r[6] });
@@ -165,6 +187,7 @@ function parseFinal(rows) {
         else if (r[0] === '' && r[1]) p.empty = r[1];
       });
       f.post = p; }
+    else if (h[0] === '시세 OHLC') sec.slice(1).forEach((r) => { if (/^T-\d+$/.test(r[0])) f.ohlc[r[0]] = { o: r[1], h: r[2], l: r[3], c: r[4], moved: r[6] || '' }; });   // v12.16f
     else if (h[0] === '계좌 · 시세 시점') sec.slice(1).forEach((r) => f.vs.push({ who: r[0], side: r[1], sp: r[2], sq: r[3], rp: r[4], rq: r[5], sf: r[6], rf: r[7] }));
     else if (/^누적/.test(String(h[0]))) sec.slice(1).forEach((r) => f.total.push({ at: r[0], days: r[1], fail: r[2], ready: r[3], min: r[4], med: r[5], diff: r[6], flip: r[7] }));
     else if (h[0] === '' && h[1]) f.empty = h[1];
@@ -294,7 +317,8 @@ function viewOrders() {
 function howView() {
   const h = parseHow(data.tabs['주문과정']);
   if (!h) return '';
-  if (!h.accts.length) return `<div class="sec">모의 파이썬이 가격을 구한 과정</div><div class="card empty">오늘 기록 없음 <span class="dim">T-70 시세 뒤 채워짐</span></div>`;
+  if (h.strats.length) return stratHow(h);
+  if (!h.accts.length) return `<div class="sec">모의 파이썬이 가격을 구한 과정</div><div class="card empty">${esc(h.empty || '오늘 기록 없음')} <span class="dim">T-67 첫 시세 뒤 채워짐</span></div>`;
   const one = (a) => {
     const bp = a.buy.px && a.buy.px !== '없음' ? P(a.buy.px) : '없음', sp = a.sell.px && a.sell.px !== '없음' ? (a.sell.px === 'MOC' ? 'MOC' : P(a.sell.px)) : '없음';
     const cands = a.buy.cands.map((c) => `<div class="cand${c.on ? ' on' : ''}${c.on && P(c.v) === bp ? ' pick' : ''}"><span>${c.on ? '✓' : '·'}</span><span>${esc(c.rule)}</span><b>${c.on ? esc(P(c.v)) : ''}</b></div>`).join('');
@@ -310,6 +334,28 @@ function howView() {
   };
   return `<div class="sec">모의 파이썬이 가격을 구한 과정 <span class="dim">${esc(h.src.replace(/^모의 파이썬 · /, ''))} · 눌러서 펼치기</span></div>${h.accts.map(one).join('')}
     <div class="dim tiny mt8">${esc(h.note)}</div>`;
+}
+// v12.16f(RC190): 전략별 한 카드 — 입력·매수가 후보는 한 번, 계좌는 한 줄씩, 사본 대조 결과
+function stratHow(h) {
+  const chkKind = (c) => /^같음/.test(c) ? 'ok' : /^다름|못 찾음|없음/.test(c) ? 'warn' : 'skip';
+  const card = (g) => {
+    const top = Math.max(0, ...g.cands.filter((c) => c.on).map((c) => num(c.v) || 0));
+    const cands = g.cands.map((c) => `<div class="cand${c.on ? ' on' : ''}${c.on && num(c.v) === top && top > 0 ? ' pick' : ''}"><span>${c.on ? '✓' : '·'}</span><span>${esc(c.rule)}</span><b>${c.on ? esc(P(c.v)) : ''}</b></div>`).join('');
+    const accts = g.accts.map((a) => `<div class="how-a"><div class="how-ar"><b>${esc(a.code)}</b>
+        <span>매수 <b>${a.bp === '없음' ? '없음' : esc(ORD(String(a.bq).replace('주', ''), a.bp))}</b></span>
+        <span>매도 <b>${a.sp === '없음' ? '없음' : esc(a.sp === 'MOC' ? 'MOC ' + a.sq : ORD(String(a.sq).replace('주', ''), a.sp))}</b></span>
+        ${a.chk ? chip(chkKind(a.chk), '사본 ' + a.chk) : ''}</div>
+      <details class="more2"><summary>${esc(a.split)} · 근거</summary>${a.notes.map((n) => `<div class="dim tiny mt8">${esc(n)}</div>`).join('')}</details></div>`).join('');
+    return `<div class="card how"><div class="acct-h"><b>${esc(g.kind)}</b><span class="dim small">${esc(g.who)}</span></div>${g.chk ? `<div class="mt8">${chip(/같음 (\d+)\/\1$/.test(g.chk) ? 'ok' : 'warn', g.chk)}</div>` : ''}
+      <div class="dim tiny">${esc(g.day)}${g.note ? ' · ' + esc(g.note) : ''}</div>
+      <div class="chips mt8">${g.inputs.map((x) => `<span class="chip s-skip">${esc(x)}</span>`).join('')}</div>
+      <div class="how-h">매수가 후보 <span class="dim tiny">가장 큰 값 = 매수가</span></div>${cands}
+      ${g.rules['매수가'] ? `<div class="how-buy"><span>매수가</span><b>${esc(g.rules['매수가'].px === '없음' ? '없음' : P(g.rules['매수가'].px))}</b></div><div class="dim tiny">${esc(g.rules['매수가'].why || '')}</div>` : ''}
+      ${['매수 관문', '매수량', '매도가', '매도량'].filter((k) => g.rules[k]).map((k) => `<div class="how-rule"><span>${esc(k)}</span><span>${esc(g.rules[k])}</span></div>`).join('')}
+      ${accts ? `<div class="how-h">계좌</div>${accts}` : ''}</div>`;
+  };
+  return `<div class="sec">가격을 구한 과정 <span class="dim">T-67 첫 시세 · 전략별</span></div>
+    ${h.strats.map(card).join('')}<div class="dim tiny mt8">${esc(h.note)}</div>`;
 }
 function closeChart(c) {
   const pts = c.filter((x) => x.pct != null).slice(0, 20).reverse();
@@ -387,39 +433,57 @@ function viewPy() {
       <div class="kpi"><small>다른 칸</small><b class="${+p.diffs ? 't-warn' : 't-ok'}">${esc(p.diffs || 0)}</b></div>
       <div class="kpi"><small>전환 기준</small><b>${sw}일</b></div></div>
     <div class="gauge mt8"><i class="w${Math.min(100, Math.round(st / sw * 20) * 5) || 0}"></i></div></div>`;
-  const checks = p.checks.length ? `<div class="sec">검사 3가지</div><div class="card rows">${p.checks.map((c) =>
-    `<div class="r"><span>${esc(c.name)}<div class="dim tiny">${esc(c.text)}</div></span><span>${chip(W[c.word] || 'wait', c.word)}</span></div>`).join('')}
+  const CK = { '①': ['시트 수식 ↔ 파이썬', '같은 재료로 같은 계산을 하는지'], '②': ['시트 시세 ↔ 메리츠 일봉', '계산 재료(시세)가 같은지'],
+    '③': ['파이썬 단독 주문 ↔ 시트 주문', '설정 탭·메리츠로 따로 계산한 답이 같은지'] };
+  const checks = p.checks.length ? `<div class="sec">원본 시트와 맞춰 본 3가지</div><div class="card rows">${p.checks.map((c) => { const n = CK[String(c.name).slice(0, 1)];
+    return `<div class="r"><span>${esc(String(c.name).slice(0, 1))} ${esc(n ? n[0] : c.name)}<div class="dim tiny">${n ? esc(n[1]) + ' · ' : ''}${esc(c.text)}</div></span><span>${chip(W[c.word] || 'wait', c.word)}</span></div>`; }).join('')}
     ${p.src ? `<div class="r"><span class="dim tiny">계산 기준: ${esc(p.src)} · ${esc(p.today || '')}</span></div>` : ''}</div>` : '';
   const diffs = p.diffRows.length ? `<div class="sec">다른 칸</div><div class="card"><div class="diff"><div class="dim">계좌·항목</div><div class="dim">원본 시트</div><div class="dim">파이썬</div>${
     p.diffRows.slice(0, 40).map((d) => `<div>${esc(d.acct)} ${esc(d.side)} ${esc(d.what)}${d.hold ? `<div class="dim tiny">${esc(d.hold)}</div>` : ''}</div><div>${esc((d.what === '가격' ? P : Q)(d.sheet) || '빈칸')}</div><div class="t-warn">${esc((d.what === '가격' ? P : Q)(d.py) || '빈칸')}</div>`).join('')}</div></div>` : '';
+  const grp = (title, list, kindc) => `<div class="card grpc"><div class="acct-h"><b>${title}</b><span class="dim small">${list.length}개</span></div>
+    <div class="grp-h dim tiny"><span>계좌</span><span>매수</span><span>매도</span></div>
+    ${list.map((t) => `<div class="grp-r"><span>${esc(String(t.tab).replace(/SOXL$/, ''))}</span><b class="${NONE(t.bp) ? 'dim' : ''}">${esc(ORD(t.bq, t.bp))}</b><b class="${NONE(t.sp) ? 'dim' : ''}">${esc(ORD(t.sq, t.sp))}</b></div>`).join('')}</div>`;
   const card = (t) => `<div class="card tabc"><div class="h"><span>${esc(String(t.tab).replace(/SOXL$/, ''))}</span>${t.kind === '실계좌' ? '<span class="chip s-ok">실계좌</span>' : '<span class="chip s-skip">모의</span>'}</div>
     <div class="ln"><span>매수</span><b class="${NONE(t.bp) ? 'dim' : ''}">${esc(ORD(t.bq, t.bp))}</b></div>
     <div class="ln"><span>매도</span><b class="${NONE(t.sp) ? 'dim' : ''}">${esc(ORD(t.sq, t.sp))}</b></div></div>`;
   const real = p.tabs.filter((t) => t.kind === '실계좌'), sim = p.tabs.filter((t) => t.kind !== '실계좌');
-  return `<div class="cols"><div>${hero}${checks}${diffs}${finalView()}</div><div>${howView()}<div class="sec">실계좌</div><div class="grid2">${real.map(card).join('')}</div>
-    <div class="sec">모의 계좌</div><div class="grid2">${sim.map(card).join('')}</div></div></div>`;
+  // v12.16f: 두 구역으로 구분 — ① 원본 시트와 대조(T-87, 지금 실전) / ② 파이썬 단독(T-70, 앞으로 쓸 구조)
+  const bandA = `<div class="band band-a"><div class="band-t"><b>① 지금 실전 확인</b>${chip('ok', 'T-87 시세')}</div>
+    <div class="dim tiny">실제 주문 = 원본 시트. 시트 주문값을 파이썬이 다시 계산해 대조 · 매일 T-77 직후</div></div>`;
+  const bandB = `<div class="band band-b"><div class="band-t"><b>② 파이썬 단독 · 앞으로 쓸 구조</b><span class="chip s-py">T-67·T-65 시세</span></div>
+    <div class="dim tiny">설정 탭 + 메리츠 시세·보유로만 계산 · 전송 없음 · 실제 주문과 비교하고, 다음 날 사본 시트로 다시 확인</div></div>`;
+  const f = finalView();
+  return bandA + `<div class="cols"><div>${hero}${checks}${diffs}</div><div><div class="sec">계좌별 파이썬 주문 <span class="dim">③ 단독 계산 · 시트와 대조</span></div>
+      ${grp('실계좌', real)}${grp('모의 계좌', sim)}</div></div>`
+    + bandB + `<div class="cols"><div>${f.main}${f.post}${f.tot}</div><div>${howView()}</div></div>`;
 }
 function finalView() {
   const f = parseFinal(data.tabs['최종모의']);
-  if (!f) return '';
-  const head = `<div class="sec">최종 구조 모의 <span class="dim">T-70·67·65 시세 → T-63 전송 가정 · 전송 없음</span></div>`;
-  if (!f.times.length && !f.total.length) return head + `<div class="card empty">${esc(f.empty || '기록 없음')}</div>`;
-  const t = f.times.length ? `<div class="card rows">${f.times.map((x) => { const fail = x.st !== '정상';
-      return `<div class="r"><span>${esc(x.at)} ${fail ? '시세 못 받음' : '시세 ' + esc(P(x.px))}<div class="dim tiny wrap">${fail ? esc(x.px) : `받기 ${esc(x.q)}초 · 계산 ${esc(x.c)}초`}</div></span>
+  if (!f) return { main: '', post: '', tot: '' };
+  const head = `<div class="sec">최종 구조 모의 <span class="dim">T-67·T-65 시세 → T-63 전송 가정</span></div>`;
+  if (!f.times.length && !f.total.length) return { main: head + `<div class="card empty">${esc(f.empty || '기록 없음')}</div>`, post: postView(f.post), tot: '' };
+  const dupRow = f.dup ? `<div class="sub-h">사전점검</div><div class="card rows pre-c"><div class="r"><span>T-72 전송 전 중복 확인
+      <div class="dim tiny wrap">계좌마다 메리츠 당일 주문을 조회해 이미 걸린 SOXL 주문·예약이 있으면 그 계좌는 보내지 않음</div>
+      <div class="dim tiny wrap">${esc(f.dup.what)}${f.dup.took ? ' · ' + esc(f.dup.took) + '초' : ''} · 지금은 시트 주문이 먼저 나간 뒤라 걸린 시간만 잼</div></span>
+      <span>${chip(f.dup.st === '정상' ? 'ok' : 'warn', f.dup.st)}</span></div></div>` : '';
+  const t = f.times.length ? `${dupRow}<div class="sub-h">시세 ${f.times.length}번 → 계산 → T-63 전송 가정</div><div class="card rows">${f.times.map((x) => { const fail = x.st !== '정상';
+      const k = f.ohlc[x.at], ohlc = k && k.o !== '-' ? `<div class="ohlc"><span>시 <b>${esc(P(k.o))}</b></span><span>고 <b>${esc(P(k.h))}</b></span><span>저 <b>${esc(P(k.l))}</b></span><span>종 <b>${esc(P(k.c))}</b></span>${k.moved ? `<span class="${/^다름/.test(k.moved) ? 't-warn' : 'dim'}">앞 시점과 ${esc(k.moved)}</span>` : ''}</div>` : '';
+      return `<div class="r"><span>${esc(x.at)} ${fail ? '시세 못 받음' : '시세 ' + esc(P(x.px))}${ohlc}<div class="dim tiny wrap">${fail ? esc(({ MISSED_TIME: '시각을 놓침 (앞 시점 계산이 늦음)', QUOTE_FAILED: '시세 받기 실패', COMPUTE_FAILED: '계산 실패', NOT_FINISHED: '끝나지 않음' })[x.px] || x.px) : `받기 ${esc(x.q)}초 · 계산 ${esc(x.c)}초`}</div></span>
       <span>${fail ? chip('warn', '실패') : x.ok === '예' ? chip('ok', '여유 ' + x.margin + '초') : chip('bad', '늦음 ' + x.margin + '초')}</span></div>`; }).join('')}
-      ${f.dup ? `<div class="r"><span>T-72 중복 확인<div class="dim tiny">${esc(f.dup.what)}${f.dup.took ? ' · ' + esc(f.dup.took) + '초' : ''}</div></span><span>${chip(f.dup.st === '정상' ? 'ok' : 'warn', f.dup.st)}</span></div>` : ''}
+
       <div class="r"><span class="dim tiny">공식 종가 ${esc(f.close || '-')}</span></div></div>` : '';
-  const vs = f.vs.length ? `<div class="card"><div class="diff fin"><div class="dim">계좌 · 시점</div><div class="dim">모의</div><div class="dim">실제</div>${
+  const nDiff = f.vs.filter((v) => !(v.sp === v.rp && v.sq === v.rq)).length;
+  const vs = f.vs.length ? `<details class="card more2 vsd"><summary>모의 vs 실제 주문 ${f.vs.length}줄 · 다름 ${nDiff} <span class="caret">▾</span></summary><div class="diff fin mt8"><div class="dim">계좌 · 시점</div><div class="dim">모의</div><div class="dim">실제</div>${
     f.vs.map((v) => { const same = v.sp === v.rp && v.sq === v.rq;
-      return `<div>${esc(v.who)} ${esc(v.side)}</div><div class="${same ? '' : 't-warn'}">${esc(ORD(v.sq, v.sp))}${!NONE(v.sf) ? `<div class="dim tiny">체결 ${esc(v.sf)}</div>` : ''}</div><div>${esc(ORD(v.rq, v.rp))}${!NONE(v.rf) ? `<div class="dim tiny">체결 ${esc(v.rf)}</div>` : ''}</div>`; }).join('')}</div></div>` : '';
+      return `<div>${esc(v.who)} ${esc(v.side)}</div><div class="${same ? '' : 't-warn'}">${esc(ORD(v.sq, v.sp))}${!NONE(v.sf) ? `<div class="dim tiny">체결 ${esc(v.sf)}</div>` : ''}</div><div>${esc(ORD(v.rq, v.rp))}${!NONE(v.rf) ? `<div class="dim tiny">체결 ${esc(v.rf)}</div>` : ''}</div>`; }).join('')}</div></details>` : '';
   const tot = f.total.length ? `<div class="card rows">${f.total.map((x) => `<div class="r"><span>${esc(x.at)} <span class="dim tiny">${esc(x.days)}일</span>
       <div class="dim tiny">여유 최소 ${esc(x.min === '' ? '-' : x.min)}초 · 중간 ${esc(x.med === '' ? '-' : x.med)}초 · 실패 ${esc(x.fail)}</div></span>
       <span><b>${esc(x.ready)}/${esc(x.days)}</b> 제때<div class="dim tiny">다른 주문 ${esc(x.diff)} · 판단 다름 ${esc(x.flip)}</div></span></div>`).join('')}</div>` : '';
-  return head + t + vs + postView(f.post) + (tot ? '<div class="sec">누적</div>' + tot : '');
+  return { main: head + t + vs, post: postView(f.post), tot: tot ? '<div class="sec">최종 모의 누적</div>' + tot : '' };
 }
 function postView(p) {
   if (!p) return '';
-  const head = `<div class="sec">사후 대조 <span class="dim">사본 시트 + T-67 시세 · 10:06</span></div>`;
+  const head = `<div class="sec">사후 대조 <span class="dim">10:06 · 사본 시트(같은 T-67 시세) vs 파이썬</span></div>`;
   if (!p.res) return head + `<div class="card empty">${esc(p.empty || '기록 없음')}</div>`;
   const kk = (st) => (st === '정상' ? 'ok' : st === '차단' ? 'bad' : 'warn');
   const rows = `<div class="r"><span>시트 계산 vs 파이썬<div class="dim tiny wrap">${esc([p.res.n, p.res.w, p.res.drift].filter(Boolean).join(' · '))}</div></span><span>${chip(kk(p.res.st), p.res.what || p.res.st)}</span></div>`
@@ -427,7 +491,12 @@ function postView(p) {
     + (p.tot ? `<div class="r"><span class="dim tiny">최근 30회 · ${esc(p.tot.ok)} · ${esc(p.tot.fail)}</span></div>` : '');
   const d = p.diffs.length ? `<div class="card"><div class="diff fin"><div class="dim">계좌 · 항목</div><div class="dim">왼쪽</div><div class="dim">오른쪽</div>${
     p.diffs.map((x) => `<div>${esc(x.who)} ${esc(x.side)} ${esc(x.what)}<div class="dim tiny">${esc(x.kind)}</div></div><div class="t-warn">${esc(x.l)}</div><div>${esc(x.r)}</div>`).join('')}</div></div>` : '';
-  return head + `<div class="card rows">${rows}</div>` + d;
+  const pk = (w) => (/^같음/.test(w) ? 'ok' : 'warn');
+  const proc = p.proc ? `<div class="card rows"><div class="r"><span>가격 과정 단계별 <div class="dim tiny">사본 전략 탭 그날·전날 행 vs 파이썬 T-67</div></span><span>${chip(kk(p.proc.st), p.proc.what)}</span></div>
+    ${p.procTabs.map((t) => `<div class="r"><span>${esc(t.tab)}<div class="dim tiny wrap">${esc(t.marks)}${t.extra ? ' · ' + esc(t.extra) : ''}</div></span><span>${chip(pk(t.word), t.word)}</span></div>`).join('')}</div>` : '';
+  const pd = p.procDiffs.length ? `<div class="card"><div class="diff fin"><div class="dim">계좌 · 단계 · 칸</div><div class="dim">사본</div><div class="dim">파이썬</div>${
+    p.procDiffs.map((x) => `<div>${esc(x.tab)} ${esc(x.step)}<div class="dim tiny">${esc(x.col)} · ${esc(x.row)}</div></div><div class="t-warn">${esc(x.sheet)}</div><div>${esc(x.py)}</div>`).join('')}</div></div>` : '';
+  return head + `<div class="card rows">${rows}</div>` + d + proc + pd;
 }
 
 function calendar(h) {
