@@ -312,3 +312,4 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 
 .sc{display:inline-flex;gap:10px;justify-content:flex-end}.sc>span{display:inline-flex;flex-direction:column;align-items:flex-end}.sc i{font-style:normal;font-size:11px;color:var(--dim)}
 .rl{display:inline-flex;flex-direction:column;white-space:nowrap;font-size:13px}.rl i{font-style:normal;font-size:11px;color:var(--dim)}
+.fx{display:block;font-size:11px;color:var(--dim)}
