@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16f';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16g';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 // 예전 대시보드가 '-'를 "'-"(작은따옴표 붙은 글자)로 써서 "'- @'-"처럼 보였음 → 받은 칸의 앞 작은따옴표를 뗌
@@ -147,7 +147,7 @@ function parseHow(rows) {
       out.strats.push(g); return;
     }
     if (!h || !/^(IBS3|TAIL)$/.test(String(h[1]))) return;
-    const a = { code: h[0], kind: h[1], day: h[2], split: h[3], used: h[4], inputs: [], buy: { cands: [] }, sell: {} };
+    const a = { code: h[0], kind: h[1], day: h[2], split: h[3], used: h[4], chk: h[5] || '', inputs: [], buy: { cands: [] }, sell: {} };
     let cur = null;
     sec.slice(1).forEach((r) => {
       if (r[0] === '입력' || (r[0] === '' && cur === 'in')) { a.inputs.push(...r.slice(1).filter((x) => x !== '')); cur = 'in'; return; }
@@ -318,6 +318,7 @@ function howView() {
   const h = parseHow(data.tabs['주문과정']);
   if (!h) return '';
   if (h.strats.length) return stratHow(h);
+  if (h.accts.length) return ownerHow(h);
   if (!h.accts.length) return `<div class="sec">모의 파이썬이 가격을 구한 과정</div><div class="card empty">${esc(h.empty || '오늘 기록 없음')} <span class="dim">T-67 첫 시세 뒤 채워짐</span></div>`;
   const one = (a) => {
     const bp = a.buy.px && a.buy.px !== '없음' ? P(a.buy.px) : '없음', sp = a.sell.px && a.sell.px !== '없음' ? (a.sell.px === 'MOC' ? 'MOC' : P(a.sell.px)) : '없음';
@@ -333,6 +334,38 @@ function howView() {
       <div class="how-q">매도량 <b>${esc(a.sell.qty || '-')}</b><div class="dim tiny">${esc(a.sell.qtyRule || '')}</div></div></details>`;
   };
   return `<div class="sec">모의 파이썬이 가격을 구한 과정 <span class="dim">${esc(h.src.replace(/^모의 파이썬 · /, ''))} · 눌러서 펼치기</span></div>${h.accts.map(one).join('')}
+    <div class="dim tiny mt8">${esc(h.note)}</div>`;
+}
+// v12.16g: 소유자별 카드(K → O → S → C → G) — 전략마다 매수·매도 한 줄, 과정은 눌러서
+const OWNER_ORDER = ['K', 'O', 'S', 'C', 'G'];
+function ownerHow(h) {
+  const by = {};
+  h.accts.forEach((a) => { const o = String(a.code).slice(0, 1); (by[o] = by[o] || []).push(a); });
+  const owners = Object.keys(by).sort((x, y) => (OWNER_ORDER.indexOf(x) + 1 || 99) - (OWNER_ORDER.indexOf(y) + 1 || 99) || x.localeCompare(y));
+  const px = (v) => (v && v !== '없음' ? (v === 'MOC' ? 'MOC' : P(v)) : '없음');
+  const line = (a) => {
+    const bp = px(a.buy.px), sp = (num(String(a.sell.qty || '').replace('주', '')) || 0) > 0 ? px(a.sell.px) : '없음', top = Math.max(0, ...a.buy.cands.filter((c) => c.on).map((c) => num(c.v) || 0));
+    const buyTxt = bp === '없음' ? '없음' : ORD(String(a.buy.qty || '').replace('주', ''), a.buy.px);
+    const sellTxt = sp === '없음' ? '없음' : (sp === 'MOC' ? 'MOC ' + (a.sell.qty || '') : ORD(String(a.sell.qty || '').replace('주', ''), a.sell.px));
+    const why = String(a.buy.why || '').replace(/^선택: /, '');
+    const cands = a.buy.cands.map((c) => `<div class="cand${c.on ? ' on' : ''}${c.on && num(c.v) === top && top > 0 ? ' pick' : ''}"><span>${c.on ? '✓' : '·'}</span><span>${esc(c.rule)}</span><b>${c.on ? esc(P(c.v)) : ''}</b></div>`).join('');
+    return `<div class="own-l"><div class="own-r"><span class="chip s-skip">${esc(a.kind)}</span>
+        <span>매수 <b class="${bp === '없음' ? 'dim' : ''}">${esc(buyTxt)}</b></span><span>매도 <b class="${sp === '없음' ? 'dim' : ''}">${esc(sellTxt)}</b></span>${a.chk ? chip(/같음/.test(a.chk) ? 'ok' : 'warn', a.chk) : ''}</div>
+      <div class="dim tiny">${esc(why)}</div>
+      <details class="more2"><summary>과정 · ${esc(a.split)}</summary>
+        <div class="chips mt8">${a.inputs.map((x) => `<span class="chip s-skip">${esc(x)}</span>`).join('')}</div>
+        <div class="how-h">매수가 후보 <span class="dim tiny">가장 큰 값 = 매수가</span></div>${cands}
+        ${a.buy.qtyRule ? `<div class="how-rule"><span>매수량</span><span>${esc(a.buy.qtyRule)}${a.buy.qtyNew ? ' · ' + esc(a.buy.qtyNew) : ''}</span></div>` : ''}
+        <div class="how-rule"><span>매도가</span><span>${esc(a.sell.why || '')}${a.sell.floor && a.sell.floor.on ? ' · ' + esc(a.sell.floor.rule) + ' (적용)' : ''}</span></div>
+        <div class="how-rule"><span>매도량</span><span>${esc(a.sell.qtyRule || a.sell.qty || '-')}</span></div></details></div>`;
+  };
+  const card = (o) => {
+    const list = by[o].sort((x, y) => (x.kind === 'IBS3' ? 0 : 1) - (y.kind === 'IBS3' ? 0 : 1));
+    const idle = list.every((a) => /시드 0/.test(String(a.buy.why)) && !((num(String(a.sell.qty || '').replace('주', '')) || 0) > 0));
+    return `<div class="card how own"><div class="acct-h"><b>${esc(o)}</b><span class="dim small">${list.map((a) => esc(String(a.code).slice(0, 6))).join(' · ')}</span>${idle ? chip('skip', '쉬는 중 (시드 0)') : ''}</div>
+      ${list.map(line).join('')}</div>`;
+  };
+  return `<div class="sec">가격을 구한 과정 <span class="dim">${esc(h.src.replace(/^모의 파이썬 · /, ''))} · 소유자별</span></div>${owners.map(card).join('')}
     <div class="dim tiny mt8">${esc(h.note)}</div>`;
 }
 // v12.16f(RC190): 전략별 한 카드 — 입력·매수가 후보는 한 번, 계좌는 한 줄씩, 사본 대조 결과
@@ -420,6 +453,19 @@ function pyWord(c) {
   if (/DRIFT/.test(c)) return '설정이 시트와 다름';
   return '확인 중';
 }
+// v12.16g: ① 계좌별 파이썬 주문도 소유자별(K → O → S → C → G), 소유자마다 IBS3·TAIL 한 줄씩
+function ownerOrders(tabs) {
+  const by = {};
+  tabs.forEach((t) => { const c = String(t.tab).replace(/SOXL$/, ''); const o = c.slice(0, 1); (by[o] = by[o] || []).push({ ...t, code: c }); });
+  const owners = Object.keys(by).sort((x, y) => (OWNER_ORDER.indexOf(x) + 1 || 99) - (OWNER_ORDER.indexOf(y) + 1 || 99) || x.localeCompare(y));
+  return owners.map((o) => {
+    const list = by[o].sort((x, y) => (/IBS/.test(x.code) ? 0 : 1) - (/IBS/.test(y.code) ? 0 : 1));
+    const real = list.some((t) => t.kind === '실계좌');
+    return `<div class="card grpc own"><div class="acct-h"><b>${esc(o)}</b>${real ? '<span class="chip s-ok">실계좌</span>' : '<span class="chip s-skip">모의</span>'}</div>
+      <div class="grp-h dim tiny"><span>전략</span><span>매수</span><span>매도</span></div>
+      ${list.map((t) => `<div class="grp-r"><span>${esc(t.code.slice(2))}</span><b class="${NONE(t.bp) ? 'dim' : ''}">${esc(ORD(t.bq, t.bp))}</b><b class="${NONE(t.sp) ? 'dim' : ''}">${esc(ORD(t.sq, t.sp))}</b></div>`).join('')}</div>`;
+  }).join('');
+}
 function viewPy() {
   const p = parsePy(data.tabs['파이썬대조']);
   if (!p) return raw('파이썬대조');
@@ -454,7 +500,7 @@ function viewPy() {
     <div class="dim tiny">설정 탭 + 메리츠 시세·보유로만 계산 · 전송 없음 · 실제 주문과 비교하고, 다음 날 사본 시트로 다시 확인</div></div>`;
   const f = finalView();
   return bandA + `<div class="cols"><div>${hero}${checks}${diffs}</div><div><div class="sec">계좌별 파이썬 주문 <span class="dim">③ 단독 계산 · 시트와 대조</span></div>
-      ${grp('실계좌', real)}${grp('모의 계좌', sim)}</div></div>`
+      ${ownerOrders(p.tabs)}</div></div>`
     + bandB + `<div class="cols"><div>${f.main}${f.post}${f.tot}</div><div>${howView()}</div></div>`;
 }
 function finalView() {

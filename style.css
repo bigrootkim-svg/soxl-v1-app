@@ -258,3 +258,8 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .how-buy span{font-weight:650}.how-buy b{font-size:20px;color:var(--ok);font-variant-numeric:tabular-nums}
 .how-rule{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:7px 0;border-top:1px solid rgba(36,48,82,.6);font-size:12.5px;color:var(--muted)}
 .how-rule>span:first-child{color:var(--fg);font-weight:600}
+.own-l{border-top:1px solid rgba(36,48,82,.6);padding:9px 0 4px}
+.own-r{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.own-r>span{color:var(--muted)}.own-r b{color:var(--fg)}.own-r b.dim{color:var(--dim)}
+.own .acct-h .chip{margin-left:auto}
+.own .acct-h{gap:10px}
