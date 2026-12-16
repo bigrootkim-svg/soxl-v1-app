@@ -347,3 +347,4 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
   .bt .cols.eq .sg .v .n{white-space:nowrap;font-size:10px;letter-spacing:-.2px}
   .bt .cols.eq .sg .sc{gap:6px}
 }
+.bt .sg .v .n.tx{color:var(--muted)!important;font-weight:600}

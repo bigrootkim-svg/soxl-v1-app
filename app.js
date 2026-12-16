@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17r';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17t';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -716,6 +716,7 @@ function parseBt(rows) {
     const h = String(sec[0][0] || '');
     const body = sec.slice(1);
     if (h === '성과 요약') body.forEach((r) => { o.kpi[r[0]] = r.slice(1, 6); });
+    if (/^세후/.test(h)) { o.kpiTax = {}; body.forEach((r) => { o.kpiTax[r[0]] = r.slice(1, 5); }); }
     if (h === '매도 분석') body.forEach((r) => { o.sells[r[0]] = r.slice(1, 5); });
     if (h === '연도별 수익률') body.forEach((r) => o.yr.push({ y: r[0], v: r.slice(1, 6) }));
     if (/^연도별 손익/.test(h)) body.forEach((r) => o.pnl.push({ y: r[0], v: r.slice(1, 6) }));
@@ -789,8 +790,12 @@ function viewBt() {
   const KP = ['최종 자산', '총수익률', '연평균 수익률', '최대 낙폭(MDD)', '매수 횟수', '매도 횟수', '승률(매도 기준)', '매도당 평균 손익', '평균 보유일', '최장 보유일'];
   const one = (kind, iF, iS) => {
     const v = (lab, i) => (b.kpi[lab] || [])[i] || '-';
+    // v12.17s: 괄호 = 세후(양도세를 다음 해 5월 그 전략 계좌에서 냈다면). 값이 같으면 괄호 없음
+    const tx = (lab, i) => { const t = b.kpiTax && (b.kpiTax[lab] || [])[i]; return t && t !== '-' ? t : ''; };
+    const withTax = (val, t) => `${esc(val)}${t && t !== val ? `<div class="n tx">(${esc(t)})</div>` : ''}`;
     const rows = KP.map((lab) => { const f = v(lab, iF), s2 = b.tabErr ? '-' : v(lab, iS);
-      return `<div>${esc(({ '최대 낙폭(MDD)': '최대 낙폭', '승률(매도 기준)': '승률', '매도당 평균 손익': '매도당 손익' })[lab] || lab)}</div><div class="v">${esc(f)}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${esc(s2)}</div>`; }).join('');
+      return `<div>${esc(({ '최대 낙폭(MDD)': '최대 낙폭', '승률(매도 기준)': '승률', '매도당 평균 손익': '매도당 손익' })[lab] || lab)}</div><div class="v">${withTax(f, tx(lab, iF))}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${withTax(s2, b.tabErr ? '' : tx(lab, iS))}</div>`; }).join('')
+      + (b.kpiTax && b.kpiTax['낸 양도세 합계'] ? `<div>낸 양도세</div><div class="v">${esc(tx('낸 양도세 합계', iF))}</div><div class="v">${esc(b.tabErr ? '-' : tx('낸 양도세 합계', iS))}</div>` : '');
     const endOf = (yy, i) => { const e = b.end.find((x) => x.y === yy); const r = b.yr.find((x) => x.y === yy);
       const a = e ? (e.v[i] || '') : '', p = r ? String(r.v[i] || '').replace(/^'/, '') : '';
       return a + (p ? ' (' + p + ')' : ''); };
@@ -813,7 +818,7 @@ function viewBt() {
       return `<div class="kpi ${cls || plCls(sv)}"><small>${esc(short)}</small><b>${esc(sv)}</b><i>${!b.tabErr && fv !== sv ? '파일 ' + esc(fv) : '&nbsp;'}</i></div>`; };
     const tiles = `<div class="kpis btk">${tile('최종 자산', '최종 자산', 'k-n')}${tile('연평균 수익률', '연평균')}${tile('최대 낙폭(MDD)', '최대 낙폭')}${tile('승률(매도 기준)', '승률', 'k-n')}</div>`;
     return `<div class="sec">${esc(kind)}</div><div class="card">${tiles}<div class="chartbox">${eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
-      <div class="subh">상세 지표</div><div class="sg"><div class="h">항목</div><div class="h v">파일</div><div class="h v">설정 탭</div>${rows}</div>
+      <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg"><div class="h">항목</div><div class="h v">백테스트<br>(구글시트)</div><div class="h v">설정 탭</div>${rows}</div>
       ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg"><div class="h">연도</div><div class="h v">파일</div><div class="h v">설정 탭</div>${pnl}</div>` : ''}
       <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg"><div class="h">구분</div><div class="h v">파일</div><div class="h v">설정 탭</div>${sl}</div></div>`;
   };
