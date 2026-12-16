@@ -1,7 +1,8 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16g';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16h';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const sec2 = (v) => { const n = Number(v); return v === '' || v == null || !isFinite(n) ? String(v) : n.toFixed(2); };
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
 // 예전 대시보드가 '-'를 "'-"(작은따옴표 붙은 글자)로 써서 "'- @'-"처럼 보였음 → 받은 칸의 앞 작은따옴표를 뗌
@@ -482,7 +483,7 @@ function viewPy() {
   const CK = { '①': ['시트 수식 ↔ 파이썬', '같은 재료로 같은 계산을 하는지'], '②': ['시트 시세 ↔ 메리츠 일봉', '계산 재료(시세)가 같은지'],
     '③': ['파이썬 단독 주문 ↔ 시트 주문', '설정 탭·메리츠로 따로 계산한 답이 같은지'] };
   const checks = p.checks.length ? `<div class="sec">원본 시트와 맞춰 본 3가지</div><div class="card rows">${p.checks.map((c) => { const n = CK[String(c.name).slice(0, 1)];
-    return `<div class="r"><span>${esc(String(c.name).slice(0, 1))} ${esc(n ? n[0] : c.name)}<div class="dim tiny">${n ? esc(n[1]) + ' · ' : ''}${esc(c.text)}</div></span><span>${chip(W[c.word] || 'wait', c.word)}</span></div>`; }).join('')}
+    return `<div class="r ck"><span>${esc(String(c.name).slice(0, 1))} ${esc(n ? n[0] : c.name)}<div class="dim tiny">${n ? esc(n[1]) + ' · ' : ''}${esc(c.text)}</div></span><span>${chip(W[c.word] || 'wait', c.word)}</span></div>`; }).join('')}
     ${p.src ? `<div class="r"><span class="dim tiny">계산 기준: ${esc(p.src)} · ${esc(p.today || '')}</span></div>` : ''}</div>` : '';
   const diffs = p.diffRows.length ? `<div class="sec">다른 칸</div><div class="card"><div class="diff"><div class="dim">계좌·항목</div><div class="dim">원본 시트</div><div class="dim">파이썬</div>${
     p.diffRows.slice(0, 40).map((d) => `<div>${esc(d.acct)} ${esc(d.side)} ${esc(d.what)}${d.hold ? `<div class="dim tiny">${esc(d.hold)}</div>` : ''}</div><div>${esc((d.what === '가격' ? P : Q)(d.sheet) || '빈칸')}</div><div class="t-warn">${esc((d.what === '가격' ? P : Q)(d.py) || '빈칸')}</div>`).join('')}</div></div>` : '';
@@ -508,14 +509,14 @@ function finalView() {
   if (!f) return { main: '', post: '', tot: '' };
   const head = `<div class="sec">최종 구조 모의 <span class="dim">T-67·T-65 시세 → T-63 전송 가정</span></div>`;
   if (!f.times.length && !f.total.length) return { main: head + `<div class="card empty">${esc(f.empty || '기록 없음')}</div>`, post: postView(f.post), tot: '' };
-  const dupRow = f.dup ? `<div class="sub-h">사전점검</div><div class="card rows pre-c"><div class="r"><span>T-72 전송 전 중복 확인
+  const dupRow = f.dup ? `<div class="sub-h">사전점검</div><div class="card rows pre-c"><div class="r ck ck2"><span>T-72 전송 전 중복 확인
       <div class="dim tiny wrap">계좌마다 메리츠 당일 주문을 조회해 이미 걸린 SOXL 주문·예약이 있으면 그 계좌는 보내지 않음</div>
       <div class="dim tiny wrap">${esc(f.dup.what)}${f.dup.took ? ' · ' + esc(f.dup.took) + '초' : ''} · 지금은 시트 주문이 먼저 나간 뒤라 걸린 시간만 잼</div></span>
       <span>${chip(f.dup.st === '정상' ? 'ok' : 'warn', f.dup.st)}</span></div></div>` : '';
   const t = f.times.length ? `${dupRow}<div class="sub-h">시세 ${f.times.length}번 → 계산 → T-63 전송 가정</div><div class="card rows">${f.times.map((x) => { const fail = x.st !== '정상';
       const k = f.ohlc[x.at], ohlc = k && k.o !== '-' ? `<div class="ohlc"><span>시 <b>${esc(P(k.o))}</b></span><span>고 <b>${esc(P(k.h))}</b></span><span>저 <b>${esc(P(k.l))}</b></span><span>종 <b>${esc(P(k.c))}</b></span>${k.moved ? `<span class="${/^다름/.test(k.moved) ? 't-warn' : 'dim'}">앞 시점과 ${esc(k.moved)}</span>` : ''}</div>` : '';
-      return `<div class="r"><span>${esc(x.at)} ${fail ? '시세 못 받음' : '시세 ' + esc(P(x.px))}${ohlc}<div class="dim tiny wrap">${fail ? esc(({ MISSED_TIME: '시각을 놓침 (앞 시점 계산이 늦음)', QUOTE_FAILED: '시세 받기 실패', COMPUTE_FAILED: '계산 실패', NOT_FINISHED: '끝나지 않음' })[x.px] || x.px) : `받기 ${esc(x.q)}초 · 계산 ${esc(x.c)}초`}</div></span>
-      <span>${fail ? chip('warn', '실패') : x.ok === '예' ? chip('ok', '여유 ' + x.margin + '초') : chip('bad', '늦음 ' + x.margin + '초')}</span></div>`; }).join('')}
+      return `<div class="r ck ck2"><span>${esc(x.at)} ${fail ? '시세 못 받음' : '시세 ' + esc(P(x.px))}${ohlc}<div class="dim tiny wrap">${fail ? esc(({ MISSED_TIME: '시각을 놓침 (앞 시점 계산이 늦음)', QUOTE_FAILED: '시세 받기 실패', COMPUTE_FAILED: '계산 실패', NOT_FINISHED: '끝나지 않음' })[x.px] || x.px) : `받기 ${esc(x.q)}초 · 계산 ${esc(x.c)}초`}</div></span>
+      <span>${fail ? chip('warn', '실패') : x.ok === '예' ? chip('ok', '여유 ' + sec2(x.margin) + '초') : chip('bad', '늦음 ' + sec2(x.margin) + '초')}</span></div>`; }).join('')}
 
       <div class="r"><span class="dim tiny">공식 종가 ${esc(f.close || '-')}</span></div></div>` : '';
   const nDiff = f.vs.filter((v) => !(v.sp === v.rp && v.sq === v.rq)).length;

@@ -263,3 +263,10 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .own-r>span{color:var(--muted)}.own-r b{color:var(--fg)}.own-r b.dim{color:var(--dim)}
 .own .acct-h .chip{margin-left:auto}
 .own .acct-h{gap:10px}
+
+/* v12.16h: 원본 시트와 맞춰 본 3가지 — 상태 칩을 한 줄로 맞춤 */
+.rows .r.ck{display:grid;grid-template-columns:minmax(0,1fr) 64px;align-items:center}
+.rows .r.ck span:last-child{display:flex;justify-content:center}
+.rows .r.ck .chip{min-width:52px;justify-content:center}
+.rows .r.ck2{grid-template-columns:minmax(0,1fr) 96px}
+.rows .r.ck2 .chip{min-width:84px}
