@@ -323,3 +323,14 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .bt .subh{font-size:15px;font-weight:700;color:var(--fg);margin:22px 0 8px;padding-top:14px;border-top:1px solid var(--line,#2a3448)}
 .bt .subh .dim{font-size:11.5px;font-weight:500;display:block;margin-top:3px}
 .bt .sg>.h{white-space:nowrap}
+/* v12.17q 백테스트 전체 */
+.bt .card{padding:16px 14px}
+.bt .btk{grid-template-columns:repeat(2,1fr);margin:0 0 14px}
+.bt .btk .kpi{padding:12px 12px 10px;border-radius:14px;background:rgba(255,255,255,.035)}
+.bt .btk .kpi small{font-size:12px}
+.bt .btk .kpi b{font-size:21px;font-weight:750;margin-top:4px;white-space:nowrap}
+.bt .btk .kpi i{display:block;font-style:normal;font-size:11px;color:var(--dim);margin-top:2px}
+.bt .btk .k-hi b{color:var(--accent)}
+.bt .chartbox{background:rgba(0,0,0,.18);border:1px solid var(--line,#2a3448);border-radius:12px;padding:10px 6px 6px}
+.bt .sg>div{padding:10px 4px}
+.bt .hero .note2{gap:8px 12px}
