@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17o';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17p';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -822,7 +822,7 @@ function viewBt() {
   const tax = b.tax.length ? `<div class="sec">양도세 <span class="dim">${esc(b.taxSrc || '설정 탭 조건')} · 전략별 기본공제 · 다음 해 5월 납부</span></div><div class="card">
       <div class="sg"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v">IBS3</div><div class="h v">TAIL</div>${taxRows}${taxSum}</div>
       <div class="dim tiny mt8">큰 글씨 = 세금(원), 작은 글씨 = 그해 실현손익(달러). ${esc(b.taxNote)}</div></div>` : '';
-  return `${hero}<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>${tax}${hold}${foot}`;
+  return `<div class="bt">${hero}<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>${tax}${hold}${foot}</div>`;
 }
 function viewHist() {
   const h = parseHist(data.tabs['기록']);
