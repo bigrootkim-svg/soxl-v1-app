@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17n';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.17o';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -720,6 +720,7 @@ function parseBt(rows) {
     if (h === '연도별 수익률') body.forEach((r) => o.yr.push({ y: r[0], v: r.slice(1, 6) }));
     if (/^연도별 손익/.test(h)) body.forEach((r) => o.pnl.push({ y: r[0], v: r.slice(1, 6) }));
     if (/^연말 자산/.test(h)) body.forEach((r) => o.end.push({ y: r[0], v: r.slice(1, 6) }));
+    if (/^양도세/.test(h)) { const m = /^양도세 \(([^,]+),/.exec(h); o.taxSrc = m && !/소유자/.test(m[1]) ? m[1] : ''; }
     if (/^양도세/.test(h)) body.forEach((r) => { if (/^\d{4}$/.test(String(r[0]))) o.tax.push({ y: r[0], gF: r[1], tF: r[2], gS: r[3], tS: r[4], fx: r[5], pay: r[6] });
       else if (r[0] === '합계') o.taxSum = { gF: r[1], tF: r[2], gS: r[3], tS: r[4] }; else if (r[0] === '' && r[1]) o.taxNote = r[1]; });
     if (/^월말 자산/.test(h)) body.forEach((r) => o.mo.push({ m: r[0], v: r.slice(1, 6).map((x) => num(x)) }));
@@ -814,12 +815,12 @@ function viewBt() {
   };
   const hold = b.kpi['총수익률'] ? `<div class="dim small mt8">SOXL 존버(사서 들고만 있기): ${esc((b.kpi['최종 자산'] || [])[4] || '')} · 총 ${esc(b.kpi['총수익률'][4] || '-')} · 연 ${esc((b.kpi['연평균 수익률'] || [])[4] || '-')} · MDD ${esc((b.kpi['최대 낙폭(MDD)'] || [])[4] || '-')}</div>` : '';
   const foot = `<div class="dim tiny mt8">백테스트는 과거 일봉으로 시트 규칙을 그대로 돌린 결과입니다(번 돈을 다시 넣는 복리, LOC 체결 = 종가 기준, 수수료 포함). 자산이 커질수록 실제로는 체결가가 밀릴 수 있고, 예수금 부족·수동 매매는 반영되지 않습니다.</div>`;
-  // RC201 양도세: 소유자 합산(IBS3+TAIL), 큰 글씨 = 세금(원), 아래 작은 글씨 = 그해 실현손익($)
-  const cell = (t, g, warn) => `<div class="v${warn ? ' t-warn' : ''}">${esc(t || '-')}<div class="n dim">${esc(g || '')}</div></div>`;
-  const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(t.fx)}</span></div>${cell(t.tF, t.gF)}${cell(b.tabErr ? '-' : t.tS, b.tabErr ? '' : t.gS, !b.tabErr && t.tS !== t.tF)}`).join('');
-  const taxSum = b.taxSum ? `<div><b>합계</b></div>${cell(b.taxSum.tF, b.taxSum.gF)}${cell(b.tabErr ? '-' : b.taxSum.tS, b.tabErr ? '' : b.taxSum.gS)}` : '';
-  const tax = b.tax.length ? `<div class="sec">양도세 <span class="dim">소유자 합산 IBS3+TAIL · 다음 해 5월 납부</span></div><div class="card">
-      <div class="sg"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v">파일</div><div class="h v">설정 탭</div>${taxRows}${taxSum}</div>
+  // RC204a 양도세: 설정 탭 조건만, 전략별 기본공제. 칸 = IBS3 | TAIL, 큰 글씨 = 세금(원), 아래 작은 글씨 = 그해 실현손익($)
+  const cell = (t, g) => `<div class="v">${esc(t || '-')}<div class="n dim">${esc(g || '')}</div></div>`;
+  const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(t.fx)}</span></div>${cell(t.tF, t.gF)}${cell(t.tS, t.gS)}`).join('');
+  const taxSum = b.taxSum ? `<div><b>합계</b></div>${cell(b.taxSum.tF, b.taxSum.gF)}${cell(b.taxSum.tS, b.taxSum.gS)}` : '';
+  const tax = b.tax.length ? `<div class="sec">양도세 <span class="dim">${esc(b.taxSrc || '설정 탭 조건')} · 전략별 기본공제 · 다음 해 5월 납부</span></div><div class="card">
+      <div class="sg"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v">IBS3</div><div class="h v">TAIL</div>${taxRows}${taxSum}</div>
       <div class="dim tiny mt8">큰 글씨 = 세금(원), 작은 글씨 = 그해 실현손익(달러). ${esc(b.taxNote)}</div></div>` : '';
   return `${hero}<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>${tax}${hold}${foot}`;
 }
