@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16i';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16j';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const sec2 = (v) => { const n = Number(v); return v === '' || v == null || !isFinite(n) ? String(v) : n.toFixed(2); };
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
@@ -552,14 +552,22 @@ function postView(p) {
   const head = `<div class="sec">사후 대조 <span class="dim">10:06 · 사본 시트(같은 T-67 시세) vs 파이썬</span></div>`;
   if (!p.res) return head + `<div class="card empty">${esc(p.empty || '기록 없음')}</div>`;
   const kk = (st) => (st === '정상' ? 'ok' : st === '차단' ? 'bad' : 'warn');
-  const rows = `<div class="r"><span>시트 계산 vs 파이썬<div class="dim tiny wrap">${esc([p.res.n, p.res.w, p.res.drift].filter(Boolean).join(' · '))}</div></span><span>${chip(kk(p.res.st), p.res.what || p.res.st)}</span></div>`
-    + (p.sett ? `<div class="r"><span>설정 탭 vs 원본 설정</span><span>${chip(kk(p.sett.st), p.sett.what)}</span></div>` : '')
+  const short = (w, st) => (w && String(w).length <= 7 ? w : st);       // 칩은 짧게, 긴 설명은 아래 줄로
+  const longW = (w) => (w && String(w).length > 7 ? `<div class="tiny wrap t-${kk(p.res.st) === 'ok' ? 'ok' : 'warn'}">${esc(w)}</div>` : '');
+  const rows = `<div class="r ck ck2"><span>시트 계산 vs 파이썬${longW(p.res.what)}<div class="dim tiny wrap">${esc([p.res.n, p.res.w, p.res.drift].filter(Boolean).join(' · '))}</div></span><span>${chip(kk(p.res.st), short(p.res.what, p.res.st))}</span></div>`
+    + (p.sett ? `<div class="r ck ck2"><span>설정 탭 vs 원본 설정</span><span>${chip(kk(p.sett.st), p.sett.what)}</span></div>` : '')
     + (p.tot ? `<div class="r"><span class="dim tiny">최근 30회 · ${esc(p.tot.ok)} · ${esc(p.tot.fail)}</span></div>` : '');
   const d = p.diffs.length ? `<div class="card"><div class="diff fin"><div class="dim">계좌 · 항목</div><div class="dim">왼쪽</div><div class="dim">오른쪽</div>${
     p.diffs.map((x) => `<div>${esc(x.who)} ${esc(x.side)} ${esc(x.what)}<div class="dim tiny">${esc(x.kind)}</div></div><div class="t-warn">${esc(x.l)}</div><div>${esc(x.r)}</div>`).join('')}</div></div>` : '';
   const pk = (w) => (/^같음/.test(w) ? 'ok' : 'warn');
-  const proc = p.proc ? `<div class="card rows"><div class="r"><span>가격 과정 단계별 <div class="dim tiny">사본 전략 탭 그날·전날 행 vs 파이썬 T-67</div></span><span>${chip(kk(p.proc.st), p.proc.what)}</span></div>
-    ${p.procTabs.map((t) => `<div class="r"><span>${esc(t.tab)}<div class="dim tiny wrap">${esc(t.marks)}${t.extra ? ' · ' + esc(t.extra) : ''}</div></span><span>${chip(pk(t.word), t.word)}</span></div>`).join('')}</div>` : '';
+  // v12.16j: 모두 같으면 한 줄, 다른 계좌만 펼침
+  const bad = p.procTabs.filter((t) => !/^같음/.test(t.word)), good = p.procTabs.length - bad.length;
+  const procSum = !p.procTabs.length ? '' : !bad.length
+    ? `<div class="r"><span class="dim tiny">${p.procTabs.length}개 계좌 모두 7단계 같음 (시세·지표·전날·예정금·매수가·매도가·결과)</span></div>`
+    : bad.map((t) => `<div class="r ck"><span>${esc(t.tab)}<div class="dim tiny wrap">${esc(t.marks)}${t.extra ? ' · ' + esc(t.extra) : ''}</div></span><span>${chip(pk(t.word), t.word)}</span></div>`).join('')
+      + (good ? `<div class="r"><span class="dim tiny">나머지 ${good}개 계좌는 7단계 모두 같음</span></div>` : '');
+  const proc = p.proc ? `<div class="card rows"><div class="r ck ck2"><span>가격 과정 단계별 <div class="dim tiny">사본 전략 탭 그날·전날 행 vs 파이썬 T-67</div></span><span>${chip(kk(p.proc.st), p.proc.what)}</span></div>
+    ${procSum}</div>` : '';
   const pd = p.procDiffs.length ? `<div class="card"><div class="diff fin"><div class="dim">계좌 · 단계 · 칸</div><div class="dim">사본</div><div class="dim">파이썬</div>${
     p.procDiffs.map((x) => `<div>${esc(x.tab)} ${esc(x.step)}<div class="dim tiny">${esc(x.col)} · ${esc(x.row)}</div></div><div class="t-warn">${esc(x.sheet)}</div><div>${esc(x.py)}</div>`).join('')}</div></div>` : '';
   return head + `<div class="card rows">${rows}</div>` + d + proc + pd;
