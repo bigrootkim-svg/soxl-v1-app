@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.16h';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.16i';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 const sec2 = (v) => { const n = Number(v); return v === '' || v == null || !isFinite(n) ? String(v) : n.toFixed(2); };
 const LS = { url: 'soxl.url', key: 'soxl.key', cache: 'soxl.cache', view: 'soxl.view' };
 let data = null, view = 'home';
@@ -344,21 +344,39 @@ function ownerHow(h) {
   h.accts.forEach((a) => { const o = String(a.code).slice(0, 1); (by[o] = by[o] || []).push(a); });
   const owners = Object.keys(by).sort((x, y) => (OWNER_ORDER.indexOf(x) + 1 || 99) - (OWNER_ORDER.indexOf(y) + 1 || 99) || x.localeCompare(y));
   const px = (v) => (v && v !== '없음' ? (v === 'MOC' ? 'MOC' : P(v)) : '없음');
+  const top = (a) => Math.max(0, ...a.buy.cands.filter((c) => c.on).map((c) => num(c.v) || 0));
+  const proc = (a) => `<div class="chips mt8">${a.inputs.map((x) => `<span class="chip s-skip">${esc(x)}</span>`).join('')}</div>
+        <div class="how-h">매수가 후보 <span class="dim tiny">가장 큰 값 = 매수가</span></div>${a.buy.cands.map((c) => `<div class="cand${c.on ? ' on' : ''}${c.on && num(c.v) === top(a) && top(a) > 0 ? ' pick' : ''}"><span>${c.on ? '✓' : '·'}</span><span>${esc(c.rule)}</span><b>${c.on ? esc(P(c.v)) : ''}</b></div>`).join('')}
+        ${a.buy.qtyRule ? `<div class="how-rule"><span>매수량</span><span>${esc(a.buy.qtyRule)}${a.buy.qtyNew ? ' · ' + esc(a.buy.qtyNew) : ''}</span></div>` : ''}
+        <div class="how-rule"><span>매도가</span><span>${esc(a.sell.why || '')}${a.sell.floor && a.sell.floor.on ? ' · ' + esc(a.sell.floor.rule) + ' (적용)' : ''}</span></div>
+        <div class="how-rule"><span>매도량</span><span>${esc(a.sell.qtyRule || a.sell.qty || '-')}</span></div>`;
+  // 같은 전략이면 입력·매수가 후보·규칙이 같음 → 전략마다 대표 계좌(소유자 순서, 시드 있는 계좌 먼저) 과정을 한 번만
+  const idleA = (a) => /시드 0/.test(String(a.buy.why)) && !((num(String(a.sell.qty || '').replace('주', '')) || 0) > 0);
+  const sig = (a) => JSON.stringify([a.inputs, a.buy.cands]);
+  const ordered = owners.flatMap((o) => by[o]);
+  const rep = {}, repSig = {};
+  ['IBS3', 'TAIL'].forEach((k) => {
+    const list = ordered.filter((a) => a.kind === k);
+    const r = list.find((a) => !/시드 0/.test(String(a.buy.why))) || list[0];
+    if (r) { rep[k] = r; repSig[k] = sig(r); }
+  });
+  const stratCards = Object.keys(rep).map((k) => {
+    const r = rep[k], act = ordered.filter((a) => a.kind === k && !idleA(a)), same = act.filter((a) => sig(a) === repSig[k]).length, all = act.length;
+    const rest = ordered.filter((a) => a.kind === k && idleA(a)).length;
+    return `<details class="card how"><summary><b>${esc(k)}</b> <span class="dim small">${esc(r.day || '')} · 대표 ${esc(String(r.code).slice(0, 6))}</span>
+      <span class="how-s">${same === all ? `${all}개 계좌 같은 과정` : `${same}/${all}개 계좌 같은 과정`}${rest ? ` · 쉬는 중 ${rest}` : ''}</span></summary>${proc(r)}<div class="dim tiny mt8">매수량·매도가 규칙의 회차·평단은 대표 계좌 값 — 계좌별 값은 아래 줄</div></details>`;
+  }).join('');
   const line = (a) => {
     const bp = px(a.buy.px), sp = (num(String(a.sell.qty || '').replace('주', '')) || 0) > 0 ? px(a.sell.px) : '없음', top = Math.max(0, ...a.buy.cands.filter((c) => c.on).map((c) => num(c.v) || 0));
     const buyTxt = bp === '없음' ? '없음' : ORD(String(a.buy.qty || '').replace('주', ''), a.buy.px);
     const sellTxt = sp === '없음' ? '없음' : (sp === 'MOC' ? 'MOC ' + (a.sell.qty || '') : ORD(String(a.sell.qty || '').replace('주', ''), a.sell.px));
     const why = String(a.buy.why || '').replace(/^선택: /, '');
-    const cands = a.buy.cands.map((c) => `<div class="cand${c.on ? ' on' : ''}${c.on && num(c.v) === top && top > 0 ? ' pick' : ''}"><span>${c.on ? '✓' : '·'}</span><span>${esc(c.rule)}</span><b>${c.on ? esc(P(c.v)) : ''}</b></div>`).join('');
+    const own = !idleA(a) && sig(a) !== repSig[a.kind];   // 시드 0(쉬는 중)은 과정 비교에서 뺌             // 대표와 과정이 다르면 그 계좌만 따로 펼침
     return `<div class="own-l"><div class="own-r"><span class="chip s-skip">${esc(a.kind)}</span>
         <span>매수 <b class="${bp === '없음' ? 'dim' : ''}">${esc(buyTxt)}</b></span><span>매도 <b class="${sp === '없음' ? 'dim' : ''}">${esc(sellTxt)}</b></span>${a.chk ? chip(/같음/.test(a.chk) ? 'ok' : 'warn', a.chk) : ''}</div>
-      <div class="dim tiny">${esc(why)}</div>
-      <details class="more2"><summary>과정 · ${esc(a.split)}</summary>
-        <div class="chips mt8">${a.inputs.map((x) => `<span class="chip s-skip">${esc(x)}</span>`).join('')}</div>
-        <div class="how-h">매수가 후보 <span class="dim tiny">가장 큰 값 = 매수가</span></div>${cands}
-        ${a.buy.qtyRule ? `<div class="how-rule"><span>매수량</span><span>${esc(a.buy.qtyRule)}${a.buy.qtyNew ? ' · ' + esc(a.buy.qtyNew) : ''}</span></div>` : ''}
-        <div class="how-rule"><span>매도가</span><span>${esc(a.sell.why || '')}${a.sell.floor && a.sell.floor.on ? ' · ' + esc(a.sell.floor.rule) + ' (적용)' : ''}</span></div>
-        <div class="how-rule"><span>매도량</span><span>${esc(a.sell.qtyRule || a.sell.qty || '-')}</span></div></details></div>`;
+      <div class="dim tiny">${esc(why)}${a.split ? ' · ' + esc(a.split) : ''}</div>
+      ${sp !== '없음' && a.sell.why ? `<div class="dim tiny">매도: ${esc(a.sell.why)}</div>` : ''}
+      ${own ? `<details class="more2"><summary>과정 (위 ${esc(a.kind)}와 다름)</summary>${proc(a)}</details>` : ''}</div>`;
   };
   const card = (o) => {
     const list = by[o].sort((x, y) => (x.kind === 'IBS3' ? 0 : 1) - (y.kind === 'IBS3' ? 0 : 1));
@@ -366,7 +384,8 @@ function ownerHow(h) {
     return `<div class="card how own"><div class="acct-h"><b>${esc(o)}</b><span class="dim small">${list.map((a) => esc(String(a.code).slice(0, 6))).join(' · ')}</span>${idle ? chip('skip', '쉬는 중 (시드 0)') : ''}</div>
       ${list.map(line).join('')}</div>`;
   };
-  return `<div class="sec">가격을 구한 과정 <span class="dim">${esc(h.src.replace(/^모의 파이썬 · /, ''))} · 소유자별</span></div>${owners.map(card).join('')}
+  return `<div class="sec">가격을 구한 과정 <span class="dim">${esc(h.src.replace(/^모의 파이썬 · /, '').replace(/ · 전송 없음/, ''))} · 전략별</span></div>${stratCards}
+    <div class="sub-h">소유자별 주문</div>${owners.map(card).join('')}
     <div class="dim tiny mt8">${esc(h.note)}</div>`;
 }
 // v12.16f(RC190): 전략별 한 카드 — 입력·매수가 후보는 한 번, 계좌는 한 줄씩, 사본 대조 결과
