@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18p';
+const APP_VER = 'v12.18q';
 const COND_NAME = { J5: '양/정 기간 (정배열 이평 일수)' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
@@ -564,6 +564,11 @@ function viewAccounts() {
   const otabs = `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
   const pick = (x) => ownerTab === '전체' || String(x.code)[0] === ownerTab;
   const real = a.accts.filter((x) => x.real && pick(x)), sim = a.accts.filter((x) => !x.real && pick(x));
+  const L = parseLive(data.tabs['현재']), S = L && L.sess;
+  const liveNow = !!(S && ['프리장', '정규장'].includes(S.phase));
+  const newDay = !!(S && S.day && S.day !== a.day && ['프리장', '정규장', '애프터장'].includes(S.phase));   // RC220: 프리장부터 새 거래일
+  const ordLabel = newDay ? `지난 거래일(${String(a.day).slice(5)}) 주문` : '오늘 주문';
+  const pvOf = (code) => (liveNow && L ? L.prev.find((p) => p.owner === String(code)[0] && String(code).slice(2, 6).startsWith(p.kind.slice(0, 4))) : null);
   const card = (x) => {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
     const ords = mine(x.code, o.orders), rw = mine(x.code, o.runway)[0], pr = problems(s, x.code);
@@ -575,17 +580,19 @@ function viewAccounts() {
         <div class="kpi"><small>평가손익</small><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b><span class="dim tiny ${plCls(x.usd)}">${esc(usd)}</span></div>
         <div class="kpi"><small>분할</small><b>${esc(x.split || '0')}<span class="dim small"> / ${esc(x.of || '?')}회</span></b></div></div>
       <div class="gauge"><i class="w${w}"></i></div>${PROB(pr)}
-      <details class="more2"><summary>오늘 주문 ${ords.length}건${rwTxt ? ' · ' + esc(rwTxt) : ''} <span class="caret">▾</span></summary>
+      ${(() => { const p = pvOf(x.code); return p ? `<div class="pv-acct"><div class="r"><b class="small">${esc(S.day.slice(5))} 예상 주문</b><span class="chip s-skip">참고</span></div>
+        <div class="dim small">${p.bq > 0 ? '매수 ' + esc(Q(p.bq)) + ' @' + esc(P(p.bpx)) : '매수 없음'} · ${p.sq > 0 ? '매도 ' + esc(Q(p.sq)) + ' @' + esc(P(p.spx)) : '매도 없음'}${p.note ? ` · <span class="t-bad">${esc(p.note)}</span>` : ''}</div></div>` : ''; })()}
+      <div class="ordbox"><div class="r"><b class="small">${esc(ordLabel)} ${ords.length}건</b>${rwTxt ? `<span class="dim small">${esc(rwTxt)}</span>` : ''}</div>
         ${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
           <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
           <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : '<div class="dim small mt8">오늘 주문 없음</div>'}
         ${rw ? `<div class="r mt8"><span class="dim small">다음 매수 예수금</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}
-      </details></div>`;
+      </div></div>`;
   };
   const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
     `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
       <span><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b> <span class="dim small">분할 ${esc(x.split || '0')}/${esc(x.of || '?')}</span></span></div>${PROB(problems(s, x.code))}`).join('')}</div>` : '';
-  return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황 <span class="dim">${esc(a.day)} · 공식 종가 ${esc(a.close)}</span></div>
+  return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황 <span class="dim">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · 공식 종가 ${esc(a.close)}</span></div>
     <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음 <span class="dim small">(앱키 미등록)</span></div>'}</div>${simRows}${totalSection(ownerTab)}`;
 }
 function rank(k) { return { bad: 5, warn: 4, run: 3.5, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
