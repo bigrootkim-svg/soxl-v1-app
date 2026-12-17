@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18y';
+const APP_VER = 'v12.18z';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -132,7 +132,7 @@ function parseOrders(rows) {
 function parseAcct(rows) {
   if (!rows || rows.length < 3 || (rows[0] || [])[0] !== '계좌현황' || (rows[1] || [])[0] !== '계좌') return null;
   const o = { day: rows[0][1], close: rows[0][3], accts: [] };
-  rows.slice(2).forEach((r) => { if (r && r[0] && r[1]) o.accts.push({ code: String(r[0]), real: r[1] === '실계좌', qty: r[2], avg: r[3], pct: r[4], usd: r[5], split: r[6], of: r[7], pseed: r[8], since: r[9], passet: r[10] }); });   // RC223: 파이썬 복리 시드·자산
+  rows.slice(2).forEach((r) => { if (r && r[0] && r[1]) o.accts.push({ code: String(r[0]), real: r[1] === '실계좌', qty: r[2], avg: r[3], pct: r[4], usd: r[5], split: r[6], of: r[7], pseed: r[8], since: r[9], passet: r[10], eh: r[11], vd: r[12], why: r[13] }); });   // RC223: 파이썬 복리 시드·자산, RC225: 엔진 보유·대조·이유
   return o;
 }
 function parseClose(rows) {
@@ -590,13 +590,15 @@ function viewAccounts() {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
     const ords = mine(x.code, o.orders), pr = problems(s, x.code);
     const lr = L && L.runway.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(r.kind.slice(0, 4)));
-    const rw = lr ? { n: lr.n, st: lr.st, at: lr.at, target: lr.target } : mine(x.code, o.runway)[0];   // RC221: 지금 잔액으로 다시 판단한 값 우선
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
-    const rwTxt = rw ? `예수금 ${rw.n === '' ? '?' : rw.n + '회'}` : '';
     const lv = L && L.accts.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(String(r.kind).slice(0, 4)));
     const ps = num(String(x.pseed || '').replace(/[$,\s]/g, ''));
     const seed = ps != null ? ps : seedOf(x.code);   // v12.18x: 파이썬 엔진 복리 시드(매도 뒤 예수금) 우선, 없으면 v12.18w: 시드 = 계좌잔액 × (1+가상증률) ('설정' 탭, 파이썬 계산과 같은 식), 잔액 = 앱 열 때 메리츠 조회값
-    const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) : ''}</span>`;
+    // v12.18z (RC225): 잔액이 몇 회분인지 = 서버가 회차별 배수를 차례로 빼서 센 값(지금 잔액 기준)
+    const hasN = !!lr && lr.n != null && lr.n !== '';
+    const rcls = hasN ? (lr.st === '부족' ? 't-bad' : lr.st === '충분' ? 't-ok' : 't-warn') : '';
+    const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
+    const realQ = Math.max(num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0, lv && num(lv.qty) ? num(lv.qty) : 0);
     return `<div class="card"><div class="acct-h"><span><b>${esc(x.code)}</b>${mini}</span><span class="chip s-ok">실계좌</span></div>
       <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
         <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
@@ -605,12 +607,13 @@ function viewAccounts() {
       <div class="gauge"><i class="w${w}"></i></div>${PROB(pr)}
       ${(() => { const p = pvOf(x.code); return p ? `<div class="pv-acct"><div class="r"><b class="small">${esc(S.day.slice(5))} 예상 주문</b><span class="chip s-skip">참고</span></div>
         <div class="dim small">${p.bq > 0 ? '매수 ' + esc(Q(p.bq)) + ' @' + esc(P(p.bpx)) : '매수 없음'} · ${p.sq > 0 ? '매도 ' + esc(Q(p.sq)) + ' @' + esc(P(p.spx)) : '매도 없음'}${p.note ? ` · <span class="t-bad">${esc(p.note)}</span>` : ''}</div></div>` : ''; })()}
-      <div class="ordbox"><div class="r"><b class="small">${esc(ordLabel)} ${ords.length}건</b>${rwTxt ? `<span class="dim small">${esc(rwTxt)}</span>` : ''}</div>
+      ${x.vd ? `<div class="eng-line small ${/이유 없음/.test(x.vd) ? 't-bad' : /다름/.test(x.vd) ? 't-warn' : 'dim'}">${/같음/.test(x.vd) ? '✓' : /이유 없음/.test(x.vd) ? '⛔' : /다름/.test(x.vd) ? '⚠' : '·'} 보유 엔진 ${esc(x.eh || '-')} · 실제 ${esc(x.qty || '-')}${x.why ? ' (' + esc(x.why) + ')' : /같음/.test(x.vd) ? ' 같음' : ''}</div>` : ''}
+      <div class="ordbox"><div class="r"><b class="small">${esc(ordLabel)} ${ords.length}건</b></div>
         ${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
           <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
           <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : '<div class="dim small mt8">오늘 주문 없음</div>'}
-        ${rw ? `<div class="r mt8"><span class="dim small">${rw.target ? esc(String(rw.target).slice(5)) + ' ' : '다음 '}매수 예수금${rw.at ? '<span class="tiny blk">' + esc(rw.at) + ' 기준</span>' : ''}</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}
-      </div></div>`;
+        ${lr ? `<div class="r mt8"><span class="dim small">다음 매수 예수금<span class="tiny blk">잔액 ${esc(/\(/.test(String(lr.at)) ? lr.at : (L.at || lr.at))} 조회 (한국시간)</span></span><span> ${hasN ? esc(lr.n) + '회분' : '?'} ${chip(lr.st === '충분' ? 'ok' : lr.st === '이체 권장' ? 'warn' : lr.st === '부족' ? 'bad' : 'skip', lr.st)}</span></div>` : ''}
+      </div>${nsBox(x, realQ, SET, S)}</div>`;
   };
   const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
     `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
@@ -618,6 +621,99 @@ function viewAccounts() {
   return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황</div><div class="sec-sub dim small">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · 공식 종가 ${esc(a.close)}</div>
     <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음 <span class="dim small">(앱키 미등록)</span></div>'}</div>${simRows}${totalSection(ownerTab)}`;
 }
+// v12.18z (RC225): '새로 시작' — 첫 매매일 + 금액 → '설정' 탭 그 계좌 줄의 시작일(= 첫 매매일의 전 거래일)·계좌잔액.
+// 시드 = ROUNDUP(금액 + 금액×가상증률, 0). 보유 0주일 때만. 서버가 저장을 보고 텔레그램 한 줄, 다음 장마감 전 파이썬 계산부터 적용.
+const NYSE_HOL = new Set(['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07',
+  '2026-11-26', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05',
+  '2027-09-06', '2027-11-25', '2027-12-24']);
+const isoD = (d) => d.toISOString().slice(0, 10);
+const isTD = (s) => { const d = new Date(s + 'T12:00:00Z'); const w = d.getUTCDay(); return w > 0 && w < 6 && !NYSE_HOL.has(s); };
+const prevTD = (s) => { const d = new Date(s + 'T12:00:00Z'); do { d.setUTCDate(d.getUTCDate() - 1); } while (!isTD(isoD(d))); return isoD(d); };
+const nextTD = (s) => { const d = new Date(s + 'T12:00:00Z'); do { d.setUTCDate(d.getUTCDate() + 1); } while (!isTD(isoD(d))); return isoD(d); };
+const WDK = '일월화수목금토';
+const dLab = (s) => s ? s.slice(5) + '(' + WDK[new Date(s + 'T12:00:00Z').getUTCDay()] + ')' : '';
+let nsOpen = null, nsMsg = {};
+function nsMinFirst(S) {   // 가장 이른 첫 매매일: 프리장·정규장이면 그 거래일, 아니면 다음 거래일
+  if (S && S.day && ['프리장', '정규장'].includes(S.phase)) return S.day;
+  if (S && S.day) return nextTD(S.day);
+  return nextTD(isoD(new Date()));
+}
+function nsCalc(code, first, amt, SET) {
+  const r = SET && SET.acct.find((y) => String(y.code).slice(0, 6) === code);
+  if (!r) return { err: "'설정' 탭에서 이 계좌 줄을 찾지 못했어요" };
+  const rt = String(r.rate || '').trim(), pct = rt === '' ? 0 : num(rt.replace('%', ''));
+  const rate = pct == null ? 0 : (/%$/.test(rt) || Math.abs(pct) > 1 ? pct / 100 : pct);
+  const seed = Math.ceil(Math.round(amt * (1 + rate) * 1e6) / 1e6);
+  const kind = String(r.kind || '').trim(), it = SET.items.find((x) => x.label === '분할수');
+  const of = it ? num(kind === 'IBS3' ? it.ib : it.ta) : null;
+  const m1r = SET.mult.find((m) => String(m.n) === '1'), m1 = m1r ? (num(kind === 'IBS3' ? m1r.ib : m1r.ta) || 1) : 1;
+  const q = of ? Math.floor(seed / of / 10) * 10 : null;
+  return { seed, rate: rt || '0%', of, m1, q, buy1: q != null ? q * m1 : null, base: prevTD(first), kind, before: [r.start, r.bal] };
+}
+function nsBox(x, realQ, SET, S) {
+  const code = String(x.code).slice(0, 6), done = nsMsg[code];
+  const undo = (() => { try { return JSON.parse(ls('soxl_ns_undo_' + code) || 'null'); } catch (e) { return null; } })();
+  const undoBtn = undo && Date.now() - undo.t < 6 * 3600e3 ? `<button class="mini ghost" data-act="ns-undo" data-code="${esc(code)}">되돌리기 (${esc(undo.before[0] || '?')} · ${esc(USD0(num(undo.before[1])))})</button>` : '';
+  if (nsOpen !== code) return `<div class="ns-row">${done ? `<span class="small ${done.ok ? 't-ok' : 't-bad'}">${esc(done.text)}</span>` : '<span></span>'}<span>${undoBtn}<button class="mini ghost" data-act="ns-open" data-code="${esc(code)}">새로 시작</button></span></div>`;
+  if (realQ > 0) return `<div class="ns-box"><b class="small">새로 시작</b><div class="small t-warn mt8">⚠ 지금 ${esc(realQ)}주 보유 중이라 새로 시작할 수 없어요. 매도로 0주가 된 뒤에 하세요.</div><div class="btedit"><button class="mini ghost" data-act="ns-x">닫기</button></div></div>`;
+  const minF = nsMinFirst(S);
+  return `<div class="ns-box"><b class="small">새로 시작 · ${esc(code)}</b>
+    <div class="ns-f"><label class="small dim">첫 매매일</label><input id="nsFirst" type="date" min="${esc(minF)}" value="${esc(minF)}"></div>
+    <div class="ns-f"><label class="small dim">금액 (USD)</label><input id="nsAmt" inputmode="decimal" placeholder="20000"></div>
+    <div id="nsPrev" class="small dim mt8"></div>
+    <div class="tiny dim mt8">시드 = ROUNDUP(금액 + 금액×가상증률, 0) · 다음 장마감 전 파이썬 계산부터 적용 · 원본 시트 Main 시작일·계좌잔액도 같은 값으로 바꿔 주세요 (전환 전까지)</div>
+    <div class="btedit"><button class="mini" data-act="ns-save" data-code="${esc(code)}">저장</button><button class="mini ghost" data-act="ns-x">취소</button></div><div id="nsMsg" class="tiny"></div></div>`;
+}
+function nsPreview() {
+  const f = $('nsFirst'), a = $('nsAmt'), out = $('nsPrev'), sv = document.querySelector('[data-act=ns-save]');
+  if (!f || !out || !nsOpen) return null;
+  const SET = parseSet(data.tabs['설정']), L = parseLive(data.tabs['현재']), S = L && L.sess;
+  const first = f.value, amt = num(String(a.value || '').replace(/[$,\s]/g, ''));
+  let err = '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(first)) err = '첫 매매일을 고르세요';
+  else if (!isTD(first)) err = dLab(first) + '은 미국 휴장일이에요';
+  else if (first < nsMinFirst(S)) err = '첫 매매일은 ' + dLab(nsMinFirst(S)) + ' 이후로 고르세요';
+  else if (!(amt > 0)) err = '금액을 넣으세요';
+  if (err) { out.innerHTML = '<span class="t-warn">⚠ ' + esc(err) + '</span>'; if (sv) sv.disabled = true; return null; }
+  const c = nsCalc(nsOpen, first, amt, SET);
+  if (c.err) { out.innerHTML = '<span class="t-bad">' + esc(c.err) + '</span>'; if (sv) sv.disabled = true; return null; }
+  out.innerHTML = `첫 매매일 <b>${esc(dLab(first))}</b> · 기준일 ${esc(dLab(c.base))}<br>시드 <b>${esc(USD0(c.seed))}</b> (가상증률 ${esc(c.rate)})` +
+    (c.buy1 != null ? ` · 1회차 매수 예정 약 <b>${esc(USD0(c.buy1))}</b> (${esc(c.of)}분할 × ${esc(c.m1)}배)` : '');
+  if (sv) sv.disabled = false;
+  return { start: c.base, amount: String(+amt.toFixed(2)) };
+}
+async function nsPost(code, start, amount, undo) {
+  const url = ls(LS.url), key = ls(LS.key);
+  if (!url || !key) { openSetup(); return null; }
+  const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, op: 'new_start', code, start, amount, undo }) });
+  return r.json();
+}
+const NS_ERR = { HOLDING: '보유 중이라 저장하지 않았어요', NO_ROW: "'설정' 탭에서 이 계좌 줄을 찾지 못했어요", AMOUNT: '금액 형식이 맞지 않아요',
+  DATE: '날짜 형식이 맞지 않아요', RANGE: '날짜 범위를 벗어났어요', KEY: '비밀키가 맞지 않아요' };
+async function nsSave(code) {
+  const v = nsPreview(), m = $('nsMsg'); if (!v) return;
+  if (m) m.textContent = '저장 중…';
+  try {
+    const j = await nsPost(code, v.start, v.amount, false);
+    if (!j || !j.ok) { if (m) m.innerHTML = '<span class="t-bad">' + esc(NS_ERR[j && j.error] || ('저장 못 함 (' + ((j && j.error) || '?') + ') — Apps Script 새 버전 배포가 필요할 수 있어요')) + '</span>'; return; }
+    ls('soxl_ns_undo_' + code, JSON.stringify({ before: j.before, t: Date.now() }));
+    nsMsg[code] = { ok: true, text: '저장됨 · 기준일 ' + dLab(v.start) + ' · 시드 텔레그램으로 확인' };
+    nsOpen = null; render(); setTimeout(() => { try { load(); } catch (x) {} }, 1500);
+  } catch (x) { if (m) m.textContent = '연결이 안 됩니다 — 잠시 뒤 다시'; }
+}
+async function nsUndo(code) {
+  let u = null; try { u = JSON.parse(ls('soxl_ns_undo_' + code) || 'null'); } catch (e) {}
+  if (!u || !u.before) return;
+  try {
+    const j = await nsPost(code, String(u.before[0]), String(u.before[1]).replace(/[$,\s]/g, ''), true);
+    nsMsg[code] = j && j.ok ? { ok: true, text: '되돌렸어요 · ' + u.before[0] } : { ok: false, text: NS_ERR[j && j.error] || '되돌리지 못했어요' };
+    if (j && j.ok) ls('soxl_ns_undo_' + code, null);
+    render(); setTimeout(() => { try { load(); } catch (x) {} }, 1500);
+  } catch (x) { nsMsg[code] = { ok: false, text: '연결이 안 됩니다' }; render(); }
+}
+document.addEventListener('input', (ev) => { if (ev.target.id === 'nsFirst' || ev.target.id === 'nsAmt') nsPreview(); });
+document.addEventListener('change', (ev) => { if (ev.target.id === 'nsFirst') nsPreview(); });
 function rank(k) { return { bad: 5, warn: 4, run: 3.5, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
 
 function pyWord(c) {
@@ -1005,6 +1101,10 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v && btCheck()) btSave(v); }
   if (b.dataset.act === 'bt-reset') btSave('');
+  if (b.dataset.act === 'ns-open') { nsOpen = b.dataset.code; render(); setTimeout(nsPreview, 50); }
+  if (b.dataset.act === 'ns-x') { nsOpen = null; render(); }
+  if (b.dataset.act === 'ns-save') nsSave(b.dataset.code);
+  if (b.dataset.act === 'ns-undo') nsUndo(b.dataset.code);
   if (b.dataset.act === 'ce') { setEdit = { kind: b.dataset.kind, cell: b.dataset.cell, label: b.dataset.label, v: b.dataset.v, fmt: COND_FMT[b.dataset.cell] }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const i = $('edVal'); if (i) i.focus(); }, 200); }
   if (b.dataset.act === 'me') { setEdit = { kind: b.dataset.kind, n: b.dataset.n, label: '분할 배수', v: b.dataset.v, fmt: 'mult' }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const i = $('edVal'); if (i) i.focus(); }, 200); }
   if (b.dataset.act === 'ed-x') { setEdit = null; render(); }

@@ -468,3 +468,12 @@ body{word-break:keep-all}
 .next b,.sq span{white-space:nowrap}
 .sg{min-width:0;max-width:100%}.bt>*,.bt .card>*{min-width:0;max-width:100%}
 .acct-mini{margin-left:8px;font-size:11.5px;color:var(--dim);font-weight:500;white-space:nowrap}
+
+/* v12.18z (RC225): 엔진 대조 줄 · 새로 시작 */
+.eng-line{margin-top:8px}
+.ns-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+.ns-row>span:last-child{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ns-box{margin-top:10px;padding:10px 12px;border:1px solid var(--line,#2a3350);border-radius:10px}
+.ns-f{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.ns-f input{max-width:60%;font-size:15px}
+.ns-box button[disabled]{opacity:.45}
