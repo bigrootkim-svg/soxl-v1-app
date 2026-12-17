@@ -1,7 +1,8 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18v';
+const APP_VER = 'v12.18w';
+function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
   return m ? `${esc(m[1])}<small class="lbl2">${esc(m[2])}</small>` : esc(t);
@@ -574,6 +575,15 @@ function viewAccounts() {
   const newDay = !!(S && S.day && S.day !== a.day && ['프리장', '정규장', '애프터장'].includes(S.phase));   // RC220: 프리장부터 새 거래일
   const ordLabel = newDay ? `지난 거래일(${String(a.day).slice(5)}) 주문` : '오늘 주문';
   const pvOf = (code) => (liveNow && L ? L.prev.find((p) => p.owner === String(code)[0] && String(code).slice(2, 6).startsWith(p.kind.slice(0, 4))) : null);
+  const SET = parseSet(data.tabs['설정']);
+  const seedOf = (code) => {
+    const r = SET && SET.acct.find((y) => String(y.code).slice(0, 6) === String(code).slice(0, 6));
+    if (!r) return null;
+    if (String(r.use).trim() === '꺼짐') return 0;
+    const bal = num(String(r.bal || '').replace(/[$,\s]/g, '')); if (bal == null) return null;
+    const rt = String(r.rate || '').trim(); const pct = rt === '' ? 0 : num(rt.replace('%', ''));
+    return pct == null ? null : bal * (1 + (/%$/.test(rt) || Math.abs(pct) > 1 ? pct / 100 : pct));
+  };
   const card = (x) => {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
     const ords = mine(x.code, o.orders), pr = problems(s, x.code);
@@ -581,7 +591,10 @@ function viewAccounts() {
     const rw = lr ? { n: lr.n, st: lr.st, at: lr.at, target: lr.target } : mine(x.code, o.runway)[0];   // RC221: 지금 잔액으로 다시 판단한 값 우선
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
     const rwTxt = rw ? `예수금 ${rw.n === '' ? '?' : rw.n + '회'}` : '';
-    return `<div class="card"><div class="acct-h"><b>${esc(x.code)}</b><span class="chip s-ok">실계좌</span></div>
+    const lv = L && L.accts.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(String(r.kind).slice(0, 4)));
+    const seed = seedOf(x.code);   // v12.18w: 시드 = 계좌잔액 × (1+가상증률) ('설정' 탭, 파이썬 계산과 같은 식), 잔액 = 앱 열 때 메리츠 조회값
+    const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) : ''}</span>`;
+    return `<div class="card"><div class="acct-h"><span><b>${esc(x.code)}</b>${mini}</span><span class="chip s-ok">실계좌</span></div>
       <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
         <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
         <div class="kpi"><small>평가손익</small><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b><span class="dim tiny ${plCls(x.usd)}">${esc(usd)}</span></div>
@@ -755,7 +768,7 @@ function parseSet(rows) {
     if (!cur) return;
     if (!head) { head = true; return; }
     if (blank(r)) { if (cur !== 'exc') cur = null; return; }
-    if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], rate: r[5] });
+    if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], bal: r[4], rate: r[5], init: r[6] });
     if (cur === 'cond') o.items.push({ g: r[0], label: COND_NAME[r[2]] || r[1], cell: r[2], ib: r[3], ta: r[4] });
     if (cur === 'mult') o.mult.push({ n: r[0], ib: r[1], ta: r[2] });
     if (cur === 'exc' && (a || r[1])) o.exc.push({ code: a, cell: r[1], v: r[2], memo: r[3] });

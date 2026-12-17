@@ -467,3 +467,4 @@ body{word-break:keep-all}
 .tot-hist{overflow-x:auto}
 .next b,.sq span{white-space:nowrap}
 .sg{min-width:0;max-width:100%}.bt>*,.bt .card>*{min-width:0;max-width:100%}
+.acct-mini{margin-left:8px;font-size:11.5px;color:var(--dim);font-weight:500;white-space:nowrap}
