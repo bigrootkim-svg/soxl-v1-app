@@ -409,3 +409,15 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .acct-k .kpi .tiny{min-height:1.35em}
 .acct-k .kpi:not(:has(.tiny))::after{content:"";display:block;min-height:1.35em}
 .acct-grid{align-items:stretch}
+
+/* v12.18o: session card (RC220) */
+.hero.c-run{border-left:4px solid #5aa0ff}
+.sq{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-top:6px}
+.sq b{font-size:20px}
+.pv-short{margin-top:8px;color:#ff8a80;font-size:13px;line-height:1.6}
+details.yday>summary{list-style:none;cursor:pointer;display:flex;gap:8px;align-items:center}
+details.yday>summary::-webkit-details-marker{display:none}
+details.yday[open] .caret{transform:rotate(180deg)}
+details.yday .card{box-shadow:none}
+
+.pvl{display:grid;grid-template-columns:38px 1fr 1fr;gap:4px 8px;padding:6px 0;border-top:1px solid var(--line,#2a3350);font-size:13.5px;white-space:nowrap}.pvl:first-of-type{border-top:0}.pvl .pvn{grid-column:2/4}

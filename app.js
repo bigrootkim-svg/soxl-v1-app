@@ -1,7 +1,8 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18n';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18o';
+const COND_NAME = { J5: '양/정 기간 (정배열 이평 일수)' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -310,9 +311,14 @@ function viewHome() {
     ${hidden.length ? `<details class="more"><summary>애프터·대기 단계 ${hidden.length}개 보기</summary><ul class="tl">${hidden.map(li).join('')}</ul></details>` : ''}</div>`;
   const roles = `<div class="sec">운용 구조 <span class="dim">지금 → 최종</span></div><div class="card rows">
     <div class="r"><span>주문 계산</span><span><b>구글 시트</b><div class="dim tiny">파이썬은 검증 중 → 나중에 주문 담당</div></span></div>
-    <div class="r"><span>알림·조작</span><span><b>텔레그램</b><div class="dim tiny">/order · /mode · /refresh</div></span></div>
+    <div class="r"><span>알림·조작</span><span><b>텔레그램</b><div class="dim tiny">경보 + 하루 두 줄 요약 (소리 없이)</div></span></div>
     <div class="r"><span>상세 보기</span><span><b>이 앱 · 대시보드</b><div class="dim tiny">장마감 직후 · 10:07쯤 갱신</div></span></div></div>`;
-  return `<div class="cols"><div>${band}${prog}${alerts}${acards ? `<div class="sec">계좌 <span class="dim">${esc(s.mode ? '매수 방식 ' + s.mode : '')}</span></div>${acards}` : ''}${gauge}</div><div>${tl}${roles}</div></div>`;
+  const sc = sessionCard(parseLive(data.tabs['현재']), s.day);
+  const left = `${band}${prog}${alerts}${acards ? `<div class="sec">계좌 <span class="dim">${esc(s.mode ? '매수 방식 ' + s.mode : '')}</span></div>${acards}` : ''}`;
+  if (sc.newDay) {   // RC220: from the pre-market the new session leads, the last session folds into one card
+    return `<div class="cols"><div>${sc.card}<details class="card yday"><summary><b>지난 거래일(${esc(String(s.day).slice(5))}) 결과</b> <span class="chip s-${hk}">${esc(s.hk || olabel)}</span> <span class="caret">▾</span></summary>${left}${tl}</details>${gauge}</div><div>${roles}</div></div>`;
+  }
+  return `<div class="cols"><div>${sc.card}${left}${gauge}</div><div>${tl}${roles}</div></div>`;
 }
 
 const ST_KIND = (t) => /^체결$/.test(t) ? 'ok' : /일부/.test(t) ? 'warn' : /미체결|안 보냄|모의/.test(t) ? 'skip' : /전송됨/.test(t) ? 'lock' : /불명|실패|거부|못 찾음/.test(t) ? 'bad' : 'skip';
@@ -473,11 +479,45 @@ const SGN = (v) => v == null ? '' : v > 0 ? 't-ok' : v < 0 ? 't-bad' : '';
 function parseLive(rows) {     // RC218: '현재' 탭 = 앱을 열 때 서버가 메리츠에서 조회한 값
   if (!rows || !rows.length || String((rows[0] || [])[0]) !== '현재') return null;
   const h = rows[0];
-  const o = { done: h[1] || '', at: h[2] || '', handled: String(h[3] || ''), code: h[4] || '', accts: [] };
-  rows.slice(2).forEach((r) => { if (r[0] === '계좌') o.accts.push({ owner: r[1], kind: r[2], tot: num(r[3]), frcr: num(r[4]), estm: num(r[5]), qty: num(r[6]), avg: num(r[7]) }); });
+  const o = { done: h[1] || '', at: h[2] || '', handled: String(h[3] || ''), code: h[4] || '', accts: [], sess: null, quote: null, prev: [], cash: [] };
+  rows.slice(2).forEach((r) => {
+    if (r[0] === '계좌') o.accts.push({ owner: r[1], kind: r[2], tot: num(r[3]), frcr: num(r[4]), estm: num(r[5]), qty: num(r[6]), avg: num(r[7]) });
+    if (r[0] === '세션') o.sess = { day: r[1], phase: r[2], close: r[3], pre: r[4], next: r[5], npre: r[6], at: r[7] };    // RC220
+    if (r[0] === '시세') o.quote = { o: num(r[1]), h: num(r[2]), l: num(r[3]), c: num(r[4]), at: r[5] };
+    if (r[0] === '예상') o.prev.push({ owner: r[1], kind: r[2], bpx: num(r[3]), bq: num(r[4]), spx: num(r[5]), sq: num(r[6]), note: r[7] || '' });
+    if (r[0] === '예수금') o.cash.push({ owner: r[1], kind: r[2], need: num(r[3]), able: num(r[4]), short: num(r[5]) });
+  });
   return o;
 }
 let liveReq = '', liveTries = 0, liveTimer = null;
+function untilKst(t) {     // 'MM-DD(목) HH:MM' (KST) -> '1시간 40분' (from now)
+  const m = /^(\d\d)-(\d\d)\(.\) (\d\d):(\d\d)$/.exec(String(t || '')); if (!m) return '';
+  const now = new Date(); let y = now.getUTCFullYear();
+  let ms = Date.UTC(y, +m[1] - 1, +m[2], +m[3] - 9, +m[4]);
+  if (ms - now.getTime() < -200 * 864e5) ms = Date.UTC(y + 1, +m[1] - 1, +m[2], +m[3] - 9, +m[4]);
+  const d = Math.round((ms - now.getTime()) / 60000); if (d <= 0) return '';
+  return d >= 60 ? `${Math.floor(d / 60)}시간 ${d % 60}분` : `${d}분`;
+}
+function sessionCard(L, sumDay) {   // RC220: the app's day = the NY session from its pre-market
+  const S = L && L.sess; if (!S || !S.day) return { card: '', newDay: false };
+  const newDay = S.day !== sumDay && ['프리장', '정규장', '애프터장'].includes(S.phase);
+  const wait = S.phase === '다음 거래일 대기';
+  const left = untilKst(wait || S.phase === '하루 마감' ? S.npre : S.pre);
+  const q = L.quote;
+  const px = q && q.c != null ? `<div class="sq"><span>SOXL <b>${esc(P(q.c))}</b></span><span class="dim small">시가 ${esc(P(q.o))} · 고가 ${esc(P(q.h))} · 저가 ${esc(P(q.l))}</span><span class="dim tiny">${esc(q.at)} 조회</span></div>` : '';
+  const head = wait ? `휴장 · 다음 거래일 ${esc(S.next.slice(5))}` : `${esc(S.day.slice(5))} 거래일 · ${esc(S.phase)}${S.phase === '하루 마감' ? '' : ' 진행 중'}`;
+  const nxt = left ? `<div class="next">⏭ ${wait || S.phase === '하루 마감' ? '다음 사전점검 ' + esc(S.npre) : '사전점검 ' + esc(S.pre)} · <b>${esc(left)} 남음</b></div>` : '';
+  const order = { K: 0, O: 1, S: 2, C: 3, G: 4 }, ko = { IBS3: 0, TAIL: 1, FUND: 2 };
+  const pv = L.prev.slice().sort((a, b) => ((order[a.owner] ?? 9) - (order[b.owner] ?? 9)) || ((ko[a.kind] ?? 9) - (ko[b.kind] ?? 9)));
+  const shorts = L.cash.filter((c) => c.short > 0);
+  const prevCard = pv.length ? `<div class="card"><div class="acct-h"><b>오늘 예상 주문</b><span class="chip s-skip">참고</span></div>
+      ${pv.map((x) => `<div class="pvl"><span class="dim">${esc(x.owner)}_${esc(x.kind.slice(0, 1))}</span><span class="num">${x.bq > 0 ? '매수 ' + esc(Q(x.bq)) + ' @' + esc(P(x.bpx)) : '<span class="dim">매수 없음</span>'}</span><span class="num">${x.sq > 0 ? '매도 ' + esc(Q(x.sq)) + ' @' + esc(P(x.spx)) : '<span class="dim">매도 없음</span>'}</span>${x.note ? `<span class="t-bad tiny pvn">${esc(x.note)}</span>` : ''}</div>`).join('')}
+      ${shorts.length ? `<div class="pv-short">${shorts.map((c) => `💵 ${esc(c.owner)}_${esc(c.kind.slice(0, 1))} 주문가능 ${esc(USDC(c.able))} · ${esc(USDC(c.short))} 부족 → 23:50 전 이체`).join('<br>')}</div>` : ''}
+      <div class="dim tiny">지금 가격으로 파이썬이 계산한 값 · 실제 주문은 05:58 시세로 다시 계산 · ${esc(L.at)} 조회</div></div>`
+    : (S.phase === '프리장' ? '<div class="card dim small">예상 주문은 정규장 시작 5분 뒤(23:35 · 서머 22:35)부터 보여요</div>' : '');
+  const card = `<div class="card hero c-run"><div class="state"><span class="dot"></span>${head}</div>${px}${nxt}</div>${prevCard}`;
+  return { card, newDay };
+}
 function livePending() { const l = data && parseLive(data.tabs['현재']); return !!liveReq && (!l || l.handled !== liveReq) && liveTries < LIVE_POLLS; }
 function totalSection(owner) {
   const t = parseTotal(data.tabs['총현황']);
@@ -701,7 +741,7 @@ function parseSet(rows) {
     if (!head) { head = true; return; }
     if (blank(r)) { if (cur !== 'exc') cur = null; return; }
     if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], rate: r[5] });
-    if (cur === 'cond') o.items.push({ g: r[0], label: r[1], cell: r[2], ib: r[3], ta: r[4] });
+    if (cur === 'cond') o.items.push({ g: r[0], label: COND_NAME[r[2]] || r[1], cell: r[2], ib: r[3], ta: r[4] });
     if (cur === 'mult') o.mult.push({ n: r[0], ib: r[1], ta: r[2] });
     if (cur === 'exc' && (a || r[1])) o.exc.push({ code: a, cell: r[1], v: r[2], memo: r[3] });
   });
