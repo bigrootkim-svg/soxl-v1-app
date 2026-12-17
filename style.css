@@ -370,3 +370,9 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .eqtog{display:flex;justify-content:flex-end;gap:4px;margin:-2px 0 6px}.eqtog button{font:inherit;font-size:12px;padding:3px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}.eqtog button.on{background:#3b82f6;border-color:#3b82f6;color:#fff;font-weight:650}
 .sg .h.v small{display:block;font-size:10.5px;font-weight:500;opacity:.8}
 .eqvs{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}.eqvs b{color:var(--fg,#e8edf7);font-weight:700}.eqvs .x{margin-left:auto}.eqvs .x b{color:#f87171}
+.v.ed{cursor:pointer;text-decoration:underline dotted rgba(127,160,220,.6);text-underline-offset:3px}
+.v .pend{font-style:normal;display:block;font-size:10.5px;color:#f3c66b}
+.edtip{font-size:12.5px;color:var(--muted);padding:10px 14px;line-height:1.5}.edtip b{color:inherit}
+.edcard{border:1px solid #3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,.18)}.edh{font-size:15px;margin-bottom:4px}
+.edcard input#edVal{background:var(--card2,#1b2333);color:inherit;border:1px solid var(--line,#2a3448);border-radius:8px;padding:6px 9px;font:inherit;font-size:15px;width:110px}
+.edon{display:flex;gap:8px;margin:8px 0 2px}

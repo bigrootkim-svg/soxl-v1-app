@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18f';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18g';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -655,6 +655,55 @@ function parseCheck(rows) {
   });
   return o;
 }
+// RC214: ② 전략 조건·③ 분할 배수를 앱에서 바꾸기 → Apps Script(set_cond / set_mult)가 '설정' 탭 한 칸만 씀
+const COND_FMT = { X3: 'pct', X4: 'pct', X5: 'pct', AB3: 'pct', AB4: 'pct', AB5: 'pct', Y3: 'num', Y4: 'num', AC3: 'split',
+  I5: 'onoff', S5: 'pct', T5: 'pct', V5: 'pct', M3: 'pct', N3: 'pct', M4: 'pct', N4: 'pct', N5: 'pct',
+  AD3: 'pct', AD4: 'pct', AD5: 'pct', AE3: 'pct', AE4: 'pct', AF3: 'days', V1: 'pct', J5: 'days', M5: 'days' };
+const FMT_HINT = { pct: '퍼센트 (예: 6.5 → 6.5%)', num: '숫자 0~100', split: '분할수 1~30', days: '일수 1~250 (정수)', mult: '배수 0~10 (소수 둘째까지)' };
+const setPending = {};
+let setEdit = null;
+function editValue(fmt, raw) {
+  const v = String(raw || '').trim();
+  if (fmt === 'onoff') return v === '켜짐' || v === '꺼짐' ? v : null;
+  if (fmt === 'pct') { const x = v.replace(/%$/, ''); return /^-?\d{1,4}(\.\d{1,4})?$/.test(x) && Math.abs(+x) <= 1000 ? x + '%' : null; }
+  if (fmt === 'mult') return /^\d{1,2}(\.\d{1,2})?$/.test(v) && +v <= 10 ? v : null;
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(v)) return null;
+  if (fmt === 'num') return +v <= 100 ? v : null;
+  if (fmt === 'split') return +v >= 1 && +v <= 30 ? v : null;
+  if (fmt === 'days') return /^\d+$/.test(v) && +v >= 1 && +v <= 250 ? v : null;
+  return null;
+}
+function setEditor() {
+  const e = setEdit; if (!e) return '';
+  const cur = String(e.v || '');
+  const input = e.fmt === 'onoff'
+    ? `<div class="edon"><button class="mini${cur === '켜짐' ? '' : ' ghost'}" data-act="ed-on" data-val="켜짐">켜짐</button><button class="mini${cur === '꺼짐' ? '' : ' ghost'}" data-act="ed-on" data-val="꺼짐">꺼짐</button></div>`
+    : `<div class="btedit"><input id="edVal" inputmode="decimal" value="${esc(e.fmt === 'pct' ? cur.replace(/%$/, '') : cur)}">${e.fmt === 'pct' ? '<span>%</span>' : e.fmt === 'mult' ? '<span>배</span>' : ''}
+       <button class="mini" data-act="ed-save">저장</button><button class="mini ghost" data-act="ed-x">취소</button></div>`;
+  return `<div class="card edcard"><div class="edh"><b>${esc(e.kind)}</b> · ${esc(e.label)} <span class="c">${esc(e.cell || e.n + '회')}</span></div>
+    <div class="dim tiny">지금 ${esc(cur || '빈칸')} · ${esc(FMT_HINT[e.fmt] || '')}</div>${input}
+    ${e.fmt === 'onoff' ? '<div class="btedit"><button class="mini ghost" data-act="ed-x">취소</button></div>' : ''}<div id="edMsg" class="dim tiny"></div></div>`;
+}
+async function setSave(value) {
+  const e = setEdit, msg = $('edMsg'); if (!e) return;
+  const v = editValue(e.fmt, value);
+  if (v === null) { if (msg) msg.innerHTML = '<span class="t-warn">⚠ 형식이 맞지 않아요 — ' + esc(FMT_HINT[e.fmt] || '') + '</span>'; return; }
+  if (v === String(e.v || '').trim()) { setEdit = null; render(); return; }
+  const url = ls(LS.url), key = ls(LS.key);
+  if (!url || !key) { openSetup(); return; }
+  if (msg) msg.textContent = '저장 중…';
+  const body = e.cell ? { k: key, op: 'set_cond', kind: e.kind, cell: e.cell, value: v } : { k: key, op: 'set_mult', kind: e.kind, n: +e.n, value: v };
+  try {
+    const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!j.ok) { if (msg) msg.textContent = { VALUE: '값 형식이 맞지 않습니다', NO_ROW: "'설정' 탭에서 그 줄을 찾지 못했습니다", NO_BLOCK: "'설정' 탭 블록을 찾지 못했습니다",
+      IBS3_ONLY: 'IBS3에만 있는 칸입니다', KEY: '비밀키가 맞지 않습니다' }[j.error] || ('저장 못 함 (' + (j.error || '?') + ') — Apps Script 새 버전 배포가 필요할 수 있습니다'); return; }
+    setPending[(e.cell ? 'c:' : 'm:') + e.kind + ':' + (e.cell || e.n)] = j.saved || v;
+    setEdit = null; render();
+    setTimeout(() => { try { load(); } catch (x) {} }, 1500);
+  } catch (x) { if (msg) msg.textContent = '연결이 안 됩니다 — 잠시 뒤 다시'; }
+}
 function viewSet() {
   const st = parseSet(data.tabs['설정']);
   const ck = parseCheck(data.tabs['전략설정']);
@@ -674,7 +723,10 @@ function viewSet() {
     const seed = diffAt(a.code, '시드'), start = diffAt(a.code, '시작일'), kd = diffAt(a.code, '전략');
     return `<div class="r"><span>${esc(a.code)} · ${esc(a.kind)}${mark(kd)}<div class="dim tiny">시작 ${esc(a.start || '-')}${mark(start)} · 가상증률 ${esc(a.rate || '-')} · 잔액·시드${mark(seed) || ' -'}</div></span><span>${chip(a.use === '켜짐' ? 'ok' : 'lock', a.use || '-')}</span></div>`;
   }).join('')}</div>`;
-  const cellV = (x, kind, v) => { const d = kindDiff(kind, x.cell)[0]; return `<div class="v${d ? ' t-bad' : ''}">${esc(v || '–')}</div>${d ? `<div class="n">${esc(kind)} 원본 ${esc(d.sheet || '빈칸')} (${esc(d.where)})</div>` : ''}`; };
+  const cellV = (x, kind, v) => { const d = kindDiff(kind, x.cell)[0];
+    const can = COND_FMT[x.cell] && !(kind === 'TAIL' && x.g === 'IBS3 정배열'), pk = 'c:' + kind + ':' + x.cell, pend = setPending[pk];
+    const shown = pend != null ? pend : v;
+    return `<div class="v${d ? ' t-bad' : ''}${can ? ' ed' : ''}"${can ? ` data-act="ce" data-kind="${kind}" data-cell="${esc(x.cell)}" data-label="${esc(x.label)}" data-v="${esc(shown)}"` : ''}>${esc(shown || '–')}${pend != null ? '<i class="pend">저장됨</i>' : ''}</div>${d ? `<div class="n">${esc(kind)} 원본 ${esc(d.sheet || '빈칸')} (${esc(d.where)})</div>` : ''}`; };
   const groups = [...new Set(st.items.map((x) => x.g))];
   const grp = groups.map((g) => `<div class="sec">② ${esc(g)}</div><div class="card"><div class="sg"><div class="h">항목</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${st.items.filter((x) => x.g === g).map((x) =>
     `<div>${esc(x.label)}<span class="c">${esc(x.cell)}</span></div>${cellV(x, 'IBS3', x.ib)}${cellV(x, 'TAIL', x.ta)}`).join('')}</div></div>`).join('');
@@ -683,8 +735,9 @@ function viewSet() {
     return Number.isFinite(v) && v > 0 ? Math.ceil(v) : null; };
   const sIb = splitOf('IBS3'), sTa = splitOf('TAIL'), sMax = Math.max(sIb || 0, sTa || 0);
   const multRows = sMax ? st.mult.filter((m) => +m.n <= sMax) : st.mult;
-  const multCell = (k, m, v, lim) => (lim && +m.n > lim ? `<div class="v dim">–</div>`
-    : `<div class="v${diffAt(k, '배수 ' + m.n + '회') ? ' t-bad' : ''}">${esc(v ? v + '배' : '–')}</div>`);
+  const multCell = (k, m, v, lim) => { if (lim && +m.n > lim) return `<div class="v dim">–</div>`;
+    const pend = setPending['m:' + k + ':' + m.n], shown = pend != null ? pend : v;
+    return `<div class="v ed${diffAt(k, '배수 ' + m.n + '회') ? ' t-bad' : ''}" data-act="me" data-kind="${k}" data-n="${esc(m.n)}" data-v="${esc(shown)}">${esc(shown ? shown + '배' : '–')}${pend != null ? '<i class="pend">저장됨</i>' : ''}</div>`; };
   const mult = st.mult.length ? `<div class="sec">③ 분할 배수 <span class="dim">분할수 IBS3 ${esc(sIb || '?')}회 · TAIL ${esc(sTa || '?')}회</span></div><div class="card"><div class="sg"><div class="h">회차</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${multRows.map((m) =>
     `<div>${esc(m.n)}회</div>${multCell('IBS3', m, m.ib, sIb)}${multCell('TAIL', m, m.ta, sTa)}`).join('')}</div></div>` : '';
   const exc = st.exc.length ? `<div class="sec">④ 계좌별 예외</div><div class="card rows">${st.exc.map((e) =>
@@ -694,7 +747,11 @@ function viewSet() {
   const drift = ck.drift.length || ck.hidden ? `<div class="sec">전날과 바뀐 곳</div><div class="card"><div class="sg"><div class="h">탭·칸</div><div class="h v">전날</div><div class="h v">오늘</div>${ck.drift.map((d) =>
     `<div>${esc(d.tab)} <span class="c">${esc(d.cell)}</span></div><div class="v">${esc(d.before)}</div><div class="v t-warn">${esc(d.after)}</div>`).join('')}${ck.hidden ? `<div class="n">${esc(ck.hidden)}</div>` : ''}</div></div>` : '';
   const half = grp.split('<div class="sec">② 매도</div>');
-  return `<div class="cols"><div>${hero}${probs}${acct}${half[0]}</div><div>${half[1] !== undefined ? '<div class="sec">② 매도</div>' + half[1] : ''}${mult}${exc}${tabs}${drift}</div></div>`;
+  // 받은 값이 저장한 값과 같아지면 '저장됨' 표시 지움
+  st.items.forEach((x) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'c:' + k + ':' + x.cell; if (setPending[pk] != null && String(k === 'IBS3' ? x.ib : x.ta) === setPending[pk]) delete setPending[pk]; }));
+  st.mult.forEach((m) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'm:' + k + ':' + m.n; if (setPending[pk] != null && String(k === 'IBS3' ? m.ib : m.ta) === setPending[pk]) delete setPending[pk]; }));
+  const tip = `<div class="card edtip">값을 누르면 바꿀 수 있어요 · <b>파이썬 계산·백테스트</b>에만 쓰임 (실제 주문은 원본 시트 그대로) · 원본과 다르게 바꾸면 파이썬 대조가 '다름'으로 나와요</div>`;
+  return `${setEditor()}<div class="cols"><div>${hero}${tip}${probs}${acct}${half[0]}</div><div>${half[1] !== undefined ? '<div class="sec">② 매도</div>' + half[1] : ''}${mult}${exc}${tabs}${drift}</div></div>`;
 }
 // RC196: ⚙ 전략 = [설정 | 백테스트] — 백테스트 = 대시보드 '백테스트' 탭 (백테스트파일 조건 vs '설정' 탭 조건, 같은 엔진·같은 기간)
 let stratSub = ls('soxl_strat_sub') || 'set';
@@ -806,6 +863,11 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v && btCheck()) btSave(v); }
   if (b.dataset.act === 'bt-reset') btSave('');
+  if (b.dataset.act === 'ce') { setEdit = { kind: b.dataset.kind, cell: b.dataset.cell, label: b.dataset.label, v: b.dataset.v, fmt: COND_FMT[b.dataset.cell] }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const i = $('edVal'); if (i) i.focus(); }, 200); }
+  if (b.dataset.act === 'me') { setEdit = { kind: b.dataset.kind, n: b.dataset.n, label: '분할 배수', v: b.dataset.v, fmt: 'mult' }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => { const i = $('edVal'); if (i) i.focus(); }, 200); }
+  if (b.dataset.act === 'ed-x') { setEdit = null; render(); }
+  if (b.dataset.act === 'ed-save') setSave(($('edVal') || {}).value || '');
+  if (b.dataset.act === 'ed-on') setSave(b.dataset.val);
   if (b.dataset.act === 'eq-log' || b.dataset.act === 'eq-lin') { eqScale = b.dataset.act === 'eq-lin' ? 'lin' : 'log'; ls('soxl_eq_scale', eqScale === 'lin' ? 'lin' : null); render(); }
 });
 function viewBt() {
