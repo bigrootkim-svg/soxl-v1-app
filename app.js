@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18z';
+const APP_VER = 'v12.18za';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -916,8 +916,12 @@ function setEditor() {
     ? `<div class="edon"><button class="mini${cur === '켜짐' ? '' : ' ghost'}" data-act="ed-on" data-val="켜짐">켜짐</button><button class="mini${cur === '꺼짐' ? '' : ' ghost'}" data-act="ed-on" data-val="꺼짐">꺼짐</button></div>`
     : `<div class="btedit"><input id="edVal" inputmode="decimal" value="${esc(e.fmt === 'pct' ? cur.replace(/%$/, '') : cur)}">${e.fmt === 'pct' ? '<span>%</span>' : e.fmt === 'mult' ? '<span>배</span>' : ''}
        <button class="mini" data-act="ed-save">저장</button><button class="mini ghost" data-act="ed-x">취소</button></div>`;
+  // v12.18za (RC226): 보유 중에 조건을 바꾸면 장부가 시작일부터 다시 계산돼 실제와 어긋남(12-17 J5·S5 변경 → K_I 388주 vs 장부 280주)
+  const A = parseAcct(data.tabs['계좌현황']);
+  const holders = A ? A.accts.filter((x) => String(x.code).toUpperCase().includes(e.kind) && (num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0) > 0) : [];
+  const hw = holders.length ? `<div class="small t-warn mt8">⚠ 지금 ${esc(e.kind)} 보유 중: ${holders.map((x) => esc(x.code) + ' ' + esc(x.qty)).join(', ')}<br>보유 중에 바꾸면 장부가 시작일부터 다시 계산돼 실제와 어긋나요. 매도로 0주가 된 날 바꾸고 같은 날 '새로 시작'을 권장해요.</div>` : '';
   return `<div class="card edcard"><div class="edh"><b>${esc(e.kind)}</b> · ${esc(e.label)} <span class="c">${esc(e.cell || e.n + '회')}</span></div>
-    <div class="dim tiny">지금 ${esc(cur || '빈칸')} · ${esc(FMT_HINT[e.fmt] || '')}</div>${input}
+    <div class="dim tiny">지금 ${esc(cur || '빈칸')} · ${esc(FMT_HINT[e.fmt] || '')}</div>${hw}${input}
     ${e.fmt === 'onoff' ? '<div class="btedit"><button class="mini ghost" data-act="ed-x">취소</button></div>' : ''}<div id="edMsg" class="dim tiny"></div></div>`;
 }
 async function setSave(value) {
