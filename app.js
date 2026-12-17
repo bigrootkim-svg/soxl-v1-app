@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18m';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18n';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -470,68 +470,57 @@ const USD = (v, sign) => v == null ? '–' : (sign && v > 0 ? '+' : v < 0 ? '−
 const USDC = (v) => v == null ? '–' : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PCT = (v) => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
 const SGN = (v) => v == null ? '' : v > 0 ? 't-ok' : v < 0 ? 't-bad' : '';
+function parseLive(rows) {     // RC218: '현재' 탭 = 앱을 열 때 서버가 메리츠에서 조회한 값
+  if (!rows || !rows.length || String((rows[0] || [])[0]) !== '현재') return null;
+  const h = rows[0];
+  const o = { done: h[1] || '', at: h[2] || '', handled: String(h[3] || ''), code: h[4] || '', accts: [] };
+  rows.slice(2).forEach((r) => { if (r[0] === '계좌') o.accts.push({ owner: r[1], kind: r[2], tot: num(r[3]), frcr: num(r[4]), estm: num(r[5]), qty: num(r[6]), avg: num(r[7]) }); });
+  return o;
+}
+let liveReq = '', liveTries = 0, liveTimer = null;
+function livePending() { const l = data && parseLive(data.tabs['현재']); return !!liveReq && (!l || l.handled !== liveReq) && liveTries < LIVE_POLLS; }
 function totalSection(owner) {
   const t = parseTotal(data.tabs['총현황']);
   if (!t) return '';
-  if (t.err && !t.whole) return `<div class="sec">총현황</div><div class="card empty">총현황을 읽지 못했습니다<br><span class="dim small">${esc(t.err)}</span></div>`;
-  const w = t.whole || {};
-  const hero = `<div class="card tot-hero"><div class="dim small">전체 합계 · ${esc(w.day || t.day)} (NY)</div>
-    <div class="tot-big">${esc(USD(w.tot))}</div>
-    <div class="tot-k"><div class="kpi"><small>시드대비</small><b class="${SGN(w.diff)}">${esc(USD(w.diff, 1))}</b><span class="tiny ${SGN(w.diff)}">${esc(PCT(w.pct))}</span></div>
-      <div class="kpi"><small>전날보다</small><b class="${SGN(w.chg)}">${esc(USD(w.chg, 1))}</b><span class="tiny ${SGN(w.chg)}">${esc(PCT(w.chgPct))}</span></div></div></div>`;
-  const live = t.owners.filter((x) => x.tot != null), idle = t.owners.filter((x) => x.tot == null);
-  const bars = (name) => {
-    const i = t.names.indexOf(name); if (i < 0) return '';
-    const vals = t.hist.slice(0, 10).map((h) => h.per[i]).reverse().filter((v) => v != null);
-    if (vals.length < 2) return '';
-    const mx = Math.max(...vals), mn = Math.min(...vals) * 0.9, span = mx - mn || 1;
-    return `<div class="tot-bars">${vals.map((v, k) => `<i class="h${Math.max(1, Math.round((v - mn) / span * 10)) * 10}${k === vals.length - 1 ? ' now' : ''}"></i>`).join('')}</div>
-      <div class="tiny dim">최근 ${vals.length}거래일 계</div>`;
-  };
-  const ocard = (x) => {
-    const acc = t.accts.filter((a) => a.owner === x.name);
-    return `<div class="card"><div class="acct-h"><b>${esc(x.name)}</b><span>계 <b>${esc(USD(x.tot))}</b> <span class="small ${SGN(x.chg)}">${esc(USD(x.chg, 1))}</span></span></div>
-      <div class="tot-rows">${acc.map((a) => `<span class="dim">${esc(a.kind)}</span><span>${esc(USD(a.v))}</span>`).join('')}
-        <span class="dim">시드</span><span>${esc(USD(x.seed))}</span>
-        <span class="dim">시드대비</span><span class="${SGN(x.diff)}">${esc(USD(x.diff, 1))} <span class="tiny">${esc(PCT(x.pct))}</span></span></div>${cashBox(x.name)}${bars(x.name)}</div>`;
-  };
-  const cashBox = (name) => {
-    const c = t.cash.filter((k) => k.owner === name);
-    if (!c.length) return '';
-    return `<div class="tot-cash"><div class="tiny dim">현금 · ${esc(c[0].at)} KST</div>
-      <div class="tc-row tc-h"><span></span><span>이체가능</span><span>추정예수금</span></div>
-      ${c.map((k) => `<div class="tc-row"><span class="dim">${esc(k.kind)}</span><span>${esc(USDC(k.frcr))}</span><span>${esc(USDC(k.estm))}</span></div>`).join('')}
-      <div class="tiny dim">이체가능 = 결제 끝난 외화예수금 · 추정예수금 = 결제 전 매도 대금 포함</div></div>`;
-  };
-  const idleCard = idle.length ? `<div class="card rows">${idle.map((x) => `<div class="r"><span><b>${esc(x.name)}</b> <span class="dim small">시드 ${esc(USD(x.seed))}</span></span><span class="dim small">아직 기록 없음</span></div>`).join('')}</div>` : '';
-  const hist = t.hist.length ? `<div class="card tot-hist"><div class="th"><span>날짜</span><span>합계</span><span>시드대비</span></div>
-    ${t.hist.slice(0, 20).map((h) => { const det = t.byDay[h.day] || [];
-      return `<details><summary class="th"><span>${esc(h.day.slice(5))} <span class="caret">▾</span></span><span>${esc(USD(h.tot))}</span><span class="${SGN(h.diff)}">${esc(USD(h.diff, 1))}</span></summary>
-        ${det.map((d) => `<div class="tot-det"><b>${esc(d.owner)}</b><span>IBS3 ${esc(USD(d.ib))} · TAIL ${esc(USD(d.ta))} · FUND ${esc(USD(d.fu))}</span><span>계 ${esc(USD(d.tot))}</span></div>`).join('')}</details>`; }).join('')}</div>` : '';
-  if (owner && owner !== '전체') {
-    const me = t.owners.find((x) => x.name === owner);
-    if (!me || me.tot == null) return `<div class="sec">${esc(owner)} 총현황</div><div class="card empty">아직 기록 없음${me ? `<br><span class="dim small">시드 ${esc(USD(me.seed))}</span>` : ''}</div>`;
-    const ohist = t.hist.length ? `<div class="card tot-hist"><div class="th"><span>날짜</span><span>계</span><span>IBS3 · TAIL · FUND</span></div>
-      ${t.hist.slice(0, 20).map((h) => { const d = (t.byDay[h.day] || []).find((z) => z.owner === owner); if (!d) return '';
-        return `<div class="th"><span>${esc(h.day.slice(5))}</span><span>${esc(USD(d.tot))}</span><span class="dim small">${esc(USD(d.ib))} · ${esc(USD(d.ta))} · ${esc(USD(d.fu))}</span></div>`; }).join('')}</div>` : '';
-    return `<div class="sec">${esc(owner)} 총현황 <span class="dim">원본 시트 · 매일 10:01 기록</span></div>${ocard(me)}${ohist}`;
+  if (t.err && !t.whole) return `<div class="card empty">총현황을 읽지 못했습니다<br><span class="dim small">${esc(t.err)}</span></div>`;
+  const me = t.owners.find((x) => x.name === owner);
+  if (!me || me.tot == null) return `<div class="card empty">${esc(owner)} 총현황 · 아직 기록 없음${me ? `<br><span class="dim small">시드 ${esc(USD(me.seed))}</span>` : ''}</div>`;
+  const days = t.hist.slice(0, 20);
+  const cells = (tot, diff, ib, ta, fu) => `<span><b>${esc(USD(tot))}</b><br><span class="tiny ${SGN(diff)}">${esc(USD(diff, 1))}</span></span><span>${esc(USD(ib))}</span><span>${esc(USD(ta))}</span><span>${esc(USD(fu))}</span>`;
+  // 현재 줄: '현재' 탭(앱을 열 때 조회) → 없으면 총현황의 마지막 날짜 + 현금 기록
+  const L = parseLive(data.tabs['현재']);
+  const la = L ? L.accts.filter((a) => a.owner === owner) : [];
+  const pick = (k, f) => { const a = la.find((z) => z.kind === k); return a ? a[f] : null; };
+  let now = '';
+  const pend = livePending() ? ' <span class="tiny live-wait">조회 중…</span>' : '';
+  if (la.length) {
+    const tot = la.reduce((s, a) => s + (a.tot || 0), 0);
+    now = `<div class="th latest"><span><b class="now-l">현재</b>${pend}<br><span class="tiny dim">${esc(L.at)}</span></span>${cells(tot, tot - me.seed, pick('IBS3', 'tot'), pick('TAIL', 'tot'), pick('FUND', 'tot'))}</div>
+      <div class="th xrow"><span>이체가능</span><span></span>${['IBS3', 'TAIL', 'FUND'].map((k) => `<span>${pick(k, 'frcr') == null ? '–' : esc(USDC(pick(k, 'frcr')))}</span>`).join('')}</div>`;
+  } else if (days.length) {
+    const d = (t.byDay[days[0].day] || []).find((z) => z.owner === owner);
+    const c = (k) => { const x = t.cash.find((z) => z.owner === owner && z.kind === k); return x ? esc(USDC(x.frcr)) : '–'; };
+    if (d) now = `<div class="th latest"><span><b class="now-l">현재</b>${pend}<br><span class="tiny dim">${esc(t.cashAt || days[0].day.slice(5))}</span></span>${cells(d.tot, d.diff, d.ib, d.ta, d.fu)}</div>
+      <div class="th xrow"><span>이체가능</span><span></span><span>${c('IBS3')}</span><span>${c('TAIL')}</span><span>${c('FUND')}</span></div>`;
   }
-  return `<div class="sec">총현황 <span class="dim">원본 시트 · 매일 10:01 기록</span></div>${hero}<div class="acct-grid">${live.map(ocard).join('')}</div>${idleCard}${hist}`;
+  const row = (h) => { const d = (t.byDay[h.day] || []).find((z) => z.owner === owner); if (!d) return '';
+    return `<div class="th"><span>${esc(h.day.slice(5))}</span>${cells(d.tot, d.diff, d.ib, d.ta, d.fu)}</div>`; };
+  return `<div class="card tot-hist t4"><div class="th"><span>날짜</span><span>계<br><span class="tiny">시드대비</span></span><span>IBS3</span><span>TAIL</span><span>FUND</span></div>${now}${days.map(row).join('')}</div>`;
 }
-let ownerTab = '전체';   // v12.18l: 앱을 열 때마다 '전체'부터 (고른 탭은 기억하지 않음)
+let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터
 const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
 function viewAccounts() {
   const s = parseSummary(data.tabs['요약']);
   const a = parseAcct(data.tabs['계좌현황']);
   const o = parseOrders(data.tabs['주문']) || { orders: [], runway: [] };
   const mine = (code, list) => list.filter((x) => String(x.acct || '').slice(0, 6) === code.slice(0, 6));
-  if (!a) return '<div class="card empty">계좌 현황이 아직 없습니다<br><span class="dim">서버 RC187 설치 뒤 대시보드 게시 때 나옵니다</span></div>' + totalSection();
+  if (!a) return '<div class="card empty">계좌 현황이 아직 없습니다<br><span class="dim">서버 RC187 설치 뒤 대시보드 게시 때 나옵니다</span></div>';
   const tt = parseTotal(data.tabs['총현황']);
   const seen = new Set(a.accts.map((x) => String(x.code)[0]).concat(tt ? tt.owners.map((x) => x.name) : []));
   const owners = OWN_ORDER.filter((k) => seen.has(k)).concat([...seen].filter((k) => !OWN_ORDER.includes(k)).sort());
-  if (ownerTab !== '전체' && !owners.includes(ownerTab)) ownerTab = '전체';
+  if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
   const live = (k) => a.accts.some((x) => String(x.code)[0] === k && x.real);
-  const otabs = `<div class="otabs">${['전체'].concat(owners).map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${k !== '전체' && live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
+  const otabs = `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
   const pick = (x) => ownerTab === '전체' || String(x.code)[0] === ownerTab;
   const real = a.accts.filter((x) => x.real && pick(x)), sim = a.accts.filter((x) => !x.real && pick(x));
   const card = (x) => {
@@ -1065,20 +1054,27 @@ function render() {
 function banner(t, bad) { const b = $('banner'); if (!t) { b.hidden = true; return; } b.hidden = false; b.textContent = t; b.className = 'banner' + (bad ? ' bad' : ''); }
 function sub(t) { $('sub').textContent = t; }
 
-async function load() {
+// RC218: 앱을 열거나(다시 보이거나) ↻를 누르면 '조회 요청'을 함께 보냄 → 서버가 1분 안에 메리츠 조회 → '현재' 탭
+// 그동안 20초마다 다시 읽어, 서버가 이 요청에 답하면(현재 탭 D1 = 요청 시각) 멈춤.
+const LIVE_POLLS = 8, LIVE_EVERY_MS = 20000;
+async function load(ask = true) {
   const url = ls(LS.url), key = ls(LS.key);
   if (!url || !key) { openSetup(); return; }
   $('reload').classList.add('spin');
   try {
     const r = await fetch(url, {
       method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(ask ? { k: key, op: 'req_live' } : { k: key }),
     });
     const j = await r.json();
     if (!j.ok) { banner(j.error === 'KEY' ? '비밀키가 맞지 않습니다 — ⚙에서 다시 입력하세요' : '대시보드를 읽지 못했습니다 — 잠시 뒤 ↻를 눌러 보세요', true); return; }
+    if (ask) { liveReq = typeof j.req === 'string' ? j.req : ''; liveTries = 0; }
     data = clean(j); ls(LS.cache, JSON.stringify(data)); banner('');
     sub('대시보드');
     render();
+    clearTimeout(liveTimer);
+    if (livePending()) liveTimer = setTimeout(() => { liveTries += 1; load(false); }, LIVE_EVERY_MS);
+    else if (liveReq && liveTries >= LIVE_POLLS) { liveReq = ''; render(); }
   } catch (e) {
     banner(data ? '연결이 안 됩니다 — 마지막으로 받은 화면입니다. 잠시 뒤 ↻' : '연결이 안 됩니다 — 인터넷 연결을 확인한 뒤 ↻를 눌러 보세요', !data);
   } finally { $('reload').classList.remove('spin'); }
@@ -1093,15 +1089,15 @@ $('setupForm').addEventListener('submit', (ev) => {
   const url = $('url').value.trim(), key = $('key').value.trim() || ls(LS.key) || '';
   if (!ALLOWED.test(url)) { $('setupMsg').textContent = '주소는 https://script.google.com/macros/s/…/exec 형식이어야 합니다'; return; }
   if (key.length < 16) { $('setupMsg').textContent = '비밀키가 너무 짧습니다'; return; }
-  ls(LS.url, url); ls(LS.key, key); $('setup').close(); load();
+  ls(LS.url, url); ls(LS.key, key); $('setup').close(); load(true);
 });
 $('cancel').addEventListener('click', () => $('setup').close());
 $('forget').addEventListener('click', () => { [LS.url, LS.key, LS.cache].forEach((k) => ls(k, null)); data = null; $('setup').close(); render(); openSetup(); });
 $('gear').addEventListener('click', openSetup);
-$('reload').addEventListener('click', load);
+$('reload').addEventListener('click', () => load(true));
 document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sv]'); if (b) { stratSub = b.dataset.sv; ls('soxl_strat_sub', stratSub); render(); } });
 $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { view = b.dataset.v; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ls(LS.key)) load(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ls(LS.key)) load(true); });
 
 view = VIEWS[ls(LS.view)] ? ls(LS.view) : 'home';
 try { const c = JSON.parse(ls(LS.cache) || 'null'); if (c && c.tabs) { data = clean(c); sub('마지막 받은 화면'); } } catch (e) {}
@@ -1113,4 +1109,4 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
 }
-load();
+load(true);
