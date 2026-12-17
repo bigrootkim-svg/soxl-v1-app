@@ -369,3 +369,4 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
   .bt .sg.tax.tax4 .ws{display:none}.bt .sg.tax.tax4 .wl{display:inline}}
 .eqtog{display:flex;justify-content:flex-end;gap:4px;margin:-2px 0 6px}.eqtog button{font:inherit;font-size:12px;padding:3px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}.eqtog button.on{background:#3b82f6;border-color:#3b82f6;color:#fff;font-weight:650}
 .sg .h.v small{display:block;font-size:10.5px;font-weight:500;opacity:.8}
+.eqvs{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}.eqvs b{color:var(--fg,#e8edf7);font-weight:700}.eqvs .x{margin-left:auto}.eqvs .x b{color:#f87171}

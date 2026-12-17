@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18d';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18e';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -734,7 +734,7 @@ function eqChart(mo, iF, iS) {
   if (pts.length < 2) return '';
   const lin = eqScale === 'lin';
   const W = 320, H = 160, L = 32, R = 44, T = 10, B = 16;
-  const vals = []; pts.forEach((m) => [iF, iS, 4].forEach((i) => { if (m.v[i] > 0) vals.push(m.v[i]); }));
+  const vals = []; pts.forEach((m) => [iF, iS, ...(lin ? [] : [4])].forEach((i) => { if (m.v[i] > 0) vals.push(m.v[i]); }));
   const money = (v) => v >= 1e6 ? '$' + (v / 1e6 >= 10 ? Math.round(v / 1e6) : (v / 1e6).toFixed(1).replace(/\.0$/, '')) + 'M' : v >= 1e3 ? '$' + Math.round(v / 1e3) + 'k' : '$' + Math.round(v);
   let y, grid = [];
   if (lin) {
@@ -750,14 +750,16 @@ function eqChart(mo, iF, iS) {
   const x = (i) => L + i * (W - L - R) / (pts.length - 1);
   const path = (i) => pts.map((m, k) => m.v[i] > 0 ? `${k && pts[k - 1].v[i] > 0 ? 'L' : 'M'}${x(k).toFixed(1)},${y(m.v[i]).toFixed(1)}` : '').join('');
   const last = pts[pts.length - 1], ends = [];
-  [[iF, 'end-file'], [iS, 'end-set'], [4, 'end-hold']].forEach(([i, c]) => { if (i != null && last.v[i] > 0) ends.push({ yy: y(last.v[i]), t: money(last.v[i]), c }); });
+  [[iF, 'end-file'], [iS, 'end-set'], ...(lin ? [] : [[4, 'end-hold']])].forEach(([i, c]) => { if (i != null && last.v[i] > 0) ends.push({ yy: y(last.v[i]), t: money(last.v[i]), c }); });
   ends.sort((a, b) => a.yy - b.yy); for (let k = 1; k < ends.length; k++) if (ends[k].yy - ends[k - 1].yy < 10) ends[k].yy = ends[k - 1].yy + 10;
   const endLbl = ends.map((e) => `<text x="${W - R + 3}" y="${(e.yy + 3).toFixed(1)}" class="lbl ${e.c}">${e.t}</text>`).join('');
   const yrs = []; pts.forEach((m, k) => { if (m.m.endsWith('-01') && +m.m.slice(0, 4) % 2 === 0) yrs.push(`<text x="${x(k).toFixed(1)}" y="${H - 3}" class="lbl" text-anchor="middle">${m.m.slice(2, 4)}</text>`); });
+  const top = last.v[iS != null && last.v[iS] > 0 ? iS : iF], hold = last.v[4];
+  const vs = top > 0 && hold > 0 ? `<div class="eqvs"><span>${iS != null && last.v[iS] > 0 ? '파이썬' : '구글시트(백테스트)'} <b>${money(top)}</b></span><span>SOXL 존버 <b>${money(hold)}</b></span><span class="x">존버의 <b>${top / hold >= 10 ? Math.round(top / hold).toLocaleString() : (top / hold).toFixed(1)}배</b></span></div>` : '';
   const tog = `<div class="eqtog"><button class="${lin ? '' : 'on'}" data-act="eq-log">로그</button><button class="${lin ? 'on' : ''}" data-act="eq-lin">보통</button></div>`;
   return `${tog}<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="월말 자산 (${lin ? '보통' : '로그'} 눈금)">${grid.join('')}${yrs.join('')}
-    <path d="${path(4)}" class="ln-hold"/><path d="${path(iF)}" class="ln-file"/>${iS != null ? `<path d="${path(iS)}" class="ln-set"/>` : ''}${endLbl}</svg>
-    <div class="lg"><span class="k-file"><i></i>구글시트(백테스트)</span><span class="k-set"><i></i>파이썬</span><span class="k-hold"><i></i>SOXL 존버</span><span class="dim">${lin ? '보통 눈금' : '로그 눈금'} · 시드 $10,000</span></div>`;
+    ${lin ? '' : `<path d="${path(4)}" class="ln-hold"/>`}<path d="${path(iF)}" class="ln-file"/>${iS != null ? `<path d="${path(iS)}" class="ln-set"/>` : ''}${endLbl}</svg>
+    <div class="lg"><span class="k-file"><i></i>구글시트(백테스트)</span><span class="k-set"><i></i>파이썬</span>${lin ? '' : '<span class="k-hold"><i></i>SOXL 존버</span>'}<span class="dim">${lin ? '보통 눈금' : '로그 눈금'} · 시드 $10,000</span></div>${vs}`;
 }
 // RC202: 백테스트 시작일 — 앱에서 입력 (대시보드 직접 수정 없음). 저장 = Apps Script가 '설정' 탭 한 칸에 씀, 서버가 2분 안에 다시 계산.
 let btPending = ls('soxl_bt_pending');
