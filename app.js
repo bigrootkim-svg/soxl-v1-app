@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18q';
+const APP_VER = 'v12.18r';
 const COND_NAME = { J5: '양/정 기간 (정배열 이평 일수)' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
@@ -479,12 +479,13 @@ const SGN = (v) => v == null ? '' : v > 0 ? 't-ok' : v < 0 ? 't-bad' : '';
 function parseLive(rows) {     // RC218: '현재' 탭 = 앱을 열 때 서버가 메리츠에서 조회한 값
   if (!rows || !rows.length || String((rows[0] || [])[0]) !== '현재') return null;
   const h = rows[0];
-  const o = { done: h[1] || '', at: h[2] || '', handled: String(h[3] || ''), code: h[4] || '', accts: [], sess: null, quote: null, prev: [], cash: [] };
+  const o = { done: h[1] || '', at: h[2] || '', handled: String(h[3] || ''), code: h[4] || '', accts: [], sess: null, quote: null, prev: [], cash: [], runway: [] };
   rows.slice(2).forEach((r) => {
     if (r[0] === '계좌') o.accts.push({ owner: r[1], kind: r[2], tot: num(r[3]), frcr: num(r[4]), estm: num(r[5]), qty: num(r[6]), avg: num(r[7]) });
     if (r[0] === '세션') o.sess = { day: r[1], phase: r[2], close: r[3], pre: r[4], next: r[5], npre: r[6], at: r[7] };    // RC220
     if (r[0] === '시세') o.quote = { o: num(r[1]), h: num(r[2]), l: num(r[3]), c: num(r[4]), at: r[5] };
     if (r[0] === '예상') o.prev.push({ owner: r[1], kind: r[2], bpx: num(r[3]), bq: num(r[4]), spx: num(r[5]), sq: num(r[6]), note: r[7] || '' });
+    if (r[0] === '여유') o.runway.push({ owner: r[1], kind: r[2], n: r[3] === '' ? '' : num(r[3]), st: r[4] || '', target: r[5] || '', at: r[6] || '' });   // RC221
     if (r[0] === '예수금') o.cash.push({ owner: r[1], kind: r[2], need: num(r[3]), able: num(r[4]), short: num(r[5]) });
   });
   return o;
@@ -571,7 +572,9 @@ function viewAccounts() {
   const pvOf = (code) => (liveNow && L ? L.prev.find((p) => p.owner === String(code)[0] && String(code).slice(2, 6).startsWith(p.kind.slice(0, 4))) : null);
   const card = (x) => {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
-    const ords = mine(x.code, o.orders), rw = mine(x.code, o.runway)[0], pr = problems(s, x.code);
+    const ords = mine(x.code, o.orders), pr = problems(s, x.code);
+    const lr = L && L.runway.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(r.kind.slice(0, 4)));
+    const rw = lr ? { n: lr.n, st: lr.st, at: lr.at, target: lr.target } : mine(x.code, o.runway)[0];   // RC221: 지금 잔액으로 다시 판단한 값 우선
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
     const rwTxt = rw ? `예수금 ${rw.n === '' ? '?' : rw.n + '회'}` : '';
     return `<div class="card"><div class="acct-h"><b>${esc(x.code)}</b><span class="chip s-ok">실계좌</span></div>
@@ -586,7 +589,7 @@ function viewAccounts() {
         ${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
           <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
           <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : '<div class="dim small mt8">오늘 주문 없음</div>'}
-        ${rw ? `<div class="r mt8"><span class="dim small">다음 매수 예수금</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}
+        ${rw ? `<div class="r mt8"><span class="dim small">${rw.target ? esc(String(rw.target).slice(5)) + ' ' : '다음 '}매수 예수금${rw.at ? ' · ' + esc(rw.at) + ' 기준' : ''}</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}
       </div></div>`;
   };
   const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
