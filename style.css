@@ -353,3 +353,17 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .btedit .mini:disabled{opacity:.4;cursor:not-allowed}
 .btwarn{color:#f3c66b;font-size:12.5px;font-weight:600;margin-top:6px;line-height:1.45}
 .btwarn span{display:block;color:var(--muted);font-weight:500;font-size:11.5px}
+
+/* v12.17z 양도세 합계 열: 합계 크게, IBS3·TAIL 작게 */
+.bt .sg.tax.tax4{grid-template-columns:minmax(0,1fr) auto auto auto}
+.bt .sg.tax.tax4>.th2{font-size:13px;font-weight:650;color:var(--dim)}
+.bt .sg.tax.tax4>.th2::after{width:22px;height:2px;background:var(--line,#2a3448)}
+.bt .sg.tax.tax4>.th2.ths{font-size:16px;font-weight:750;color:var(--fg)}
+.bt .sg.tax.tax4>.th2.ths::after{width:36px;height:3px;background:var(--accent)}
+.bt .sg.tax.tax4 .v{font-size:12.5px;font-weight:550;padding-left:10px;min-width:0}
+.bt .sg.tax.tax4 .v .n{font-size:10.5px}
+.bt .sg.tax.tax4 .v.tsum{font-size:15.5px;font-weight:750;color:var(--fg)}
+.bt .sg.tax.tax4 .ws{display:inline}.bt .sg.tax.tax4 .wl{display:none}
+@media (max-width:679px){.bt .sg.tax.tax4 .fx{display:block;font-size:10.5px;white-space:normal;margin-left:0}.bt .sg.tax.tax4 .v .n{font-size:10px}}
+@media (min-width:680px){.bt .sg.tax.tax4{grid-template-columns:minmax(0,1fr) 112px 112px 150px}
+  .bt .sg.tax.tax4 .ws{display:none}.bt .sg.tax.tax4 .wl{display:inline}}
