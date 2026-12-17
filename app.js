@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.17z';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18a';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -728,24 +728,36 @@ function parseBt(rows) {
   });
   return o;
 }
+let eqScale = ls('soxl_eq_scale') === 'lin' ? 'lin' : 'log';
 function eqChart(mo, iF, iS) {
   const pts = mo.filter((m) => m.v[iF] != null && m.v[iF] > 0);
   if (pts.length < 2) return '';
+  const lin = eqScale === 'lin';
   const W = 320, H = 160, L = 32, R = 44, T = 10, B = 16;
   const vals = []; pts.forEach((m) => [iF, iS, 4].forEach((i) => { if (m.v[i] > 0) vals.push(m.v[i]); }));
-  const lo = Math.log10(Math.min(...vals)), hi = Math.log10(Math.max(...vals));
-  const x = (i) => L + i * (W - L - R) / (pts.length - 1), y = (v) => T + (hi - Math.log10(v)) / Math.max(hi - lo, 1e-9) * (H - T - B);
-  const path = (i) => pts.map((m, k) => m.v[i] > 0 ? `${k && pts[k - 1].v[i] > 0 ? 'L' : 'M'}${x(k).toFixed(1)},${y(m.v[i]).toFixed(1)}` : '').join('');
   const money = (v) => v >= 1e6 ? '$' + (v / 1e6 >= 10 ? Math.round(v / 1e6) : (v / 1e6).toFixed(1).replace(/\.0$/, '')) + 'M' : v >= 1e3 ? '$' + Math.round(v / 1e3) + 'k' : '$' + Math.round(v);
-  const grid = []; for (let e = Math.ceil(lo); e <= Math.floor(hi); e++) { const v = 10 ** e; grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="axis"/><text x="2" y="${(y(v) + 3).toFixed(1)}" class="lbl">${money(v)}</text>`); }
+  let y, grid = [];
+  if (lin) {
+    const mx = Math.max(...vals), raw = mx / 4, p10 = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * p10).find((k) => k >= raw);
+    const top = Math.ceil(mx / step) * step;
+    y = (v) => T + (top - v) / top * (H - T - B);
+    for (let v = 0; v <= top + 1e-9; v += step) grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="axis"/><text x="2" y="${(y(v) + 3).toFixed(1)}" class="lbl">${v ? money(v) : '0'}</text>`);
+  } else {
+    const lo = Math.log10(Math.min(...vals)), hi = Math.log10(Math.max(...vals));
+    y = (v) => T + (hi - Math.log10(v)) / Math.max(hi - lo, 1e-9) * (H - T - B);
+    for (let e = Math.ceil(lo); e <= Math.floor(hi); e++) { const v = 10 ** e; grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="axis"/><text x="2" y="${(y(v) + 3).toFixed(1)}" class="lbl">${money(v)}</text>`); }
+  }
+  const x = (i) => L + i * (W - L - R) / (pts.length - 1);
+  const path = (i) => pts.map((m, k) => m.v[i] > 0 ? `${k && pts[k - 1].v[i] > 0 ? 'L' : 'M'}${x(k).toFixed(1)},${y(m.v[i]).toFixed(1)}` : '').join('');
   const last = pts[pts.length - 1], ends = [];
   [[iF, 'end-file'], [iS, 'end-set'], [4, 'end-hold']].forEach(([i, c]) => { if (i != null && last.v[i] > 0) ends.push({ yy: y(last.v[i]), t: money(last.v[i]), c }); });
   ends.sort((a, b) => a.yy - b.yy); for (let k = 1; k < ends.length; k++) if (ends[k].yy - ends[k - 1].yy < 10) ends[k].yy = ends[k - 1].yy + 10;
   const endLbl = ends.map((e) => `<text x="${W - R + 3}" y="${(e.yy + 3).toFixed(1)}" class="lbl ${e.c}">${e.t}</text>`).join('');
   const yrs = []; pts.forEach((m, k) => { if (m.m.endsWith('-01') && +m.m.slice(0, 4) % 2 === 0) yrs.push(`<text x="${x(k).toFixed(1)}" y="${H - 3}" class="lbl" text-anchor="middle">${m.m.slice(2, 4)}</text>`); });
-  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="월말 자산 지수(로그)">${grid.join('')}${yrs.join('')}
+  const tog = `<div class="eqtog"><button class="${lin ? '' : 'on'}" data-act="eq-log">로그</button><button class="${lin ? 'on' : ''}" data-act="eq-lin">보통</button></div>`;
+  return `${tog}<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="월말 자산 (${lin ? '보통' : '로그'} 눈금)">${grid.join('')}${yrs.join('')}
     <path d="${path(4)}" class="ln-hold"/><path d="${path(iF)}" class="ln-file"/>${iS != null ? `<path d="${path(iS)}" class="ln-set"/>` : ''}${endLbl}</svg>
-    <div class="lg"><span class="k-file"><i></i>구글시트</span><span class="k-set"><i></i>설정 탭</span><span class="k-hold"><i></i>SOXL 존버</span><span class="dim">로그 눈금 · 시드 $10,000</span></div>`;
+    <div class="lg"><span class="k-file"><i></i>구글시트</span><span class="k-set"><i></i>설정 탭</span><span class="k-hold"><i></i>SOXL 존버</span><span class="dim">${lin ? '보통 눈금' : '로그 눈금'} · 시드 $10,000</span></div>`;
 }
 // RC202: 백테스트 시작일 — 앱에서 입력 (대시보드 직접 수정 없음). 저장 = Apps Script가 '설정' 탭 한 칸에 씀, 서버가 2분 안에 다시 계산.
 let btPending = ls('soxl_bt_pending');
@@ -790,6 +802,7 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v && btCheck()) btSave(v); }
   if (b.dataset.act === 'bt-reset') btSave('');
+  if (b.dataset.act === 'eq-log' || b.dataset.act === 'eq-lin') { eqScale = b.dataset.act === 'eq-lin' ? 'lin' : 'log'; ls('soxl_eq_scale', eqScale === 'lin' ? 'lin' : null); render(); }
 });
 function viewBt() {
   const b = parseBt(data.tabs['백테스트']);
