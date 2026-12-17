@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18r';
+const APP_VER = 'v12.18s';
 const COND_NAME = { J5: '양/정 기간 (정배열 이평 일수)' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
@@ -1091,6 +1091,7 @@ function raw(tab) {
 const VIEWS = { home: viewHome, ord: viewAccounts, acct: viewAccounts, py: viewPy, strat: viewStrat, hist: viewHist };
 function showVer() {
   let srv = ''; try { srv = String((parseSummary(data.tabs['요약']) || {}).server || ''); } catch (e) { srv = ''; }
+  try { const h = (data.tabs['현재'] || [])[0] || []; if (h[0] === '현재' && /^RC\d+$/.test(String(h[6] || ''))) srv = String(h[6]); } catch (e) { /* 옛 서버 */ }   // RC222: 서버가 바뀌면 1분 안에 '현재' 탭에 적음
   const el = $('ver'); el.textContent = APP_VER + (srv ? ' · ' + srv.replace(/\?$/, '') : '');
   el.classList.toggle('warn', srv.endsWith('?'));
   el.title = srv.endsWith('?') ? '서버 실행기 신호가 없거나 오래됨' : '앱 판 · 서버 버전';
