@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18w';
+const APP_VER = 'v12.18x';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -132,7 +132,7 @@ function parseOrders(rows) {
 function parseAcct(rows) {
   if (!rows || rows.length < 3 || (rows[0] || [])[0] !== '계좌현황' || (rows[1] || [])[0] !== '계좌') return null;
   const o = { day: rows[0][1], close: rows[0][3], accts: [] };
-  rows.slice(2).forEach((r) => { if (r && r[0] && r[1]) o.accts.push({ code: String(r[0]), real: r[1] === '실계좌', qty: r[2], avg: r[3], pct: r[4], usd: r[5], split: r[6], of: r[7] }); });
+  rows.slice(2).forEach((r) => { if (r && r[0] && r[1]) o.accts.push({ code: String(r[0]), real: r[1] === '실계좌', qty: r[2], avg: r[3], pct: r[4], usd: r[5], split: r[6], of: r[7], pseed: r[8], since: r[9], passet: r[10] }); });   // RC223: 파이썬 복리 시드·자산
   return o;
 }
 function parseClose(rows) {
@@ -592,7 +592,8 @@ function viewAccounts() {
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
     const rwTxt = rw ? `예수금 ${rw.n === '' ? '?' : rw.n + '회'}` : '';
     const lv = L && L.accts.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(String(r.kind).slice(0, 4)));
-    const seed = seedOf(x.code);   // v12.18w: 시드 = 계좌잔액 × (1+가상증률) ('설정' 탭, 파이썬 계산과 같은 식), 잔액 = 앱 열 때 메리츠 조회값
+    const ps = num(String(x.pseed || '').replace(/[$,\s]/g, ''));
+    const seed = ps != null ? ps : seedOf(x.code);   // v12.18x: 파이썬 엔진 복리 시드(매도 뒤 예수금) 우선, 없으면 v12.18w: 시드 = 계좌잔액 × (1+가상증률) ('설정' 탭, 파이썬 계산과 같은 식), 잔액 = 앱 열 때 메리츠 조회값
     const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) : ''}</span>`;
     return `<div class="card"><div class="acct-h"><span><b>${esc(x.code)}</b>${mini}</span><span class="chip s-ok">실계좌</span></div>
       <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
