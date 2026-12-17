@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18o';
+const APP_VER = 'v12.18p';
 const COND_NAME = { J5: '양/정 기간 (정배열 이평 일수)' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
@@ -503,13 +503,14 @@ function sessionCard(L, sumDay) {   // RC220: the app's day = the NY session fro
   const newDay = S.day !== sumDay && ['프리장', '정규장', '애프터장'].includes(S.phase);
   const wait = S.phase === '다음 거래일 대기';
   const left = untilKst(wait || S.phase === '하루 마감' ? S.npre : S.pre);
-  const q = L.quote;
+  const live = ['프리장', '정규장'].includes(S.phase);   // 장마감 뒤엔 정규장 중 조회한 시세·예상 주문을 감춤(실제 결과가 아래에 나옴)
+  const q = live ? L.quote : null;
   const px = q && q.c != null ? `<div class="sq"><span>SOXL <b>${esc(P(q.c))}</b></span><span class="dim small">시가 ${esc(P(q.o))} · 고가 ${esc(P(q.h))} · 저가 ${esc(P(q.l))}</span><span class="dim tiny">${esc(q.at)} 조회</span></div>` : '';
   const head = wait ? `휴장 · 다음 거래일 ${esc(S.next.slice(5))}` : `${esc(S.day.slice(5))} 거래일 · ${esc(S.phase)}${S.phase === '하루 마감' ? '' : ' 진행 중'}`;
   const nxt = left ? `<div class="next">⏭ ${wait || S.phase === '하루 마감' ? '다음 사전점검 ' + esc(S.npre) : '사전점검 ' + esc(S.pre)} · <b>${esc(left)} 남음</b></div>` : '';
   const order = { K: 0, O: 1, S: 2, C: 3, G: 4 }, ko = { IBS3: 0, TAIL: 1, FUND: 2 };
-  const pv = L.prev.slice().sort((a, b) => ((order[a.owner] ?? 9) - (order[b.owner] ?? 9)) || ((ko[a.kind] ?? 9) - (ko[b.kind] ?? 9)));
-  const shorts = L.cash.filter((c) => c.short > 0);
+  const pv = (live ? L.prev : []).slice().sort((a, b) => ((order[a.owner] ?? 9) - (order[b.owner] ?? 9)) || ((ko[a.kind] ?? 9) - (ko[b.kind] ?? 9)));
+  const shorts = live ? L.cash.filter((c) => c.short > 0) : [];
   const prevCard = pv.length ? `<div class="card"><div class="acct-h"><b>오늘 예상 주문</b><span class="chip s-skip">참고</span></div>
       ${pv.map((x) => `<div class="pvl"><span class="dim">${esc(x.owner)}_${esc(x.kind.slice(0, 1))}</span><span class="num">${x.bq > 0 ? '매수 ' + esc(Q(x.bq)) + ' @' + esc(P(x.bpx)) : '<span class="dim">매수 없음</span>'}</span><span class="num">${x.sq > 0 ? '매도 ' + esc(Q(x.sq)) + ' @' + esc(P(x.spx)) : '<span class="dim">매도 없음</span>'}</span>${x.note ? `<span class="t-bad tiny pvn">${esc(x.note)}</span>` : ''}</div>`).join('')}
       ${shorts.length ? `<div class="pv-short">${shorts.map((c) => `💵 ${esc(c.owner)}_${esc(c.kind.slice(0, 1))} 주문가능 ${esc(USDC(c.able))} · ${esc(USDC(c.short))} 부족 → 23:50 전 이체`).join('<br>')}</div>` : ''}
