@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18x';
+const APP_VER = 'v12.18y';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -582,7 +582,9 @@ function viewAccounts() {
     if (String(r.use).trim() === '꺼짐') return 0;
     const bal = num(String(r.bal || '').replace(/[$,\s]/g, '')); if (bal == null) return null;
     const rt = String(r.rate || '').trim(); const pct = rt === '' ? 0 : num(rt.replace('%', ''));
-    return pct == null ? null : bal * (1 + (/%$/.test(rt) || Math.abs(pct) > 1 ? pct / 100 : pct));
+    if (pct == null) return null;
+    const v = bal * (1 + (/%$/.test(rt) || Math.abs(pct) > 1 ? pct / 100 : pct));
+    return Math.ceil(Math.round(v * 1e6) / 1e6);   // v12.18y: ROUNDUP(잔액+잔액×증률, 0) = 원본 Main G10
   };
   const card = (x) => {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
