@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18l';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18m';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -499,9 +499,9 @@ function totalSection(owner) {
     const c = t.cash.filter((k) => k.owner === name);
     if (!c.length) return '';
     return `<div class="tot-cash"><div class="tiny dim">현금 · ${esc(c[0].at)} KST</div>
-      <div class="tc-row tc-h"><span></span><span>외화예수금</span><span>추정예수금</span></div>
+      <div class="tc-row tc-h"><span></span><span>이체가능</span><span>추정예수금</span></div>
       ${c.map((k) => `<div class="tc-row"><span class="dim">${esc(k.kind)}</span><span>${esc(USDC(k.frcr))}</span><span>${esc(USDC(k.estm))}</span></div>`).join('')}
-      <div class="tiny dim">이체가능금액이 어느 쪽인지는 앱과 대조 뒤 확정</div></div>`;
+      <div class="tiny dim">이체가능 = 결제 끝난 외화예수금 · 추정예수금 = 결제 전 매도 대금 포함</div></div>`;
   };
   const idleCard = idle.length ? `<div class="card rows">${idle.map((x) => `<div class="r"><span><b>${esc(x.name)}</b> <span class="dim small">시드 ${esc(USD(x.seed))}</span></span><span class="dim small">아직 기록 없음</span></div>`).join('')}</div>` : '';
   const hist = t.hist.length ? `<div class="card tot-hist"><div class="th"><span>날짜</span><span>합계</span><span>시드대비</span></div>
