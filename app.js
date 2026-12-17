@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18j';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18k';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -450,7 +450,7 @@ const PROB = (list) => list.map((p) => `<div class="prob t-${p.kind}">${p.kind =
 // RC215: 원본 총현황(대시보드 '총현황' 탭) — 운용자 18:22 "열자마자 금액이 보여야"
 function parseTotal(rows) {
   if (!rows || !rows.length || String((rows[0] || [])[0]) !== '총현황') return null;
-  const o = { day: rows[0][1] || '', err: '', whole: null, owners: [], accts: [], hist: [], names: [], byDay: {} };
+  const o = { day: rows[0][1] || '', err: '', whole: null, owners: [], accts: [], hist: [], names: [], byDay: {}, cash: [], cashAt: '' };
   let histHead = false;
   rows.forEach((r) => {
     if (r[0] === '' && r[1] === '읽지 못함') o.err = r[2] || '읽지 못함';
@@ -459,6 +459,7 @@ function parseTotal(rows) {
     if (r[0] === '소유자' && r[1] !== '이름') o.owners.push({ name: r[1], tot: num(r[2]), seed: num(r[3]), diff: num(r[4]), pct: num(r[5]), chg: num(r[6]), n: num(r[7]) || 0 });
     if (r[0] === '계좌' && r[1] !== '이름') o.accts.push({ owner: r[1], kind: r[2], v: num(r[3]) });
     if (r[0] === '날짜' && r[1] === '합계') { histHead = true; o.names = r.slice(3).map((x) => String(x || '').replace(/ 계$/, '')).filter(Boolean); return; }
+    if (r[0] === '현금') { histHead = false; if (r[1] && r[1] !== '이름') { o.cash.push({ owner: r[1], kind: r[2], frcr: num(r[3]), estm: num(r[4]), entm: num(r[5]), at: r[6] || '' }); o.cashAt = r[6] || o.cashAt; } return; }
     if (r[0] === '날짜별 계좌') { histHead = false; if (r[1] !== '날짜') (o.byDay[r[1]] = o.byDay[r[1]] || []).push({ owner: r[2], ib: num(r[3]), ta: num(r[4]), fu: num(r[5]), tot: num(r[6]), diff: num(r[7]) }); return; }
     if (histHead && /^\d{4}-\d{2}-\d{2}$/.test(String(r[0] || ''))) o.hist.push({ day: r[0], tot: num(r[1]), diff: num(r[2]), per: r.slice(3, 3 + o.names.length).map(num) });
     else if (histHead && blank(r)) histHead = false;
@@ -466,6 +467,7 @@ function parseTotal(rows) {
   return o;
 }
 const USD = (v, sign) => v == null ? '–' : (sign && v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const USDC = (v) => v == null ? '–' : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PCT = (v) => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
 const SGN = (v) => v == null ? '' : v > 0 ? 't-ok' : v < 0 ? 't-bad' : '';
 function totalSection() {
@@ -491,7 +493,15 @@ function totalSection() {
     return `<div class="card"><div class="acct-h"><b>${esc(x.name)}</b><span>계 <b>${esc(USD(x.tot))}</b> <span class="small ${SGN(x.chg)}">${esc(USD(x.chg, 1))}</span></span></div>
       <div class="tot-rows">${acc.map((a) => `<span class="dim">${esc(a.kind)}</span><span>${esc(USD(a.v))}</span>`).join('')}
         <span class="dim">시드</span><span>${esc(USD(x.seed))}</span>
-        <span class="dim">시드대비</span><span class="${SGN(x.diff)}">${esc(USD(x.diff, 1))} <span class="tiny">${esc(PCT(x.pct))}</span></span></div>${bars(x.name)}</div>`;
+        <span class="dim">시드대비</span><span class="${SGN(x.diff)}">${esc(USD(x.diff, 1))} <span class="tiny">${esc(PCT(x.pct))}</span></span></div>${cashBox(x.name)}${bars(x.name)}</div>`;
+  };
+  const cashBox = (name) => {
+    const c = t.cash.filter((k) => k.owner === name);
+    if (!c.length) return '';
+    return `<div class="tot-cash"><div class="tiny dim">현금 · ${esc(c[0].at)} KST</div>
+      <div class="tc-row tc-h"><span></span><span>외화예수금</span><span>추정예수금</span></div>
+      ${c.map((k) => `<div class="tc-row"><span class="dim">${esc(k.kind)}</span><span>${esc(USDC(k.frcr))}</span><span>${esc(USDC(k.estm))}</span></div>`).join('')}
+      <div class="tiny dim">이체가능금액이 어느 쪽인지는 앱과 대조 뒤 확정</div></div>`;
   };
   const idleCard = idle.length ? `<div class="card rows">${idle.map((x) => `<div class="r"><span><b>${esc(x.name)}</b> <span class="dim small">시드 ${esc(USD(x.seed))}</span></span><span class="dim small">아직 기록 없음</span></div>`).join('')}</div>` : '';
   const hist = t.hist.length ? `<div class="card tot-hist"><div class="th"><span>날짜</span><span>합계</span><span>시드대비</span></div>
