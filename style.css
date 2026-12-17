@@ -444,3 +444,26 @@ details.yday .card{box-shadow:none}
 @media (max-width:360px){.bt .sg{font-size:12.5px}.bt .sg>div:not(.v){white-space:nowrap}.bt .sg>div{padding-left:2px;padding-right:2px}
   .bt .sg.tax.tax4 .v{font-size:11.5px}.bt .sg.tax.tax4{grid-template-columns:minmax(46px,1fr) auto auto auto}.sec{flex-wrap:wrap}}
 .bt .sg.tax.tax4 .fx{white-space:nowrap}
+/* v12.18v: 글자 크기를 키운 폰에서도 표 칸 글자가 다음 줄로 넘어가지 않게 */
+body{word-break:keep-all}
+.sg{overflow-x:auto}
+.sg>div:not(.v):not(.h){white-space:nowrap}
+.sg .v,.sg .v .n{white-space:nowrap}
+.sg .lbl2{white-space:normal}
+.bt .sg .v{font-size:clamp(12px,3.8vw,15px)}
+.bt .sg .v .n{font-size:clamp(10px,2.9vw,12px)}
+.bt .sg>div:not(.v):not(.h){font-size:clamp(12.5px,3.7vw,14px)}
+.tot-hist span,.tot-hist b,.num,.ord-m b,.kpi b,.kpi small{white-space:nowrap}
+.tot-hist.t4{font-size:clamp(11px,3.3vw,14px)}
+.sec{flex-wrap:wrap;row-gap:2px}
+.blk{display:block}
+.grp-r b{white-space:nowrap;font-size:clamp(11.5px,3.4vw,14px)}
+.hero .state{font-size:clamp(17px,5.2vw,22px)}
+.pvl{font-size:clamp(11.5px,3.5vw,13.5px)}
+.tot-hist.t4{grid-template-columns:clamp(46px,14vw,62px) 1.25fr 1fr 1fr 1fr}
+.edtip b{white-space:nowrap}
+.pvl{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}.pvl>span{white-space:nowrap}.pvl>span:first-child{min-width:34px}.pvl .pvn{flex-basis:100%;padding-left:46px}
+.cols>div,.card,.bt{min-width:0;max-width:100%}
+.tot-hist{overflow-x:auto}
+.next b,.sq span{white-space:nowrap}
+.sg{min-width:0;max-width:100%}.bt>*,.bt .card>*{min-width:0;max-width:100%}

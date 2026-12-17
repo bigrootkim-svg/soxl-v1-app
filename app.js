@@ -1,12 +1,12 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18u';
+const APP_VER = 'v12.18v';
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
   return m ? `${esc(m[1])}<small class="lbl2">${esc(m[2])}</small>` : esc(t);
 }
-const COND_NAME = { J5: '양/정 기간 (정배열 이평 일수)' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const COND_NAME = { J5: '양/정 기간' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -593,7 +593,7 @@ function viewAccounts() {
         ${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
           <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
           <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : '<div class="dim small mt8">오늘 주문 없음</div>'}
-        ${rw ? `<div class="r mt8"><span class="dim small">${rw.target ? esc(String(rw.target).slice(5)) + ' ' : '다음 '}매수 예수금${rw.at ? ' · ' + esc(rw.at) + ' 기준' : ''}</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}
+        ${rw ? `<div class="r mt8"><span class="dim small">${rw.target ? esc(String(rw.target).slice(5)) + ' ' : '다음 '}매수 예수금${rw.at ? '<span class="tiny blk">' + esc(rw.at) + ' 기준</span>' : ''}</span><span> ${rw.n === '' ? '?' : esc(rw.n) + '회'} ${chip(rw.st === '충분' ? 'ok' : rw.st === '이체 권장' ? 'warn' : rw.st === '부족' ? 'bad' : 'skip', rw.st)}</span></div>` : ''}
       </div></div>`;
   };
   const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
@@ -636,8 +636,8 @@ function viewPy() {
       <div class="kpi"><small>다른 칸</small><b class="${+p.diffs ? 't-warn' : 't-ok'}">${esc(p.diffs || 0)}</b></div>
       <div class="kpi"><small>전환 기준</small><b>${sw}일</b></div></div>
     <div class="gauge mt8"><i class="w${Math.min(100, Math.round(st / sw * 20) * 5) || 0}"></i></div></div>`;
-  const CK = { '①': ['시트 수식 ↔ 파이썬', '같은 재료로 같은 계산을 하는지'], '②': ['시트 시세 ↔ 메리츠 일봉', '계산 재료(시세)가 같은지'],
-    '③': ['파이썬 단독 주문 ↔ 시트 주문', '설정 탭·메리츠로 따로 계산한 답이 같은지'] };
+  const CK = { '①': ['시트 수식 ↔ 파이썬', '같은 재료로 같은 계산을 하는지'], '②': ['시트 시세 ↔ 메리츠', '계산 재료(시세)가 같은지'],
+    '③': ['파이썬 단독 ↔ 시트 주문', '설정 탭·메리츠로 따로 계산한 답이 같은지'] };
   const checks = p.checks.length ? `<div class="sec">원본 시트와 맞춰 본 3가지</div><div class="card rows">${p.checks.map((c) => { const n = CK[String(c.name).slice(0, 1)];
     return `<div class="r ck"><span>${esc(String(c.name).slice(0, 1))} ${esc(n ? n[0] : c.name)}<div class="dim tiny">${n ? esc(n[1]) + ' · ' : ''}${esc(c.text)}</div></span><span>${chip(W[c.word] || 'wait', c.word)}</span></div>`; }).join('')}
     ${p.src ? `<div class="r"><span class="dim tiny">계산 기준: ${esc(p.src)} · ${esc(p.today || '')}</span></div>` : ''}</div>` : '';
