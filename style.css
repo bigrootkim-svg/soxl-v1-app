@@ -368,3 +368,4 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 @media (min-width:680px){.bt .sg.tax.tax4{grid-template-columns:minmax(0,1fr) 112px 112px 150px}
   .bt .sg.tax.tax4 .ws{display:none}.bt .sg.tax.tax4 .wl{display:inline}}
 .eqtog{display:flex;justify-content:flex-end;gap:4px;margin:-2px 0 6px}.eqtog button{font:inherit;font-size:12px;padding:3px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}.eqtog button.on{background:#3b82f6;border-color:#3b82f6;color:#fff;font-weight:650}
+.sg .h.v small{display:block;font-size:10.5px;font-weight:500;opacity:.8}

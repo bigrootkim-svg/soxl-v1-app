@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18a';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18c';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -707,10 +707,10 @@ function parseBt(rows) {
   const o = { period: '', years: '', seedNote: '', tabErr: '', nChanged: '', changes: [], kpi: {}, sells: {}, yr: [], pnl: [], end: [], mo: [], tax: [], taxSum: null, taxNote: '', updated: rows[0][7] };
   rows.slice(1).forEach((r) => {
     if (r[0] === '기간') { o.period = r[1]; o.years = r[2]; o.seedNote = String(r[4] || '').replace(/\s*\(실제 계좌 금액 아님\)/, ''); }
-    if (r[0] === '설정 탭') o.tabErr = r[1];
+    if (r[0] === '설정 탭' || r[0] === '파이썬 설정') o.tabErr = r[1];
     if (r[0] === '시작일') o.start = { used: r[1], dflt: r[2], note: r[3] || '', min: r[4] || '', max: r[5] || '' };
-    if (r[0] === '설정 탭과 파일이 다른 조건') o.nChanged = r[1];
-    if (r[0] === '' && (r[1] === 'IBS3' || r[1] === 'TAIL') && r[2]) o.changes.push({ kind: r[1], key: r[2], a: String(r[3] || '').replace(/^파일 /, ''), b: String(r[4] || '').replace(/^설정 /, '') });
+    if (r[0] === '설정 탭과 파일이 다른 조건' || r[0] === '파이썬과 구글시트(백테스트)가 다른 조건') o.nChanged = r[1];
+    if (r[0] === '' && (r[1] === 'IBS3' || r[1] === 'TAIL') && r[2]) o.changes.push({ kind: r[1], key: r[2], a: String(r[3] || '').replace(/^(파일|구글시트(\(백테스트\))?) /, ''), b: String(r[4] || '').replace(/^(설정|파이썬) /, '') });
   });
   sections(rows.slice(1)).forEach((sec) => {
     const h = String(sec[0][0] || '');
@@ -757,7 +757,7 @@ function eqChart(mo, iF, iS) {
   const tog = `<div class="eqtog"><button class="${lin ? '' : 'on'}" data-act="eq-log">로그</button><button class="${lin ? 'on' : ''}" data-act="eq-lin">보통</button></div>`;
   return `${tog}<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="월말 자산 (${lin ? '보통' : '로그'} 눈금)">${grid.join('')}${yrs.join('')}
     <path d="${path(4)}" class="ln-hold"/><path d="${path(iF)}" class="ln-file"/>${iS != null ? `<path d="${path(iS)}" class="ln-set"/>` : ''}${endLbl}</svg>
-    <div class="lg"><span class="k-file"><i></i>구글시트</span><span class="k-set"><i></i>설정 탭</span><span class="k-hold"><i></i>SOXL 존버</span><span class="dim">${lin ? '보통 눈금' : '로그 눈금'} · 시드 $10,000</span></div>`;
+    <div class="lg"><span class="k-file"><i></i>구글시트(백테스트)</span><span class="k-set"><i></i>파이썬</span><span class="k-hold"><i></i>SOXL 존버</span><span class="dim">${lin ? '보통 눈금' : '로그 눈금'} · 시드 $10,000</span></div>`;
 }
 // RC202: 백테스트 시작일 — 앱에서 입력 (대시보드 직접 수정 없음). 저장 = Apps Script가 '설정' 탭 한 칸에 씀, 서버가 2분 안에 다시 계산.
 let btPending = ls('soxl_bt_pending');
@@ -812,7 +812,7 @@ function viewBt() {
   b.changes = b.changes.filter((c) => !fake(c));
   const n = b.changes.length;
   const hero = `<div class="card hero c-${b.tabErr ? 'warn' : 'ok'}">
-    <div class="state"><span class="dot"></span>${b.tabErr ? '설정 탭을 읽지 못해 구글시트 결과만' : n ? '설정 탭 조건 ' + n + '곳이 구글시트와 다름' : '설정 탭 = 구글시트 조건'}</div>
+    <div class="state"><span class="dot"></span>${b.tabErr ? '설정 탭을 읽지 못해 구글시트(백테스트) 결과만' : n ? '파이썬 조건 ' + n + '곳이 구글시트(백테스트)와 다름' : '파이썬 = 구글시트(백테스트) 조건'}</div>
     <div class="note2 mt8"><span>기간</span><b>${esc(b.period)} (${esc(b.years)})</b>${b.start ? `<span>시작일</span><b>${btStartBox(b.start)}</b>` : ''}<span>시드</span><b>${esc(b.seedNote || '가상 시드 $10,000')}</b><span>엔진</span><b>파이썬</b></div>
     ${b.changes.length ? `<div class="chips mt8">${b.changes.map((c) => chip('warn', `${c.kind} ${c.key} ${c.a}→${c.b}`)).join('')}</div>` : ''}
     <div class="when">${esc(ago(b.updated))} · 설정 탭을 고치면 다음 게시 때 다시 계산</div></div>`;
@@ -847,9 +847,9 @@ function viewBt() {
       return `<div class="kpi ${cls || plCls(sv)}"><small>${esc(short)}</small><b>${esc(sv)}</b><i>${!b.tabErr && fv !== sv ? '구글시트 ' + esc(fv) : '&nbsp;'}</i></div>`; };
     const tiles = `<div class="kpis btk">${tile('최종 자산', '최종 자산', 'k-n')}${tile('연평균 수익률', '연평균')}${tile('최대 낙폭(MDD)', '최대 낙폭')}${tile('승률(매도 기준)', '승률', 'k-n')}</div>`;
     return `<div class="sec">${esc(kind)}</div><div class="card">${tiles}<div class="chartbox">${eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
-      <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg"><div class="h">항목</div><div class="h v">구글시트</div><div class="h v">설정 탭</div>${rows}</div>
-      ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg"><div class="h">연도</div><div class="h v">구글시트</div><div class="h v">설정 탭</div>${pnl}</div>` : ''}
-      <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg"><div class="h">구분</div><div class="h v">구글시트</div><div class="h v">설정 탭</div>${sl}</div></div>`;
+      <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg"><div class="h">항목</div><div class="h v">구글시트<small>(백테스트)</small></div><div class="h v">파이썬</div>${rows}</div>
+      ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg"><div class="h">연도</div><div class="h v">구글시트<small>(백테스트)</small></div><div class="h v">파이썬</div>${pnl}</div>` : ''}
+      <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg"><div class="h">구분</div><div class="h v">구글시트<small>(백테스트)</small></div><div class="h v">파이썬</div>${sl}</div></div>`;
   };
   const hold = b.kpi['총수익률'] ? `<div class="dim small mt8">SOXL 존버(사서 들고만 있기): ${esc((b.kpi['최종 자산'] || [])[4] || '')} · 총 ${esc(b.kpi['총수익률'][4] || '-')} · 연 ${esc((b.kpi['연평균 수익률'] || [])[4] || '-')} · MDD ${esc((b.kpi['최대 낙폭(MDD)'] || [])[4] || '-')}</div>` : '';
   const foot = `<div class="dim tiny mt8">백테스트는 과거 일봉으로 시트 규칙을 그대로 돌린 결과입니다(번 돈을 다시 넣는 복리, LOC 체결 = 종가 기준, 수수료 포함). 자산이 커질수록 실제로는 체결가가 밀릴 수 있고, 예수금 부족·수동 매매는 반영되지 않습니다.</div>`;
@@ -868,7 +868,7 @@ function viewBt() {
   const sumCell = (v) => hasSum ? `<div class="v tsum">${won(v)}</div>` : '';
   const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(t.fx)}</span></div>${cell(t.tF, t.gF)}${cell(t.tS, t.gS)}${sumCell(t.sum)}`).join('');
   const taxSum = b.taxSum ? `<div><b>합계</b></div>${cell(b.taxSum.tF, b.taxSum.gF)}${cell(b.taxSum.tS, b.taxSum.gS)}${sumCell(b.taxSum.sum)}` : '';
-  const tax = b.tax.length ? `<div class="sec">양도세 <span class="dim">${esc(b.taxSrc || '설정 탭 조건')} · 전략별 기본공제 · 다음 해 5월 납부</span></div><div class="card">
+  const tax = b.tax.length ? `<div class="sec">양도세 <span class="dim">${esc((b.taxSrc || '설정 탭 조건').replace(/^설정 탭/, '파이썬'))} · 전략별 기본공제 · 다음 해 5월 납부</span></div><div class="card">
       <div class="sg tax${hasSum ? ' tax4' : ''}"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v th2">IBS3</div><div class="h v th2">TAIL</div>${hasSum ? '<div class="h v th2 ths">합계</div>' : ''}${taxRows}${taxSum}</div>
       <div class="dim tiny mt8">큰 글씨 = 세금(원), 작은 글씨 = 그해 실현손익(달러). ${esc(b.taxNote)}</div></div>` : '';
   return `<div class="bt">${hero}<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>${tax}${hold}${foot}</div>`;
