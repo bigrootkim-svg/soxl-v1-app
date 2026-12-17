@@ -430,3 +430,17 @@ details.yday .card{box-shadow:none}
 .bt-st{font-size:clamp(17px,5.4vw,24px);flex-wrap:nowrap}
 .bt-st .nw{white-space:nowrap}
 .bt-st small{font-size:.72em;font-weight:600;opacity:.8;margin-left:1px}
+
+/* v12.18u: 좁은 폰(360px)에서 글자가 다음 줄로 넘어가던 곳 */
+.sec-sub{margin:-6px 2px 10px}
+.pv-acct .t-bad,.fx,.sg>div>b{white-space:nowrap}
+.lbl2{display:block;font-size:11px;color:var(--dim);font-weight:400;line-height:1.3;margin-top:2px}
+.fx .est{display:block;font-style:normal;font-size:10.5px;opacity:.8}
+.bt .sg.tax.tax4{grid-template-columns:minmax(64px,1fr) auto auto auto}
+@media (max-width:380px){.bt .sg.tax .v{font-size:13.5px}.bt .sg.tax.tax4>.th2.ths{font-size:14px}}
+.tot-r{flex-shrink:0;white-space:nowrap;text-align:right;margin-left:8px}
+.bt .sg.tax .ws,.bt .sg.tax .wl{white-space:nowrap}
+@media (max-width:380px){.bt .sg.tax.tax4{grid-template-columns:minmax(52px,1fr) auto auto auto}.bt .sg.tax.tax4 .v{font-size:12.5px}.bt .sg.tax.tax4>div{padding-left:2px;padding-right:2px}}
+@media (max-width:360px){.bt .sg{font-size:12.5px}.bt .sg>div:not(.v){white-space:nowrap}.bt .sg>div{padding-left:2px;padding-right:2px}
+  .bt .sg.tax.tax4 .v{font-size:11.5px}.bt .sg.tax.tax4{grid-template-columns:minmax(46px,1fr) auto auto auto}.sec{flex-wrap:wrap}}
+.bt .sg.tax.tax4 .fx{white-space:nowrap}

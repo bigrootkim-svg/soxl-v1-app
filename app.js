@@ -1,7 +1,11 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18t';
+const APP_VER = 'v12.18u';
+function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
+  const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
+  return m ? `${esc(m[1])}<small class="lbl2">${esc(m[2])}</small>` : esc(t);
+}
 const COND_NAME = { J5: '양/정 기간 (정배열 이평 일수)' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
@@ -595,7 +599,7 @@ function viewAccounts() {
   const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
     `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
       <span><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b> <span class="dim small">분할 ${esc(x.split || '0')}/${esc(x.of || '?')}</span></span></div>${PROB(problems(s, x.code))}`).join('')}</div>` : '';
-  return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황 <span class="dim">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · 공식 종가 ${esc(a.close)}</span></div>
+  return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황</div><div class="sec-sub dim small">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · 공식 종가 ${esc(a.close)}</div>
     <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음 <span class="dim small">(앱키 미등록)</span></div>'}</div>${simRows}${totalSection(ownerTab)}`;
 }
 function rank(k) { return { bad: 5, warn: 4, run: 3.5, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
@@ -677,7 +681,7 @@ function finalView() {
       return `<div>${esc(v.who)} ${esc(v.side)}</div><div class="${same ? '' : 't-warn'}">${esc(ORD(v.sq, v.sp))}${!NONE(v.sf) ? `<div class="dim tiny">체결 ${esc(v.sf)}</div>` : ''}</div><div>${esc(ORD(v.rq, v.rp))}${!NONE(v.rf) ? `<div class="dim tiny">체결 ${esc(v.rf)}</div>` : ''}</div>`; }).join('')}</div></details>` : '';
   const tot = f.total.length ? `<div class="card rows">${f.total.map((x) => `<div class="r"><span>${esc(x.at)} <span class="dim tiny">${esc(x.days)}일</span>
       <div class="dim tiny">여유 최소 ${esc(x.min === '' ? '-' : x.min)}초 · 중간 ${esc(x.med === '' ? '-' : x.med)}초 · 실패 ${esc(x.fail)}</div></span>
-      <span><b>${esc(x.ready)}/${esc(x.days)}</b> 제때<div class="dim tiny">다른 주문 ${esc(x.diff)} · 판단 다름 ${esc(x.flip)}</div></span></div>`).join('')}</div>` : '';
+      <span class="tot-r"><b>${esc(x.ready)}/${esc(x.days)}</b> 제때<div class="dim tiny">다른 주문 ${esc(x.diff)}</div><div class="dim tiny">판단 다름 ${esc(x.flip)}</div></span></div>`).join('')}</div>` : '';
   const cmp = f.cmp ? cmpView(f.cmp) : vs;
   return { main: head + t + cmp, post: postView(f.post), tot: tot ? '<div class="sec">최종 모의 누적</div>' + tot : '' };
 }
@@ -699,7 +703,7 @@ function cmpView(c) {
 }
 function postView(p) {
   if (!p) return '';
-  const head = `<div class="sec">사후 대조 <span class="dim">10:06 · 사본 시트(같은 T-67 시세) vs 파이썬</span></div>`;
+  const head = `<div class="sec">사후 대조</div><div class="sec-sub dim small">10:06 · 사본 시트(같은 T-67 시세) vs 파이썬</div>`;
   if (!p.res) return head + `<div class="card empty">${esc(p.empty || '기록 없음')}</div>`;
   const kk = (st) => (st === '정상' ? 'ok' : st === '차단' ? 'bad' : 'warn');
   const short = (w, st) => (w && String(w).length <= 7 ? w : st);       // 칩은 짧게, 긴 설명은 아래 줄로
@@ -849,7 +853,7 @@ function viewSet() {
     return `<div class="v${d ? ' t-bad' : ''}${can ? ' ed' : ''}"${can ? ` data-act="ce" data-kind="${kind}" data-cell="${esc(x.cell)}" data-label="${esc(x.label)}" data-v="${esc(shown)}"` : ''}>${esc(shown || '–')}${pend != null ? '<i class="pend">저장됨</i>' : ''}</div>${d ? `<div class="n">${esc(kind)} 원본 ${esc(d.sheet || '빈칸')} (${esc(d.where)})</div>` : ''}`; };
   const groups = [...new Set(st.items.map((x) => x.g))];
   const grp = groups.map((g) => `<div class="sec">② ${esc(g)}</div><div class="card"><div class="sg"><div class="h">항목</div><div class="h v">IBS3</div><div class="h v">TAIL</div>${st.items.filter((x) => x.g === g).map((x) =>
-    `<div>${esc(x.label)}<span class="c">${esc(x.cell)}</span></div>${cellV(x, 'IBS3', x.ib)}${cellV(x, 'TAIL', x.ta)}`).join('')}</div></div>`).join('');
+    `<div>${lbl2(x.label)}<span class="c">${esc(x.cell)}</span></div>${cellV(x, 'IBS3', x.ib)}${cellV(x, 'TAIL', x.ta)}`).join('')}</div></div>`).join('');
   // 분할 배수: ② 전략 조건의 분할수(AC3)까지만 (IBS3·TAIL 중 큰 값까지, 그보다 큰 회차는 그 전략에선 '–')
   const splitOf = (k) => { const it = st.items.find((x) => x.label === '분할수'); const v = it ? Number(k === 'IBS3' ? it.ib : it.ta) : NaN;
     return Number.isFinite(v) && v > 0 ? Math.ceil(v) : null; };
@@ -1011,7 +1015,7 @@ function viewBt() {
     const tx = (lab, i) => { const t = b.kpiTax && (b.kpiTax[lab] || [])[i]; return t && t !== '-' ? t : ''; };
     const withTax = (val, t) => `${esc(val)}${t && t !== val ? `<div class="n tx">(${esc(t)})</div>` : ''}`;
     const rows = KP.map((lab) => { const f = v(lab, iF), s2 = b.tabErr ? '-' : v(lab, iS);
-      return `<div>${esc(({ '최대 낙폭(MDD)': '최대 낙폭', '승률(매도 기준)': '승률', '매도당 평균 손익': '매도당 손익' })[lab] || lab)}</div><div class="v">${withTax(f, tx(lab, iF))}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${withTax(s2, b.tabErr ? '' : tx(lab, iS))}</div>`; }).join('')
+      return `<div>${esc(({ '연평균 수익률': '연평균', '최대 낙폭(MDD)': '최대 낙폭', '승률(매도 기준)': '승률', '매도당 평균 손익': '매도당 손익' })[lab] || lab)}</div><div class="v">${withTax(f, tx(lab, iF))}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${withTax(s2, b.tabErr ? '' : tx(lab, iS))}</div>`; }).join('')
       + (b.kpiTax && b.kpiTax['낸 양도세 합계'] ? `<div>낸 양도세</div><div class="v">${esc(tx('낸 양도세 합계', iF))}</div><div class="v">${esc(b.tabErr ? '-' : tx('낸 양도세 합계', iS))}</div>` : '');
     const endOf = (yy, i) => { const e = b.end.find((x) => x.y === yy); const r = b.yr.find((x) => x.y === yy);
       const a = e ? (e.v[i] || '') : '', p = r ? String(r.v[i] || '').replace(/^'/, '') : '';
@@ -1054,7 +1058,7 @@ function viewBt() {
   };
   const cell = (t, g) => `<div class="v">${b.tax.some((x) => x.sum) ? won(t) : esc(t || '-')}<div class="n dim">${esc(g || '')}</div></div>`;
   const sumCell = (v) => hasSum ? `<div class="v tsum">${won(v)}</div>` : '';
-  const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(t.fx)}</span></div>${cell(t.tF, t.gF)}${cell(t.tS, t.gS)}${sumCell(t.sum)}`).join('');
+  const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(String(t.fx || '').replace(/\s*\(추정\)$/, ''))}${/\(추정\)$/.test(String(t.fx || '')) ? '<i class="est">추정</i>' : ''}</span></div>${cell(t.tF, t.gF)}${cell(t.tS, t.gS)}${sumCell(t.sum)}`).join('');
   const taxSum = b.taxSum ? `<div><b>합계</b></div>${cell(b.taxSum.tF, b.taxSum.gF)}${cell(b.taxSum.tS, b.taxSum.gS)}${sumCell(b.taxSum.sum)}` : '';
   const tax = b.tax.length ? `<div class="sec">양도세 <span class="dim">${esc((b.taxSrc || '설정 탭 조건').replace(/^설정 탭/, '파이썬'))} · 전략별 기본공제 · 다음 해 5월 납부</span></div><div class="card">
       <div class="sg tax${hasSum ? ' tax4' : ''}"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v th2">IBS3</div><div class="h v th2">TAIL</div>${hasSum ? '<div class="h v th2 ths">합계</div>' : ''}${taxRows}${taxSum}</div>
