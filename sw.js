@@ -1,6 +1,6 @@
 // 앱 껍데기만 저장(오프라인에서도 열림). 데이터 요청(script.google.com)은 저장하지 않음.
 // 화면 파일은 항상 서버에 최신인지 물어봄(no-cache) → 새 판이 올라가면 새로 고침 한 번에 반영.
-const CACHE = 'soxl-v1-app-66';
+const CACHE = 'soxl-v1-app-67';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
