@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18za';
+const APP_VER = 'v12.18zb';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -648,7 +648,7 @@ function nsCalc(code, first, amt, SET) {
   const of = it ? num(kind === 'IBS3' ? it.ib : it.ta) : null;
   const m1r = SET.mult.find((m) => String(m.n) === '1'), m1 = m1r ? (num(kind === 'IBS3' ? m1r.ib : m1r.ta) || 1) : 1;
   const q = of ? Math.floor(seed / of / 10) * 10 : null;
-  return { seed, rate: rt || '0%', of, m1, q, buy1: q != null ? q * m1 : null, base: prevTD(first), kind, before: [r.start, r.bal] };
+  return { seed, rate: rt || '0%', of, m1, q, buy1: q != null ? q * m1 : null, base: first, warm: [prevTD(prevTD(prevTD(first))), prevTD(prevTD(first)), prevTD(first)], kind, before: [r.start, r.bal] };
 }
 function nsBox(x, realQ, SET, S) {
   const code = String(x.code).slice(0, 6), done = nsMsg[code];
@@ -677,7 +677,7 @@ function nsPreview() {
   if (err) { out.innerHTML = '<span class="t-warn">⚠ ' + esc(err) + '</span>'; if (sv) sv.disabled = true; return null; }
   const c = nsCalc(nsOpen, first, amt, SET);
   if (c.err) { out.innerHTML = '<span class="t-bad">' + esc(c.err) + '</span>'; if (sv) sv.disabled = true; return null; }
-  out.innerHTML = `첫 매매일 <b>${esc(dLab(first))}</b> · 기준일 ${esc(dLab(c.base))}<br>시드 <b>${esc(USD0(c.seed))}</b> (가상증률 ${esc(c.rate)})` +
+  out.innerHTML = `첫 매매일 <b>${esc(dLab(first))}</b> · 앞 3거래일(${esc(c.warm.map(dLab).join('·'))})은 준비 줄<br>시드 <b>${esc(USD0(c.seed))}</b> (가상증률 ${esc(c.rate)})` +
     (c.buy1 != null ? ` · 1회차 매수 예정 약 <b>${esc(USD0(c.buy1))}</b> (${esc(c.of)}분할 × ${esc(c.m1)}배)` : '');
   if (sv) sv.disabled = false;
   return { start: c.base, amount: String(+amt.toFixed(2)) };
@@ -698,7 +698,7 @@ async function nsSave(code) {
     const j = await nsPost(code, v.start, v.amount, false);
     if (!j || !j.ok) { if (m) m.innerHTML = '<span class="t-bad">' + esc(NS_ERR[j && j.error] || ('저장 못 함 (' + ((j && j.error) || '?') + ') — Apps Script 새 버전 배포가 필요할 수 있어요')) + '</span>'; return; }
     ls('soxl_ns_undo_' + code, JSON.stringify({ before: j.before, t: Date.now() }));
-    nsMsg[code] = { ok: true, text: '저장됨 · 기준일 ' + dLab(v.start) + ' · 시드 텔레그램으로 확인' };
+    nsMsg[code] = { ok: true, text: '저장됨 · 첫 매매일 ' + dLab(v.start) + ' · 시드 텔레그램으로 확인' };
     nsOpen = null; render(); setTimeout(() => { try { load(); } catch (x) {} }, 1500);
   } catch (x) { if (m) m.textContent = '연결이 안 됩니다 — 잠시 뒤 다시'; }
 }
