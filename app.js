@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18k';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+const APP_VER = 'v12.18l';   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -470,7 +470,7 @@ const USD = (v, sign) => v == null ? '–' : (sign && v > 0 ? '+' : v < 0 ? '−
 const USDC = (v) => v == null ? '–' : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PCT = (v) => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
 const SGN = (v) => v == null ? '' : v > 0 ? 't-ok' : v < 0 ? 't-bad' : '';
-function totalSection() {
+function totalSection(owner) {
   const t = parseTotal(data.tabs['총현황']);
   if (!t) return '';
   if (t.err && !t.whole) return `<div class="sec">총현황</div><div class="card empty">총현황을 읽지 못했습니다<br><span class="dim small">${esc(t.err)}</span></div>`;
@@ -508,15 +508,32 @@ function totalSection() {
     ${t.hist.slice(0, 20).map((h) => { const det = t.byDay[h.day] || [];
       return `<details><summary class="th"><span>${esc(h.day.slice(5))} <span class="caret">▾</span></span><span>${esc(USD(h.tot))}</span><span class="${SGN(h.diff)}">${esc(USD(h.diff, 1))}</span></summary>
         ${det.map((d) => `<div class="tot-det"><b>${esc(d.owner)}</b><span>IBS3 ${esc(USD(d.ib))} · TAIL ${esc(USD(d.ta))} · FUND ${esc(USD(d.fu))}</span><span>계 ${esc(USD(d.tot))}</span></div>`).join('')}</details>`; }).join('')}</div>` : '';
+  if (owner && owner !== '전체') {
+    const me = t.owners.find((x) => x.name === owner);
+    if (!me || me.tot == null) return `<div class="sec">${esc(owner)} 총현황</div><div class="card empty">아직 기록 없음${me ? `<br><span class="dim small">시드 ${esc(USD(me.seed))}</span>` : ''}</div>`;
+    const ohist = t.hist.length ? `<div class="card tot-hist"><div class="th"><span>날짜</span><span>계</span><span>IBS3 · TAIL · FUND</span></div>
+      ${t.hist.slice(0, 20).map((h) => { const d = (t.byDay[h.day] || []).find((z) => z.owner === owner); if (!d) return '';
+        return `<div class="th"><span>${esc(h.day.slice(5))}</span><span>${esc(USD(d.tot))}</span><span class="dim small">${esc(USD(d.ib))} · ${esc(USD(d.ta))} · ${esc(USD(d.fu))}</span></div>`; }).join('')}</div>` : '';
+    return `<div class="sec">${esc(owner)} 총현황 <span class="dim">원본 시트 · 매일 10:01 기록</span></div>${ocard(me)}${ohist}`;
+  }
   return `<div class="sec">총현황 <span class="dim">원본 시트 · 매일 10:01 기록</span></div>${hero}<div class="acct-grid">${live.map(ocard).join('')}</div>${idleCard}${hist}`;
 }
+let ownerTab = '전체';   // v12.18l: 앱을 열 때마다 '전체'부터 (고른 탭은 기억하지 않음)
+const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
 function viewAccounts() {
   const s = parseSummary(data.tabs['요약']);
   const a = parseAcct(data.tabs['계좌현황']);
   const o = parseOrders(data.tabs['주문']) || { orders: [], runway: [] };
   const mine = (code, list) => list.filter((x) => String(x.acct || '').slice(0, 6) === code.slice(0, 6));
   if (!a) return '<div class="card empty">계좌 현황이 아직 없습니다<br><span class="dim">서버 RC187 설치 뒤 대시보드 게시 때 나옵니다</span></div>' + totalSection();
-  const real = a.accts.filter((x) => x.real), sim = a.accts.filter((x) => !x.real);
+  const tt = parseTotal(data.tabs['총현황']);
+  const seen = new Set(a.accts.map((x) => String(x.code)[0]).concat(tt ? tt.owners.map((x) => x.name) : []));
+  const owners = OWN_ORDER.filter((k) => seen.has(k)).concat([...seen].filter((k) => !OWN_ORDER.includes(k)).sort());
+  if (ownerTab !== '전체' && !owners.includes(ownerTab)) ownerTab = '전체';
+  const live = (k) => a.accts.some((x) => String(x.code)[0] === k && x.real);
+  const otabs = `<div class="otabs">${['전체'].concat(owners).map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${k !== '전체' && live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
+  const pick = (x) => ownerTab === '전체' || String(x.code)[0] === ownerTab;
+  const real = a.accts.filter((x) => x.real && pick(x)), sim = a.accts.filter((x) => !x.real && pick(x));
   const card = (x) => {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
     const ords = mine(x.code, o.orders), rw = mine(x.code, o.runway)[0], pr = problems(s, x.code);
@@ -538,8 +555,8 @@ function viewAccounts() {
   const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
     `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
       <span><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b> <span class="dim small">분할 ${esc(x.split || '0')}/${esc(x.of || '?')}</span></span></div>${PROB(problems(s, x.code))}`).join('')}</div>` : '';
-  return `<div class="sec">계좌 현황 <span class="dim">${esc(a.day)} · 공식 종가 ${esc(a.close)}</span></div>
-    <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음</div>'}</div>${simRows}${totalSection()}`;
+  return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황 <span class="dim">${esc(a.day)} · 공식 종가 ${esc(a.close)}</span></div>
+    <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음 <span class="dim small">(앱키 미등록)</span></div>'}</div>${simRows}${totalSection(ownerTab)}`;
 }
 function rank(k) { return { bad: 5, warn: 4, run: 3.5, ok: 3, lock: 2, skip: 1, wait: 0 }[k] || 0; }
 
@@ -923,6 +940,8 @@ function btCheck() {
 document.addEventListener('input', (ev) => { if (ev.target.id === 'btDate') btCheck(); });
 document.addEventListener('change', (ev) => { if (ev.target.id === 'btDate') btCheck(); });
 document.addEventListener('click', (ev) => {
+  const ob = ev.target.closest && ev.target.closest('[data-act="otab"]');
+  if (ob) { ownerTab = ob.dataset.o; render(); window.scrollTo({ top: 0 }); return; }
   const b = ev.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v && btCheck()) btSave(v); }
   if (b.dataset.act === 'bt-reset') btSave('');

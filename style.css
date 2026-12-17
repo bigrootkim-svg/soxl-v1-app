@@ -389,3 +389,8 @@ details.more2[open] .caret{display:inline-block;transform:rotate(180deg)}
 .tc-row{display:grid;grid-template-columns:3.2em 1fr 1fr;gap:6px;font-size:13px;padding:2px 0;font-variant-numeric:tabular-nums}
 .tc-row span:not(:first-child){text-align:right}
 .tc-h{font-size:11px;opacity:.7}
+
+.otabs{display:flex;gap:6px;overflow-x:auto;margin:2px 0 12px;padding-bottom:2px;position:sticky;top:0;z-index:3;background:var(--bg,#0b1220)}
+.otabs button{font:inherit;font-size:14px;font-weight:650;min-width:44px;padding:7px 14px;border-radius:999px;border:1px solid var(--line,rgba(127,127,127,.3));background:transparent;color:var(--muted,#94a3b8);cursor:pointer;position:relative}
+.otabs button.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
+.odot{position:absolute;top:5px;right:7px;width:6px;height:6px;border-radius:50%;background:#22c55e;display:block}
