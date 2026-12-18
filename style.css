@@ -505,3 +505,7 @@ body{word-break:keep-all}
 /* v12.18zf: 시드 밑 줄 끝 되돌리기 글자 */
 .acct-since .undo-l{text-decoration:underline;cursor:pointer;color:inherit}
 .acct-since .dim{color:var(--dim)}
+/* v12.18zh: 카드 아래 버튼(일자별 기록·새로 시작)과 백테스트 일자별 기록 버튼을 눈에 띄게 */
+.mini{font-weight:600;padding:6px 12px}
+.mini.ghost{background:rgba(47,111,237,.16);border-color:rgba(90,140,255,.6);color:#a9c6ff}
+.mini.ghost:active,.mini:active{transform:scale(.97)}
