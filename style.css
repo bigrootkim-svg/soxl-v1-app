@@ -509,3 +509,7 @@ body{word-break:keep-all}
 .mini{font-weight:600;padding:6px 12px}
 .mini.ghost{background:rgba(47,111,237,.16);border-color:rgba(90,140,255,.6);color:#a9c6ff}
 .mini.ghost:active,.mini:active{transform:scale(.97)}
+/* v12.18zi: 시드 밑 줄의 되돌리기 = 작은 주황 버튼 */
+.acct-since{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+.undo-b{font:inherit;font-size:11px;font-weight:600;color:#ffc46b;background:rgba(255,170,60,.14);border:1px solid rgba(255,170,60,.55);border-radius:6px;padding:2px 7px;cursor:pointer;line-height:1.4}
+.undo-b:active{transform:scale(.96)}

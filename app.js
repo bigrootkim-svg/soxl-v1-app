@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18zh';
+const APP_VER = 'v12.18zi';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -720,7 +720,7 @@ function sinceLine(v, code) {
   const m = t.match(/^새로 시작\s+(\d{2}-\d{2})$/);
   const yr = String(new Date().getFullYear());
   const ui = code ? undoInfo(code) : null;
-  const ul = ui ? ` · <a class="undo-l" data-act="ns-undo" data-code="${esc(code)}">되돌리기</a> <span class="dim">(${esc(String(ui.u.before[0] || '?').slice(5))} · ${esc(USD0(num(ui.u.before[1])))}, ${esc(HM(ui.until))}까지)</span>` : '';
+  const ul = ui ? ` <button class="undo-b" data-act="ns-undo" data-code="${esc(code)}">↩ 되돌리기</button> <span class="dim">${esc(String(ui.u.before[0] || '?').slice(5))} · ${esc(USD0(num(ui.u.before[1])))} · ${esc(HM(ui.until))}까지</span>` : '';   // v12.18zi: 작은 주황 버튼
   if (m) return `<div class="acct-since new">${esc(dLab(yr + '-' + m[1]))}부터 새로 시작${ul}</div>`;
   if (ui) return `<div class="acct-since new">새로 시작 저장됨${ul}</div>`;
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return `<div class="acct-since">${esc(dLab(t))} 매도 뒤 새 시드</div>`;
