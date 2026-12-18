@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.19a';
+const APP_VER = 'v12.19b';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -634,7 +634,7 @@ function viewAccounts() {
   };
   const card = (x, isSim) => {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
-    let ords = mine(x.code, o.orders); const pr = problems(s, x.code);
+    let ords = mine(x.code, o.orders); const pr = (S && S.day && a.day && S.day !== a.day) ? [] : problems(s, x.code);   // v12.19b: 프리장부터 새 거래일 → 지난 거래일 경고 숨김
     if (isSim && !ords.length && PYO) {   // v12.19a: 모의 계좌 = 파이썬 단독 계산 주문(전송 없음)
       const t = PYO.tabs.find((y) => String(y.tab).slice(0, 6) === String(x.code).slice(0, 6));
       if (t) {
