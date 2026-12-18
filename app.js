@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18ze';
+const APP_VER = 'v12.18zf';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -644,7 +644,7 @@ function viewAccounts() {
     const rcls = hasN ? (lr.st === '부족' ? 't-bad' : lr.st === '충분' ? 't-ok' : 't-warn') : '';
     const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
     const realQ = Math.max(num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0, lv && num(lv.qty) ? num(lv.qty) : 0);
-    const since = seed != null ? sinceLine(x.since) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
+    const since = seed != null ? sinceLine(x.since, String(x.code).slice(0, 6)) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
     return `<div class="card"><div class="acct-h"><span><b>${esc(x.code)}</b>${mini}</span><span class="chip s-ok">실계좌</span></div>${since}
       <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
         <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
@@ -696,11 +696,33 @@ function nsCalc(code, first, amt, SET) {
   const q = of ? Math.floor(seed / of / 10) * 10 : null;
   return { seed, rate: rt || '0%', of, m1, q, buy1: q != null ? q * m1 : null, base: first, warm: [prevTD(prevTD(prevTD(first))), prevTD(prevTD(first)), prevTD(first)], kind, before: [r.start, r.bal] };
 }
-function sinceLine(v) {
+// v12.18zf: 저장 시각 뒤 첫 본장(NY 09:30) 시작 시각(ms) — 그 전까지만 되돌리기
+function nyOffMin(iso) {
+  try { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeZoneName: 'shortOffset' }).formatToParts(new Date(iso + 'T12:00:00Z'));
+    const z = (p.find((x) => x.type === 'timeZoneName') || {}).value || 'GMT-5', m = z.match(/GMT([+-]\d+)(?::(\d+))?/);
+    return m ? (+m[1]) * 60 + (m[1][0] === '-' ? -1 : 1) * (+(m[2] || 0)) : -300; } catch (e) { return -300; }
+}
+function openMs(iso) { return Date.parse(iso + 'T09:30:00Z') - nyOffMin(iso) * 60000; }
+function undoUntil(t) {
+  let d = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(t));
+  if (!isTD(d) || openMs(d) <= t) d = nextTD(d);
+  return openMs(d);
+}
+function undoInfo(code) {
+  let u = null; try { u = JSON.parse(ls('soxl_ns_undo_' + code) || 'null'); } catch (e) {}
+  if (!u || !u.before || !u.t) return null;
+  const until = undoUntil(u.t);
+  return Date.now() < until ? { u, until } : null;
+}
+const HM = (ms) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
+function sinceLine(v, code) {
   const t = String(v || '').trim(); if (!t) return '';
   const m = t.match(/^새로 시작\s+(\d{2}-\d{2})$/);
   const yr = String(new Date().getFullYear());
-  if (m) return `<div class="acct-since new">${esc(dLab(yr + '-' + m[1]))}부터 새로 시작</div>`;
+  const ui = code ? undoInfo(code) : null;
+  const ul = ui ? ` · <a class="undo-l" data-act="ns-undo" data-code="${esc(code)}">되돌리기</a> <span class="dim">(${esc(String(ui.u.before[0] || '?').slice(5))} · ${esc(USD0(num(ui.u.before[1])))}, ${esc(HM(ui.until))}까지)</span>` : '';
+  if (m) return `<div class="acct-since new">${esc(dLab(yr + '-' + m[1]))}부터 새로 시작${ul}</div>`;
+  if (ui) return `<div class="acct-since new">새로 시작 저장됨${ul}</div>`;
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return `<div class="acct-since">${esc(dLab(t))} 매도 뒤 새 시드</div>`;
   if (t === '시작 시드') return '<div class="acct-since">시작 시드 (아직 매도 없음)</div>';
   return '';
@@ -708,7 +730,7 @@ function sinceLine(v) {
 function nsBox(x, realQ, SET, S) {
   const code = String(x.code).slice(0, 6), done = nsMsg[code];
   const undo = (() => { try { return JSON.parse(ls('soxl_ns_undo_' + code) || 'null'); } catch (e) { return null; } })();
-  const undoBtn = undo && Date.now() - undo.t < 6 * 3600e3 ? `<button class="mini ghost" data-act="ns-undo" data-code="${esc(code)}">되돌리기 (${esc(undo.before[0] || '?')} · ${esc(USD0(num(undo.before[1])))})</button>` : '';
+  const undoBtn = '';   // v12.18zf: 되돌리기는 시드 밑 줄 끝의 작은 글자로 (본장 시작 전까지)
   const lgL = (parseLog(data.tabs['일자별기록']) || { acct: {} }).acct[code] || [];
   const lgBtn = `<button class="mini${logOpen[code] ? '' : ' ghost'}" data-act="lg-open" data-code="${esc(code)}">일자별 기록${lgL.length ? ' · ' + lgL.length + '줄' : ''}</button>`;
   if (nsOpen !== code) return `<div class="ns-row"><span class="ns-l">${lgBtn}${done && !done.ok ? `<span class="small t-bad">${esc(done.text)}</span>` : ''}</span><span>${undoBtn}<button class="mini ghost" data-act="ns-open" data-code="${esc(code)}">새로 시작</button></span></div>${logOpen[code] ? acctLog(code) : ''}`;

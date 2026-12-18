@@ -502,3 +502,6 @@ body{word-break:keep-all}
 /* v12.18ze: 시드 밑 한 줄 — 언제 생긴 시드인지 */
 .acct-since{font-size:11px;color:var(--dim);margin-top:-2px}
 .acct-since.new{color:var(--accent,#2f6fed)}
+/* v12.18zf: 시드 밑 줄 끝 되돌리기 글자 */
+.acct-since .undo-l{text-decoration:underline;cursor:pointer;color:inherit}
+.acct-since .dim{color:var(--dim)}
