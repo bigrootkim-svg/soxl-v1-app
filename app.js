@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18zf';
+const APP_VER = 'v12.18zg';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -732,7 +732,7 @@ function nsBox(x, realQ, SET, S) {
   const undo = (() => { try { return JSON.parse(ls('soxl_ns_undo_' + code) || 'null'); } catch (e) { return null; } })();
   const undoBtn = '';   // v12.18zf: 되돌리기는 시드 밑 줄 끝의 작은 글자로 (본장 시작 전까지)
   const lgL = (parseLog(data.tabs['일자별기록']) || { acct: {} }).acct[code] || [];
-  const lgBtn = `<button class="mini${logOpen[code] ? '' : ' ghost'}" data-act="lg-open" data-code="${esc(code)}">일자별 기록${lgL.length ? ' · ' + lgL.length + '줄' : ''}</button>`;
+  const lgBtn = `<button class="mini${logOpen[code] ? '' : ' ghost'}" data-act="lg-open" data-code="${esc(code)}">일자별 기록</button>`;   // v12.18zg: '· n줄' 뺌
   if (nsOpen !== code) return `<div class="ns-row"><span class="ns-l">${lgBtn}${done && !done.ok ? `<span class="small t-bad">${esc(done.text)}</span>` : ''}</span><span>${undoBtn}<button class="mini ghost" data-act="ns-open" data-code="${esc(code)}">새로 시작</button></span></div>${logOpen[code] ? acctLog(code) : ''}`;
   if (realQ > 0) return `<div class="ns-box"><b class="small">새로 시작</b><div class="small t-warn mt8">⚠ 지금 ${esc(realQ)}주 보유 중이라 새로 시작할 수 없어요. 매도로 0주가 된 뒤에 하세요.</div><div class="btedit"><button class="mini ghost" data-act="ns-x">닫기</button></div></div>`;
   const minF = nsMinFirst(S);
