@@ -1,13 +1,13 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.19c';
+const APP_VER = 'v12.19d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
   return m ? `${esc(m[1])}<small class="lbl2">${esc(m[2])}</small>` : esc(t);
 }
-const COND_NAME = { J5: '양/정 기간' };   // 설정 탭의 옛 이름표('볼밴 기간') 대신 보여 줄 이름   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
+// v12.19d: COND_NAME 덮어쓰기 없앰(대시보드 B46 = '양/정 기간')   // 앱 판: v월.일 + 그날 몇 번째(a,b,c…)
 // v12.16o: OHLC 한 줄 + 그 아래 출처·앞 시점과 차이 (서버 RC194: '토스 · 다름: …')
 const movedLine = (m) => {
   const parts = String(m).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -571,6 +571,10 @@ function sessionCard(L, sumDay) {   // RC220: the app's day = the NY session fro
   return { card, newDay };
 }
 function livePending() { const l = data && parseLive(data.tabs['현재']); return !!liveReq && (!l || l.handled !== liveReq) && liveTries < LIVE_POLLS; }
+function parseRealized(rows) {
+  if (!rows || !rows.length) return null;
+  return { from: rows[0][1], rows: rows.slice(2).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r[0])) && (!r[4] || r[4] === '매매')).map((r) => ({ day: String(r[0]), owner: r[1], kind: r[2], amt: num(r[3]) || 0 })) };   // RC233: 앱 = 해외주식 매매 실현손익 전체(배당·이자 제외)
+}
 function totalSection(owner) {
   const t = parseTotal(data.tabs['총현황']);
   if (!t) return '';
@@ -578,6 +582,19 @@ function totalSection(owner) {
   const me = t.owners.find((x) => x.name === owner);
   if (!me || me.tot == null) return `<div class="card empty">${esc(owner)} 총현황 · 아직 기록 없음${me ? `<br><span class="dim small">시드 ${esc(USD(me.seed))}</span>` : ''}</div>`;
   const days = t.hist.slice(0, 20);
+  // v12.19d: 실현손익 — 맨 윗줄 = 누적(+그날 실현), 날짜 줄 = 그날 실현
+  const RZ = parseRealized(data.tabs['실현손익']), KINDS = ['IBS3', 'TAIL', 'FUND'];
+  const rzDay = (day, k) => RZ ? RZ.rows.filter((r) => r.owner === owner && r.day === day && (!k || r.kind === k)).reduce((a, r) => a + r.amt, 0) : null;
+  const rzHas = (day) => RZ && RZ.rows.some((r) => r.owner === owner && r.day === day);
+  const rzCum = (k) => RZ ? RZ.rows.filter((r) => r.owner === owner && (!k || r.kind === k)).reduce((a, r) => a + r.amt, 0) : null;
+  const sub = (v, lab, par) => { if (v == null) return ''; const t = Math.abs(v) < 10 ? (v < 0 ? '-' : '+') + '$' + Math.abs(v).toFixed(2) : USD(v, 1);
+    const amt = esc(par ? '(' + t + ')' : t);
+    return lab ? `<span class="rzl tiny ${SGN(v)}"><span>${esc(lab)}</span><span>${amt}</span></span>` : `<br><span class="tiny ${SGN(v)}">${amt}</span>`; };
+  const amt = (v, par) => { if (v == null) return ''; const t = Math.abs(v) < 10 ? (v < 0 ? '-' : '+') + '$' + Math.abs(v).toFixed(2) : USD(v, 1); return `<span class="${SGN(v)}">${esc(par ? '(' + t + ')' : t)}</span>`; };
+  const rzRow = (lab, vals, par, top) => `<div class="th rzrow${top === 1 ? ' rtop' : top === 2 ? ' rtop rend' : top === 3 ? ' rtop rend rday' : ''}"><span>${esc(lab)}</span>${vals.map((v) => v ? amt(v, par) : '<span></span>').join('')}</div>`;
+  const plain = (tot, ib, ta, fu) => `<span><b>${esc(USD(tot))}</b></span><span>${esc(USD(ib))}</span><span>${esc(USD(ta))}</span><span>${esc(USD(fu))}</span>`;
+  const topRz = (day) => RZ ? rzRow('누적 실현', [rzCum(), ...KINDS.map((k) => rzCum(k))], 0, rzHas(day) ? 1 : 2) + (rzHas(day) ? rzRow('(당일 실현)', [rzDay(day), ...KINDS.map((k) => rzDay(day, k))], 1, 3) : '') : '';
+  const dayRz = (day) => rzHas(day) ? rzRow('', [rzDay(day), ...KINDS.map((k) => rzDay(day, k))], 1) : '';
   const cells = (tot, diff, ib, ta, fu) => `<span><b>${esc(USD(tot))}</b><br><span class="tiny ${SGN(diff)}">${esc(USD(diff, 1))}</span></span><span>${esc(USD(ib))}</span><span>${esc(USD(ta))}</span><span>${esc(USD(fu))}</span>`;
   // 현재 줄: '현재' 탭(앱을 열 때 조회) → 없으면 총현황의 마지막 날짜 + 현금 기록
   const L = parseLive(data.tabs['현재']);
@@ -587,17 +604,43 @@ function totalSection(owner) {
   const pend = livePending() ? ' <span class="tiny live-wait">조회 중…</span>' : '';
   if (la.length) {
     const tot = la.reduce((s, a) => s + (a.tot || 0), 0);
-    now = `<div class="th latest"><span><b class="now-l">현재</b>${pend}<br><span class="tiny dim">${esc(L.at)}</span></span>${cells(tot, tot - me.seed, pick('IBS3', 'tot'), pick('TAIL', 'tot'), pick('FUND', 'tot'))}</div>
-      <div class="th xrow"><span>이체가능</span><span></span>${['IBS3', 'TAIL', 'FUND'].map((k) => `<span>${pick(k, 'frcr') == null ? '–' : esc(USDC(pick(k, 'frcr')))}</span>`).join('')}</div>`;
+    now = `<div class="th latest"><span class="now-c"><b class="now-l">현재</b>${pend}<br class="now-br"><span class="tiny dim now-at">${esc(L.at)}</span></span>${plain(tot, pick('IBS3', 'tot'), pick('TAIL', 'tot'), pick('FUND', 'tot'))}</div>
+      <div class="th xrow${RZ ? ' xmid' : ''}"><span>이체가능</span><span></span>${['IBS3', 'TAIL', 'FUND'].map((k) => `<span>${pick(k, 'frcr') == null ? '–' : esc(USDC(pick(k, 'frcr')))}</span>`).join('')}</div>${topRz((L.sess && L.sess.day) || '')}`;
   } else if (days.length) {
     const d = (t.byDay[days[0].day] || []).find((z) => z.owner === owner);
     const c = (k) => { const x = t.cash.find((z) => z.owner === owner && z.kind === k); return x ? esc(USDC(x.frcr)) : '–'; };
     if (d) now = `<div class="th latest"><span><b class="now-l">현재</b>${pend}<br><span class="tiny dim">${esc(t.cashAt || days[0].day.slice(5))}</span></span>${cells(d.tot, d.diff, d.ib, d.ta, d.fu)}</div>
       <div class="th xrow"><span>이체가능</span><span></span><span>${c('IBS3')}</span><span>${c('TAIL')}</span><span>${c('FUND')}</span></div>`;
   }
+  // 당월은 날짜별, 지난 달은 월별(월말 잔액 + 그달 실현 합계)
+  const curM = ((L && L.sess && L.sess.day) || (t.hist[0] && t.hist[0].day) || '').slice(0, 7);
+  const monthRows = [], seenM = new Set();
+  // 같은 해의 지난 달 = 월별, 지난 해 = 연별(연말 잔액 + 그해 실현 합계)
+  t.hist.forEach((h) => { const m = h.day.slice(0, 7), y = h.day.slice(0, 4);
+    const key = y === curM.slice(0, 4) ? m : y;
+    if (m === curM || seenM.has(key)) return; seenM.add(key); monthRows.push({ m: key, last: h.day }); });
+  // 이번 주는 날짜별, 이번 달 지난 주는 주별(그 주 마지막 날 잔액 + 그 주 실현 합계)
+  const curDay = (L && L.sess && L.sess.day) || (t.hist[0] && t.hist[0].day) || '';
+  const wkOf = (d) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  const curW = curDay ? wkOf(curDay) : '';
+  const inM = t.hist.filter((h) => h.day.slice(0, 7) === curM);
+  const weekRows = [], seenW = new Map();
+  inM.forEach((h) => { const w = wkOf(h.day); if (w === curW) return;
+    if (!seenW.has(w)) { const x = { w, last: h.day, first: h.day }; seenW.set(w, x); weekRows.push(x); } else seenW.get(w).first = h.day; });
+  const rzWeek = (x, k) => RZ ? RZ.rows.filter((r) => r.owner === owner && r.day >= x.first && r.day <= x.last && (!k || r.kind === k)).reduce((a, r) => a + r.amt, 0) : 0;
+  const wrow = (x) => { const d = (t.byDay[x.last] || []).find((z) => z.owner === owner); if (!d) return '';
+    const has = RZ && RZ.rows.some((r) => r.owner === owner && r.day >= x.first && r.day <= x.last);
+    const lab = x.first === x.last ? x.first.slice(5) : x.first.slice(5) + '~' + x.last.slice(8);
+    return `<div class="th mrow wrow${has ? ' has-rz' : ''}"><span>${esc(lab)}<span class="tiny dim"> 주</span></span>${plain(d.tot, d.ib, d.ta, d.fu)}</div>${has ? rzRow('', [rzWeek(x), ...KINDS.map((k) => rzWeek(x, k))], 1) : ''}`; };
+  const rzMonth = (m, k) => RZ ? RZ.rows.filter((r) => r.owner === owner && r.day.slice(0, m.length) === m && (!k || r.kind === k)).reduce((a, r) => a + r.amt, 0) : 0;
+  const mrow = (x) => { const d = (t.byDay[x.last] || []).find((z) => z.owner === owner); if (!d) return '';
+    const has = RZ && RZ.rows.some((r) => r.owner === owner && r.day.slice(0, x.m.length) === x.m);
+    const lab = x.m.length === 4 ? x.m + '년' : Number(x.m.slice(5)) + '월';
+    return `<div class="th mrow${has ? ' has-rz' : ''}"><span>${esc(lab)}<span class="tiny dim"> 말</span></span>${plain(d.tot, d.ib, d.ta, d.fu)}</div>${has ? rzRow('', [rzMonth(x.m), ...KINDS.map((k) => rzMonth(x.m, k))], 1) : ''}`; };
   const row = (h) => { const d = (t.byDay[h.day] || []).find((z) => z.owner === owner); if (!d) return '';
-    return `<div class="th"><span>${esc(h.day.slice(5))}</span>${cells(d.tot, d.diff, d.ib, d.ta, d.fu)}</div>`; };
-  return `<div class="card tot-hist t4"><div class="th"><span>날짜</span><span>계<br><span class="tiny">시드대비</span></span><span>IBS3</span><span>TAIL</span><span>FUND</span></div>${now}${days.map(row).join('')}</div>`;
+    const rz = dayRz(h.day);
+    return `<div class="th${rz ? ' has-rz' : ''}"><span>${esc(h.day.slice(5))}</span>${plain(d.tot, d.ib, d.ta, d.fu)}</div>${rz}`; };
+  return `<div class="card tot-hist t4"><div class="th"><span>날짜</span><span>계</span><span>IBS3</span><span>TAIL</span><span>FUND</span></div>${now}${inM.filter((h) => wkOf(h.day) === curW).map(row).join('')}${weekRows.map(wrow).join('')}${monthRows.length ? `<details class="pastp"><summary class="pastp-s"><span>지난 기간 보기</span><span class="caret">▾</span></summary>${monthRows.map(mrow).join('')}</details>` : ''}</div>`;
 }
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터
 const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
@@ -957,7 +1000,7 @@ function parseSet(rows) {
     if (!head) { head = true; return; }
     if (blank(r)) { if (cur !== 'exc') cur = null; return; }
     if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], bal: r[4], rate: r[5], init: r[6] });
-    if (cur === 'cond') o.items.push({ g: r[0], label: COND_NAME[r[2]] || r[1], cell: r[2], ib: r[3], ta: r[4] });
+    if (cur === 'cond') o.items.push({ g: r[0], label: r[1], cell: r[2], ib: r[3], ta: r[4] });
     if (cur === 'mult') o.mult.push({ n: r[0], ib: r[1], ta: r[2] });
     if (cur === 'exc' && (a || r[1])) o.exc.push({ code: a, cell: r[1], v: r[2], memo: r[3] });
   });
