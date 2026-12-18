@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18zk';
+const APP_VER = 'v12.18zl';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -645,7 +645,7 @@ function viewAccounts() {
     const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
     const realQ = Math.max(num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0, lv && num(lv.qty) ? num(lv.qty) : 0);
     const since = seed != null ? sinceLine(x.since, String(x.code).slice(0, 6), anyUndo) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
-    return `<div class="card"><div class="acct-h"><span><b>${esc(x.code)}</b>${mini}</span><span class="chip s-ok">실계좌</span></div>${since}
+    return `<div class="card"><div class="acct-h"><span class="acct-hl"><b>${esc(x.code)}</b><span class="acct-hc">${mini}${since}</span></span></div>
       <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
         <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
         <div class="kpi"><small>평가손익</small><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b><span class="dim tiny ${plCls(x.usd)}">${esc(usd)}</span></div>
@@ -721,7 +721,7 @@ function sinceLine(v, code, tall) {
   const m = t.match(/^새로 시작\s+(\d{2}-\d{2})$/);
   const yr = String(new Date().getFullYear());
   const ui = code ? undoInfo(code) : null;
-  const ul = ui ? `<span class="undo-r"><button class="undo-b" data-act="ns-undo" data-code="${esc(code)}">↩ 되돌리기</button><span class="dim">전 ${esc(String(ui.u.before[0] || '?').slice(5))} · ${esc(USD0(num(ui.u.before[1])))} · ${esc(HM(ui.until))}까지</span></span>` : '';   // v12.18zj: 버튼 옆에 되돌릴 값 한 줄
+  const ul = ui ? `<span class="undo-r"><button class="undo-b" data-act="ns-undo" data-code="${esc(code)}">↩ 되돌리기</button><span class="dim">${esc(String(ui.u.before[0] || "?").slice(5))} · ${esc(USD0(num(ui.u.before[1])))} · ~${esc(HM(ui.until))}</span></span>` : '';   // v12.18zj: 버튼 옆에 되돌릴 값 한 줄
   const tc = tall ? ' tall' : '';
   if (m) return `<div class="acct-since new${tc}">${esc(dLab(yr + '-' + m[1]))}부터 새로 시작${ul}</div>`;
   if (ui) return `<div class="acct-since new${tc}">새로 시작 저장됨${ul}</div>`;
