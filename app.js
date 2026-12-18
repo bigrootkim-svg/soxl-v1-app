@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18zl';
+const APP_VER = 'v12.19a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -621,6 +621,7 @@ function viewAccounts() {
   const ordLabel = newDay ? `지난 거래일(${String(a.day).slice(5)}) 주문` : '오늘 주문';
   const pvOf = (code) => (liveNow && L ? L.prev.find((p) => p.owner === String(code)[0] && String(code).slice(2, 6).startsWith(p.kind.slice(0, 4))) : null);
   const SET = parseSet(data.tabs['설정']);
+  const PYO = parsePy(data.tabs['파이썬대조']);
   const seedOf = (code) => {
     const r = SET && SET.acct.find((y) => String(y.code).slice(0, 6) === String(code).slice(0, 6));
     if (!r) return null;
@@ -631,9 +632,16 @@ function viewAccounts() {
     const v = bal * (1 + (/%$/.test(rt) || Math.abs(pct) > 1 ? pct / 100 : pct));
     return Math.ceil(Math.round(v * 1e6) / 1e6);   // v12.18y: ROUNDUP(잔액+잔액×증률, 0) = 원본 Main G10
   };
-  const card = (x) => {
+  const card = (x, isSim) => {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
-    const ords = mine(x.code, o.orders), pr = problems(s, x.code);
+    let ords = mine(x.code, o.orders); const pr = problems(s, x.code);
+    if (isSim && !ords.length && PYO) {   // v12.19a: 모의 계좌 = 파이썬 단독 계산 주문(전송 없음)
+      const t = PYO.tabs.find((y) => String(y.tab).slice(0, 6) === String(x.code).slice(0, 6));
+      if (t) {
+        if (num(String(t.bq).replace(/[^0-9.]/g, '')) > 0) ords.push({ side: '매수', qty: t.bq, px: t.bp, st: '모의', kind: '' });
+        if (num(String(t.sq).replace(/[^0-9.]/g, '')) > 0) ords.push({ side: '매도', qty: t.sq, px: t.sp, st: '모의', kind: '' });
+      }
+    }
     const lr = L && L.runway.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(r.kind.slice(0, 4)));
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
     const lv = L && L.accts.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(String(r.kind).slice(0, 4)));
@@ -642,30 +650,29 @@ function viewAccounts() {
     // v12.18z (RC225): 잔액이 몇 회분인지 = 서버가 회차별 배수를 차례로 빼서 센 값(지금 잔액 기준)
     const hasN = !!lr && lr.n != null && lr.n !== '';
     const rcls = hasN ? (lr.st === '부족' ? 't-bad' : lr.st === '충분' ? 't-ok' : 't-warn') : '';
-    const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
+    const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${isSim ? '' : ''}${!isSim && lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
     const realQ = Math.max(num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0, lv && num(lv.qty) ? num(lv.qty) : 0);
     const since = seed != null ? sinceLine(x.since, String(x.code).slice(0, 6), anyUndo) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
-    return `<div class="card"><div class="acct-h"><span class="acct-hl"><b>${esc(x.code)}</b><span class="acct-hc">${mini}${since}</span></span></div>
-      <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
-        <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
+    return `<div class="card${isSim ? ' simc' : ''}"><div class="acct-h"><span class="acct-hl"><b>${esc(x.code)}</b>${isSim ? ' <span class="chip s-skip">모의</span>' : ''}<span class="acct-hc">${mini}${isSim ? '<span class="tiny dim blk">앱키 없음 · 파이썬 장부 · 실제 주문 없음</span>' : since}</span></span></div>
+      <div class="kpis acct-k"><div class="kpi"><small>${isSim ? '엔진 보유' : '보유'}</small><b>${esc(x.qty || '-')}</b></div>
+        <div class="kpi"><small>${isSim ? '엔진 평단' : '평단'}</small><b>${esc(x.avg || '-')}</b></div>
         <div class="kpi"><small>평가손익</small><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b><span class="dim tiny ${plCls(x.usd)}">${esc(usd)}</span></div>
         <div class="kpi"><small>분할</small><b>${esc(x.split || '0')}<span class="dim small"> / ${esc(x.of || '?')}회</span></b></div></div>
       <div class="gauge"><i class="w${w}"></i></div>${PROB(pr)}
       ${(() => { const p = pvOf(x.code); return p ? `<div class="pv-acct"><div class="r"><b class="small">${esc(S.day.slice(5))} 예상 주문</b><span class="chip s-skip">참고</span></div>
         <div class="dim small">${p.bq > 0 ? '매수 ' + esc(Q(p.bq)) + ' @' + esc(P(p.bpx)) : '매수 없음'} · ${p.sq > 0 ? '매도 ' + esc(Q(p.sq)) + ' @' + esc(P(p.spx)) : '매도 없음'}${p.note ? ` · <span class="t-bad">${esc(p.note)}</span>` : ''}</div></div>` : ''; })()}
       ${x.vd ? `<div class="eng-line small ${/이유 없음/.test(x.vd) ? 't-bad' : /다름/.test(x.vd) ? 't-warn' : 'dim'}">${/같음/.test(x.vd) ? '✓' : /이유 없음/.test(x.vd) ? '⛔' : /다름/.test(x.vd) ? '⚠' : '·'} 보유 엔진 ${esc(x.eh || '-')} · 실제 ${esc(x.qty || '-')}${x.why ? ' (' + esc(x.why) + ')' : /같음/.test(x.vd) ? ' 같음' : ''}</div>` : ''}
-      <div class="ordbox"><div class="r"><b class="small">${esc(ordLabel)} ${ords.length}건</b></div>
+      <div class="ordbox"><div class="r"><b class="small">${esc(isSim ? ordLabel.replace('주문', '모의 주문') : ordLabel)} ${ords.length}건</b></div>
         ${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
           <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
-          <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : '<div class="dim small mt8">오늘 주문 없음</div>'}
+          <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : (isSim ? '<div class="dim small mt8">모의 주문 없음</div>' : '<div class="dim small mt8">오늘 주문 없음</div>')}
         ${lr ? `<div class="r mt8"><span class="dim small">다음 매수 예수금<span class="tiny blk">잔액 ${esc(/\(/.test(String(lr.at)) ? lr.at : (L.at || lr.at))} 조회 (한국시간)</span></span><span> ${hasN ? esc(lr.n) + '회분' : '?'} ${chip(lr.st === '충분' ? 'ok' : lr.st === '이체 권장' ? 'warn' : lr.st === '부족' ? 'bad' : 'skip', lr.st)}</span></div>` : ''}
-      </div>${nsBox(x, realQ, SET, S)}</div>`;
+      </div>${isSim ? '' : nsBox(x, realQ, SET, S)}</div>`;
   };
-  const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
-    `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
-      <span><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b> <span class="dim small">분할 ${esc(x.split || '0')}/${esc(x.of || '?')}</span></span></div>${PROB(problems(s, x.code))}`).join('')}</div>` : '';
+  // v12.19a: 앱키 없는 계좌도 실계좌와 같은 카드(파이썬 장부 시드·보유·분할·모의 주문·예상 주문), '모의' 표시, 잔액·새로 시작 없음
+  const simRows = sim.length ? `<div class="acct-grid">${sim.map((x) => card(x, true)).join('')}</div>` : '';
   return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황</div><div class="sec-sub dim small">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · ${esc(a.closeLab || '공식 종가')} ${esc(a.close)}</div>
-    <div class="acct-grid">${(anyUndo = real.some((r) => !!undoInfo(String(r.code).slice(0, 6))), real.map(card).join('')) || '<div class="card empty">실계좌 없음 <span class="dim small">(앱키 미등록)</span></div>'}</div>${simRows}${totalSection(ownerTab)}`;
+    <div class="acct-grid">${(anyUndo = real.some((r) => !!undoInfo(String(r.code).slice(0, 6))), real.map((r) => card(r, false)).join('')) || ''}</div>${simRows}${totalSection(ownerTab)}`;
 }
 // v12.18z (RC225): '새로 시작' — 첫 매매일 + 금액 → '설정' 탭 그 계좌 줄의 시작일(= 첫 매매일의 전 거래일)·계좌잔액.
 // 시드 = ROUNDUP(금액 + 금액×가상증률, 0). 보유 0주일 때만. 서버가 저장을 보고 텔레그램 한 줄, 다음 장마감 전 파이썬 계산부터 적용.
