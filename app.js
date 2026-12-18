@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18zi';
+const APP_VER = 'v12.18zk';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -644,7 +644,7 @@ function viewAccounts() {
     const rcls = hasN ? (lr.st === '부족' ? 't-bad' : lr.st === '충분' ? 't-ok' : 't-warn') : '';
     const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
     const realQ = Math.max(num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0, lv && num(lv.qty) ? num(lv.qty) : 0);
-    const since = seed != null ? sinceLine(x.since, String(x.code).slice(0, 6)) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
+    const since = seed != null ? sinceLine(x.since, String(x.code).slice(0, 6), anyUndo) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
     return `<div class="card"><div class="acct-h"><span><b>${esc(x.code)}</b>${mini}</span><span class="chip s-ok">실계좌</span></div>${since}
       <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
         <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
@@ -665,7 +665,7 @@ function viewAccounts() {
     `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
       <span><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b> <span class="dim small">분할 ${esc(x.split || '0')}/${esc(x.of || '?')}</span></span></div>${PROB(problems(s, x.code))}`).join('')}</div>` : '';
   return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황</div><div class="sec-sub dim small">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · ${esc(a.closeLab || '공식 종가')} ${esc(a.close)}</div>
-    <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음 <span class="dim small">(앱키 미등록)</span></div>'}</div>${simRows}${totalSection(ownerTab)}`;
+    <div class="acct-grid">${(anyUndo = real.some((r) => !!undoInfo(String(r.code).slice(0, 6))), real.map(card).join('')) || '<div class="card empty">실계좌 없음 <span class="dim small">(앱키 미등록)</span></div>'}</div>${simRows}${totalSection(ownerTab)}`;
 }
 // v12.18z (RC225): '새로 시작' — 첫 매매일 + 금액 → '설정' 탭 그 계좌 줄의 시작일(= 첫 매매일의 전 거래일)·계좌잔액.
 // 시드 = ROUNDUP(금액 + 금액×가상증률, 0). 보유 0주일 때만. 서버가 저장을 보고 텔레그램 한 줄, 다음 장마감 전 파이썬 계산부터 적용.
@@ -715,16 +715,18 @@ function undoInfo(code) {
   return Date.now() < until ? { u, until } : null;
 }
 const HM = (ms) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
-function sinceLine(v, code) {
+let anyUndo = false;   // v12.18zk: 한 계좌에 되돌리기 줄이 있으면 옆 카드도 같은 높이로
+function sinceLine(v, code, tall) {
   const t = String(v || '').trim(); if (!t) return '';
   const m = t.match(/^새로 시작\s+(\d{2}-\d{2})$/);
   const yr = String(new Date().getFullYear());
   const ui = code ? undoInfo(code) : null;
-  const ul = ui ? ` <button class="undo-b" data-act="ns-undo" data-code="${esc(code)}">↩ 되돌리기</button> <span class="dim">${esc(String(ui.u.before[0] || '?').slice(5))} · ${esc(USD0(num(ui.u.before[1])))} · ${esc(HM(ui.until))}까지</span>` : '';   // v12.18zi: 작은 주황 버튼
-  if (m) return `<div class="acct-since new">${esc(dLab(yr + '-' + m[1]))}부터 새로 시작${ul}</div>`;
-  if (ui) return `<div class="acct-since new">새로 시작 저장됨${ul}</div>`;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return `<div class="acct-since">${esc(dLab(t))} 매도 뒤 새 시드</div>`;
-  if (t === '시작 시드') return '<div class="acct-since">시작 시드 (아직 매도 없음)</div>';
+  const ul = ui ? `<span class="undo-r"><button class="undo-b" data-act="ns-undo" data-code="${esc(code)}">↩ 되돌리기</button><span class="dim">전 ${esc(String(ui.u.before[0] || '?').slice(5))} · ${esc(USD0(num(ui.u.before[1])))} · ${esc(HM(ui.until))}까지</span></span>` : '';   // v12.18zj: 버튼 옆에 되돌릴 값 한 줄
+  const tc = tall ? ' tall' : '';
+  if (m) return `<div class="acct-since new${tc}">${esc(dLab(yr + '-' + m[1]))}부터 새로 시작${ul}</div>`;
+  if (ui) return `<div class="acct-since new${tc}">새로 시작 저장됨${ul}</div>`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return `<div class="acct-since${tc}">${esc(dLab(t))} 매도 뒤 새 시드</div>`;
+  if (t === '시작 시드') return `<div class="acct-since${tc}">시작 시드 (아직 매도 없음)</div>`;
   return '';
 }
 function nsBox(x, realQ, SET, S) {

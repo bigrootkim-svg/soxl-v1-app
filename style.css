@@ -513,3 +513,9 @@ body{word-break:keep-all}
 .acct-since{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
 .undo-b{font:inherit;font-size:11px;font-weight:600;color:#ffc46b;background:rgba(255,170,60,.14);border:1px solid rgba(255,170,60,.55);border-radius:6px;padding:2px 7px;cursor:pointer;line-height:1.4}
 .undo-b:active{transform:scale(.96)}
+/* v12.18zj: 되돌리기 버튼과 되돌릴 값을 한 줄로 */
+.acct-since{gap:4px 8px}
+.undo-r{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.undo-r .dim{font-size:10.5px}
+/* v12.18zk: 되돌리기 줄이 있는 카드 옆 카드도 같은 높이(두 줄 자리) */
+.acct-since.tall{min-height:42px;align-content:flex-start}
