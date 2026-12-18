@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.19d';
+const APP_VER = 'v12.19e';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -159,6 +159,12 @@ function acctLog(code) {
   if (!list || !list.length) return `<div class="lg-box"><div class="dim small">아직 기록이 없어요 <span class="tiny">(서버 RC228 뒤 다음 대조부터)</span></div></div>`;
   const h = L2.head[code] || {};
   const pn = num(h.pnl);
+  if (/이전 회차/.test(String(h.st || ''))) {   // v12.19e(RC234): 새로 시작 뒤 첫 매수 전 = 마지막 실제 회차(운용일지)
+    const rl = list.map((e) => Object.assign({}, e, { note: /수동/.test(e.note) ? '수동' : '' }));
+    return `<div class="lg-box"><div class="dim small">${esc(MD(h.from))} ~ ${esc(MD(h.to))} · <b>이전 회차</b> (새로 시작 전 마지막 회차) · 매수 금액 $${N0(h.seed)}</div>${logRows(rl)}
+    ${pn != null ? `<div class="dim small mt8">회차 실현손익 <b class="${pn >= 0 ? 'pl-up' : 'pl-dn'}">${pn >= 0 ? '+' : '-'}$${N0(Math.abs(pn))}${h.pct !== '' && h.pct != null ? ` (${pn >= 0 ? '+' : ''}${esc(h.pct)}%)` : ''}</b></div>` : ''}
+    <div class="tiny dim">실제 체결(운용일지, 수동 포함) · 새 회차 첫 매수부터는 파이썬 장부로 바뀜</div></div>`;
+  }
   return `<div class="lg-box"><div class="dim small">${esc(MD(h.from))} ~ ${esc(MD(h.to))} 회차 · 시작 시드 $${N0(h.seed)} · ${esc(h.st || '')}</div>${logRows(list)}
     ${pn != null ? `<div class="dim small mt8">회차 손익 <b class="${pn >= 0 ? 'pl-up' : 'pl-dn'}">${pn >= 0 ? '+' : '-'}$${N0(Math.abs(pn))} (${pn >= 0 ? '+' : ''}${esc(h.pct)}%)</b>${list.some((e) => e.note && e.note !== '새 시드') ? ` · 실제와 다른 날 ${list.filter((e) => e.note && e.note !== '새 시드').length}` : ''}</div>` : ''}
     <div class="tiny dim">파이썬 엔진 장부 · ⚠ = 실제 체결(운용일지)과 다른 날</div></div>`;
