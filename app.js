@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18zb';
+const APP_VER = 'v12.18zc';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -129,9 +129,54 @@ function parseOrders(rows) {
   return o;
 }
 // RC187: '계좌현황' 탭 = 계좌별 보유·평단·평가손익·분할 (공식 종가 기준)
+// RC228: '일자별기록' 탭 = 계좌 최근 회차(엔진 장부 + 실제와 다른 날 ⚠) + 백테스트(파이썬 계산) 체결·매도 있던 날
+function parseLog(rows) {
+  if (!rows || !rows.length || (rows[0] || [])[0] !== '일자별기록') return null;
+  const o = { head: {}, acct: {}, bt: { IBS3: [], TAIL: [] } };
+  const ent = (r) => ({ d: String(r[2] || ''), side: r[3], qty: r[4], px: r[5], pct: r[6], aj: r[7], al: r[8], am: r[9], an: r[10], ap: r[11], note: r[12] || '' });
+  rows.slice(1).forEach((r) => {
+    if (!r || !r[0]) return;
+    if (r[0] === '회차') o.head[r[1]] = { from: r[2], to: r[3], seed: r[4], st: r[5], pnl: r[6], pct: r[7] };
+    else if (r[0] === '계좌') (o.acct[r[1]] = o.acct[r[1]] || []).push(ent(r));
+    else if (r[0] === '백테스트' && o.bt[r[1]]) o.bt[r[1]].push(ent(r));
+  });
+  return o;
+}
+let logOpen = {}, btLogOpen = false, btLogKind = 'IBS3', btLogYear = null;
+const MD = (d) => { const s2 = String(d || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(s2)) return s2; return s2.slice(5) + '(' + WDK[new Date(s2 + 'T12:00:00Z').getUTCDay()] + ')'; };
+const N0 = (v) => { const n = num(v); return n == null ? '-' : Math.round(n).toLocaleString('en-US'); };
+function logRows(list) {
+  return list.map((e) => { const buy = e.side === '매수';
+    const top = `${N0(e.qty)}주 @${P(e.px)}` + (buy ? ` · 분할 ${esc(e.aj === '' || e.aj == null ? '-' : e.aj)}` : (e.pct !== '' && e.pct != null ? ` · ${num(e.pct) > 0 ? '+' : ''}${esc(e.pct)}%` : ''));
+    const flat = !(num(e.al) > 0);
+    const bot = flat ? `보유 0주 · 자산 $${N0(e.ap)}` : `보유 ${N0(e.al)}주 · 평단 ${P(e.am)} · 예수금 $${N0(e.an)}`;
+    const nt = e.note && e.note !== '새 시드' ? `<span class="lg-w">${esc(e.note)}</span>` : '';
+    return `<div class="lg-r"><span class="lg-d">${esc(MD(e.d))}</span><span class="lg-s ${buy ? 'buy' : 'sell'}">${esc(e.side)}</span><span class="lg-t">${top}</span><span class="lg-b">${bot}${!buy && (e.note === '새 시드' || num(e.al) === 0) ? ' · <b>새 시드</b>' : ''}</span>${nt}</div>`; }).join('');
+}
+function acctLog(code) {
+  const L2 = parseLog(data.tabs['일자별기록']);
+  const list = L2 && L2.acct[code];
+  if (!list || !list.length) return `<div class="lg-box"><div class="dim small">아직 기록이 없어요 <span class="tiny">(서버 RC228 뒤 다음 대조부터)</span></div></div>`;
+  const h = L2.head[code] || {};
+  const pn = num(h.pnl);
+  return `<div class="lg-box"><div class="dim small">${esc(MD(h.from))} ~ ${esc(MD(h.to))} 회차 · 시작 시드 $${N0(h.seed)} · ${esc(h.st || '')}</div>${logRows(list)}
+    ${pn != null ? `<div class="dim small mt8">회차 손익 <b class="${pn >= 0 ? 'pl-up' : 'pl-dn'}">${pn >= 0 ? '+' : '-'}$${N0(Math.abs(pn))} (${pn >= 0 ? '+' : ''}${esc(h.pct)}%)</b>${list.some((e) => e.note && e.note !== '새 시드') ? ` · 실제와 다른 날 ${list.filter((e) => e.note && e.note !== '새 시드').length}` : ''}</div>` : ''}
+    <div class="tiny dim">파이썬 엔진 장부 · ⚠ = 실제 체결(운용일지)과 다른 날</div></div>`;
+}
+function btLog() {
+  const L2 = parseLog(data.tabs['일자별기록']);
+  if (!L2) return `<div class="lg-box"><div class="dim small">아직 기록이 없어요 <span class="tiny">(서버 RC228 뒤 다음 게시부터)</span></div></div>`;
+  const all = L2.bt[btLogKind] || [];
+  const years = [...new Set(all.map((e) => e.d.slice(0, 4)))].sort().reverse();
+  const yr = years.includes(btLogYear) ? btLogYear : years[0];
+  const list = all.filter((e) => e.d.slice(0, 4) === yr);
+  return `<div class="lg-box"><div class="lg-tg"><button class="mini${btLogKind === 'IBS3' ? '' : ' ghost'}" data-act="bl-k" data-k="IBS3">IBS3</button><button class="mini${btLogKind === 'TAIL' ? '' : ' ghost'}" data-act="bl-k" data-k="TAIL">TAIL</button><span class="dim small">체결·매도 있던 날만</span></div>
+    <div class="lg-yr">${years.map((y) => y === yr ? `<b>${esc(y)}</b>` : `<a data-act="bl-y" data-y="${esc(y)}">${esc(y)}</a>`).join('')}</div>
+    <div class="dim small">${esc(yr || '')}년 ${list.length}줄 · 전체 ${all.length}줄</div>${logRows(list)}</div>`;
+}
 function parseAcct(rows) {
   if (!rows || rows.length < 3 || (rows[0] || [])[0] !== '계좌현황' || (rows[1] || [])[0] !== '계좌') return null;
-  const o = { day: rows[0][1], close: rows[0][3], accts: [] };
+  const o = { day: rows[0][1], closeLab: rows[0][2] || '공식 종가', close: rows[0][3], accts: [] };
   rows.slice(2).forEach((r) => { if (r && r[0] && r[1]) o.accts.push({ code: String(r[0]), real: r[1] === '실계좌', qty: r[2], avg: r[3], pct: r[4], usd: r[5], split: r[6], of: r[7], pseed: r[8], since: r[9], passet: r[10], eh: r[11], vd: r[12], why: r[13] }); });   // RC223: 파이썬 복리 시드·자산, RC225: 엔진 보유·대조·이유
   return o;
 }
@@ -618,7 +663,7 @@ function viewAccounts() {
   const simRows = sim.length ? `<div class="sec">모의 계좌 <span class="dim">앱키 없음 · 파이썬 계산</span></div><div class="card rows">${sim.map((x) =>
     `<div class="r"><span><b>${esc(x.code)}</b> <span class="dim small">${esc(x.qty || '0주')}${x.avg ? ' @' + esc(x.avg) : ''}</span></span>
       <span><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b> <span class="dim small">분할 ${esc(x.split || '0')}/${esc(x.of || '?')}</span></span></div>${PROB(problems(s, x.code))}`).join('')}</div>` : '';
-  return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황</div><div class="sec-sub dim small">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · 공식 종가 ${esc(a.close)}</div>
+  return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황</div><div class="sec-sub dim small">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · ${esc(a.closeLab || '공식 종가')} ${esc(a.close)}</div>
     <div class="acct-grid">${real.map(card).join('') || '<div class="card empty">실계좌 없음 <span class="dim small">(앱키 미등록)</span></div>'}</div>${simRows}${totalSection(ownerTab)}`;
 }
 // v12.18z (RC225): '새로 시작' — 첫 매매일 + 금액 → '설정' 탭 그 계좌 줄의 시작일(= 첫 매매일의 전 거래일)·계좌잔액.
@@ -654,7 +699,9 @@ function nsBox(x, realQ, SET, S) {
   const code = String(x.code).slice(0, 6), done = nsMsg[code];
   const undo = (() => { try { return JSON.parse(ls('soxl_ns_undo_' + code) || 'null'); } catch (e) { return null; } })();
   const undoBtn = undo && Date.now() - undo.t < 6 * 3600e3 ? `<button class="mini ghost" data-act="ns-undo" data-code="${esc(code)}">되돌리기 (${esc(undo.before[0] || '?')} · ${esc(USD0(num(undo.before[1])))})</button>` : '';
-  if (nsOpen !== code) return `<div class="ns-row">${done ? `<span class="small ${done.ok ? 't-ok' : 't-bad'}">${esc(done.text)}</span>` : '<span></span>'}<span>${undoBtn}<button class="mini ghost" data-act="ns-open" data-code="${esc(code)}">새로 시작</button></span></div>`;
+  const lgL = (parseLog(data.tabs['일자별기록']) || { acct: {} }).acct[code] || [];
+  const lgBtn = `<button class="mini${logOpen[code] ? '' : ' ghost'}" data-act="lg-open" data-code="${esc(code)}">일자별 기록${lgL.length ? ' · ' + lgL.length + '줄' : ''}</button>`;
+  if (nsOpen !== code) return `<div class="ns-row"><span class="ns-l">${lgBtn}${done ? `<span class="small ${done.ok ? 't-ok' : 't-bad'}">${esc(done.text)}</span>` : ''}</span><span>${undoBtn}<button class="mini ghost" data-act="ns-open" data-code="${esc(code)}">새로 시작</button></span></div>${logOpen[code] ? acctLog(code) : ''}`;
   if (realQ > 0) return `<div class="ns-box"><b class="small">새로 시작</b><div class="small t-warn mt8">⚠ 지금 ${esc(realQ)}주 보유 중이라 새로 시작할 수 없어요. 매도로 0주가 된 뒤에 하세요.</div><div class="btedit"><button class="mini ghost" data-act="ns-x">닫기</button></div></div>`;
   const minF = nsMinFirst(S);
   return `<div class="ns-box"><b class="small">새로 시작 · ${esc(code)}</b>
@@ -1105,6 +1152,10 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v && btCheck()) btSave(v); }
   if (b.dataset.act === 'bt-reset') btSave('');
+  if (b.dataset.act === 'lg-open') { logOpen[b.dataset.code] = !logOpen[b.dataset.code]; render(); return; }
+  if (b.dataset.act === 'bl-open') { btLogOpen = !btLogOpen; render(); return; }
+  if (b.dataset.act === 'bl-k') { btLogKind = b.dataset.k; btLogYear = null; render(); return; }
+  if (b.dataset.act === 'bl-y') { btLogYear = b.dataset.y; render(); return; }
   if (b.dataset.act === 'ns-open') { nsOpen = b.dataset.code; render(); setTimeout(nsPreview, 50); }
   if (b.dataset.act === 'ns-x') { nsOpen = null; render(); }
   if (b.dataset.act === 'ns-save') nsSave(b.dataset.code);
@@ -1127,7 +1178,7 @@ function viewBt() {
     <div class="state bt-st"><span class="dot"></span><span>${b.tabErr ? '설정 탭을 읽지 못해 구글시트 결과만' : n ? '파이썬 ' + n + '곳이 <span class="nw">구글시트<small>(백테스트)</small></span>와 다름' : '파이썬 = <span class="nw">구글시트<small>(백테스트)</small></span>'}</span></div>
     <div class="note2 mt8"><span>기간</span><b>${esc(b.period)} (${esc(b.years)})</b>${b.start ? `<span>시작일</span><b>${btStartBox(b.start)}</b>` : ''}<span>시드</span><b>${esc(String(b.seedNote || '$10,000').replace(/^가상\s*시드\s*/, ''))}</b><span>엔진</span><b>파이썬</b></div>
     ${b.changes.length ? `<div class="chips mt8">${b.changes.map((c) => chip('warn', `${c.kind} ${c.key} ${c.a}→${c.b}`)).join('')}</div>` : ''}
-    <div class="when">${esc(ago(b.updated))} · 설정 탭을 고치면 다음 게시 때 다시 계산</div></div>`;
+    <div class="when lg-when"><span>${esc(ago(b.updated))} · 설정 탭을 고치면 다음 게시 때 다시 계산</span><button class="mini${btLogOpen ? '' : ' ghost'}" data-act="bl-open">일자별 기록</button></div>${btLogOpen ? btLog() : ''}</div>`;
   const KP = ['최종 자산', '총수익률', '연평균 수익률', '최대 낙폭(MDD)', '매수 횟수', '매도 횟수', '승률(매도 기준)', '매도당 평균 손익', '평균 보유일', '최장 보유일'];
   const one = (kind, iF, iS) => {
     const v = (lab, i) => (b.kpi[lab] || [])[i] || '-';
