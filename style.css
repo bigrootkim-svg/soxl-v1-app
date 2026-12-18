@@ -495,3 +495,7 @@ body{word-break:keep-all}
 .lg-b,.lg-w{grid-column:2/4;text-align:right;font-size:12px}
 .lg-b{color:var(--muted)}.lg-b b{color:var(--ok);font-weight:600}
 .lg-w{color:var(--warn)}
+/* v12.18zd: '새로 시작'·'되돌리기' 버튼 글자 한 줄 (되돌리기가 생기면 '새로/시작'으로 꺾이던 것) */
+.ns-row .mini{white-space:nowrap;flex:none}
+.ns-row>span:first-child{min-width:0}
+.ns-row>span:last-child{flex:none;max-width:62%}
