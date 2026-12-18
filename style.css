@@ -499,3 +499,6 @@ body{word-break:keep-all}
 .ns-row .mini{white-space:nowrap;flex:none}
 .ns-row>span:first-child{min-width:0}
 .ns-row>span:last-child{flex:none;max-width:62%}
+/* v12.18ze: 시드 밑 한 줄 — 언제 생긴 시드인지 */
+.acct-since{font-size:11px;color:var(--dim);margin-top:-2px}
+.acct-since.new{color:var(--accent,#2f6fed)}

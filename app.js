@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.18zd';
+const APP_VER = 'v12.18ze';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -644,7 +644,8 @@ function viewAccounts() {
     const rcls = hasN ? (lr.st === '부족' ? 't-bad' : lr.st === '충분' ? 't-ok' : 't-warn') : '';
     const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
     const realQ = Math.max(num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0, lv && num(lv.qty) ? num(lv.qty) : 0);
-    return `<div class="card"><div class="acct-h"><span><b>${esc(x.code)}</b>${mini}</span><span class="chip s-ok">실계좌</span></div>
+    const since = seed != null ? sinceLine(x.since) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
+    return `<div class="card"><div class="acct-h"><span><b>${esc(x.code)}</b>${mini}</span><span class="chip s-ok">실계좌</span></div>${since}
       <div class="kpis acct-k"><div class="kpi"><small>보유</small><b>${esc(x.qty || '-')}</b></div>
         <div class="kpi"><small>평단</small><b>${esc(x.avg || '-')}</b></div>
         <div class="kpi"><small>평가손익</small><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b><span class="dim tiny ${plCls(x.usd)}">${esc(usd)}</span></div>
@@ -695,13 +696,22 @@ function nsCalc(code, first, amt, SET) {
   const q = of ? Math.floor(seed / of / 10) * 10 : null;
   return { seed, rate: rt || '0%', of, m1, q, buy1: q != null ? q * m1 : null, base: first, warm: [prevTD(prevTD(prevTD(first))), prevTD(prevTD(first)), prevTD(first)], kind, before: [r.start, r.bal] };
 }
+function sinceLine(v) {
+  const t = String(v || '').trim(); if (!t) return '';
+  const m = t.match(/^새로 시작\s+(\d{2}-\d{2})$/);
+  const yr = String(new Date().getFullYear());
+  if (m) return `<div class="acct-since new">${esc(dLab(yr + '-' + m[1]))}부터 새로 시작</div>`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return `<div class="acct-since">${esc(dLab(t))} 매도 뒤 새 시드</div>`;
+  if (t === '시작 시드') return '<div class="acct-since">시작 시드 (아직 매도 없음)</div>';
+  return '';
+}
 function nsBox(x, realQ, SET, S) {
   const code = String(x.code).slice(0, 6), done = nsMsg[code];
   const undo = (() => { try { return JSON.parse(ls('soxl_ns_undo_' + code) || 'null'); } catch (e) { return null; } })();
   const undoBtn = undo && Date.now() - undo.t < 6 * 3600e3 ? `<button class="mini ghost" data-act="ns-undo" data-code="${esc(code)}">되돌리기 (${esc(undo.before[0] || '?')} · ${esc(USD0(num(undo.before[1])))})</button>` : '';
   const lgL = (parseLog(data.tabs['일자별기록']) || { acct: {} }).acct[code] || [];
   const lgBtn = `<button class="mini${logOpen[code] ? '' : ' ghost'}" data-act="lg-open" data-code="${esc(code)}">일자별 기록${lgL.length ? ' · ' + lgL.length + '줄' : ''}</button>`;
-  if (nsOpen !== code) return `<div class="ns-row"><span class="ns-l">${lgBtn}${done ? `<span class="small ${done.ok ? 't-ok' : 't-bad'}">${esc(done.text)}</span>` : ''}</span><span>${undoBtn}<button class="mini ghost" data-act="ns-open" data-code="${esc(code)}">새로 시작</button></span></div>${logOpen[code] ? acctLog(code) : ''}`;
+  if (nsOpen !== code) return `<div class="ns-row"><span class="ns-l">${lgBtn}${done && !done.ok ? `<span class="small t-bad">${esc(done.text)}</span>` : ''}</span><span>${undoBtn}<button class="mini ghost" data-act="ns-open" data-code="${esc(code)}">새로 시작</button></span></div>${logOpen[code] ? acctLog(code) : ''}`;
   if (realQ > 0) return `<div class="ns-box"><b class="small">새로 시작</b><div class="small t-warn mt8">⚠ 지금 ${esc(realQ)}주 보유 중이라 새로 시작할 수 없어요. 매도로 0주가 된 뒤에 하세요.</div><div class="btedit"><button class="mini ghost" data-act="ns-x">닫기</button></div></div>`;
   const minF = nsMinFirst(S);
   return `<div class="ns-box"><b class="small">새로 시작 · ${esc(code)}</b>
