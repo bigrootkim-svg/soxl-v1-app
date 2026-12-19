@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.19g';
+const APP_VER = 'v12.19h';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1296,9 +1296,10 @@ function viewBt() {
     const v = (lab, i) => (b.kpi[lab] || [])[i] || '-';
     // v12.17s: 괄호 = 세후(양도세를 다음 해 5월 그 전략 계좌에서 냈다면). 값이 같으면 괄호 없음
     const tx = (lab, i) => { const t = b.kpiTax && (b.kpiTax[lab] || [])[i]; return t && t !== '-' ? t : ''; };
+    const TAXL = ['최종 자산', '총수익률', '연평균 수익률'];   // v12.19h: 세후 괄호는 이 셋만 (최대 낙폭 제외)
     const withTax = (val, t) => `${esc(val)}${t && t !== val ? `<div class="n tx">(${esc(t)})</div>` : ''}`;
     const rows = KP.map((lab) => { const f = v(lab, iF), s2 = b.tabErr ? '-' : v(lab, iS);
-      return `<div>${esc(({ '연평균 수익률': '연평균', '최대 낙폭(MDD)': '최대 낙폭', '승률(매도 기준)': '승률', '매도당 평균 손익': '매도당 손익' })[lab] || lab)}</div><div class="v">${withTax(f, tx(lab, iF))}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${withTax(s2, b.tabErr ? '' : tx(lab, iS))}</div>`; }).join('')
+      return `<div>${esc(({ '연평균 수익률': '연평균', '최대 낙폭(MDD)': '최대 낙폭', '승률(매도 기준)': '승률', '매도당 평균 손익': '매도당 손익' })[lab] || lab)}</div><div class="v">${withTax(f, TAXL.includes(lab) ? tx(lab, iF) : '')}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${withTax(s2, b.tabErr || !TAXL.includes(lab) ? '' : tx(lab, iS))}</div>`; }).join('')
       + (b.kpiTax && b.kpiTax['낸 양도세 합계'] ? `<div>낸 양도세</div><div class="v">${esc(tx('낸 양도세 합계', iF))}</div><div class="v">${esc(b.tabErr ? '-' : tx('낸 양도세 합계', iS))}</div>` : '');
     const endOf = (yy, i) => { const e = b.end.find((x) => x.y === yy); const r = b.yr.find((x) => x.y === yy);
       const a = e ? (e.v[i] || '') : '', p = r ? String(r.v[i] || '').replace(/^'/, '') : '';
