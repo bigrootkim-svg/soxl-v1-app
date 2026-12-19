@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.19e';
+const APP_VER = 'v12.19f';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -529,6 +529,7 @@ function parseTotal(rows) {
   return o;
 }
 const USD = (v, sign) => v == null ? '–' : (sign && v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const USDF = (v) => v == null ? '–' : USD(Math.floor(v));   // v12.19f: 이체가능은 달러 단위(센트 버림)
 const USDC = (v) => v == null ? '–' : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PCT = (v) => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
 const SGN = (v) => v == null ? '' : v > 0 ? 't-ok' : v < 0 ? 't-bad' : '';
@@ -611,10 +612,10 @@ function totalSection(owner) {
   if (la.length) {
     const tot = la.reduce((s, a) => s + (a.tot || 0), 0);
     now = `<div class="th latest"><span class="now-c"><b class="now-l">현재</b>${pend}<br class="now-br"><span class="tiny dim now-at">${esc(L.at)}</span></span>${plain(tot, pick('IBS3', 'tot'), pick('TAIL', 'tot'), pick('FUND', 'tot'))}</div>
-      <div class="th xrow${RZ ? ' xmid' : ''}"><span>이체가능</span><span></span>${['IBS3', 'TAIL', 'FUND'].map((k) => `<span>${pick(k, 'frcr') == null ? '–' : esc(USDC(pick(k, 'frcr')))}</span>`).join('')}</div>${topRz((L.sess && L.sess.day) || '')}`;
+      <div class="th xrow${RZ ? ' xmid' : ''}"><span>이체가능</span><span></span>${['IBS3', 'TAIL', 'FUND'].map((k) => `<span>${pick(k, 'frcr') == null ? '–' : esc(USDF(pick(k, 'frcr')))}</span>`).join('')}</div>${topRz((L.sess && L.sess.day) || '')}`;
   } else if (days.length) {
     const d = (t.byDay[days[0].day] || []).find((z) => z.owner === owner);
-    const c = (k) => { const x = t.cash.find((z) => z.owner === owner && z.kind === k); return x ? esc(USDC(x.frcr)) : '–'; };
+    const c = (k) => { const x = t.cash.find((z) => z.owner === owner && z.kind === k); return x ? esc(USDF(x.frcr)) : '–'; };
     if (d) now = `<div class="th latest"><span><b class="now-l">현재</b>${pend}<br><span class="tiny dim">${esc(t.cashAt || days[0].day.slice(5))}</span></span>${cells(d.tot, d.diff, d.ib, d.ta, d.fu)}</div>
       <div class="th xrow"><span>이체가능</span><span></span><span>${c('IBS3')}</span><span>${c('TAIL')}</span><span>${c('FUND')}</span></div>`;
   }
