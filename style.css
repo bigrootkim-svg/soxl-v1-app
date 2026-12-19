@@ -550,3 +550,13 @@ body{word-break:keep-all}
 .tot-hist .pastp-s{display:flex;justify-content:space-between;align-items:center;padding:10px 0 6px;font-size:12.5px;font-weight:600;color:#7cc4ff}
 .tot-hist .pastp[open] .pastp-s .caret{transform:rotate(180deg)}
 .tot-hist .pastp[open] .pastp-s span:first-child::after{content:' (접기)';font-weight:400;color:var(--dim,#8a93a8)}
+
+/* v12.19g: 백테스트 일자별 기록 한 줄 표 */
+.bl1{display:grid;grid-template-columns:.85fr .62fr 1.15fr 1.75fr 1.25fr;gap:0 3px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
+.bl1>span{text-align:center;overflow:hidden;text-overflow:ellipsis}.bl1>.w{display:none}.bl1>.hd{order:1}.bl1>.pl{order:2}.bl1>.as{order:3}
+.bl1h{font-size:11px;color:var(--muted);padding:2px 0 5px;cursor:default}.bl1.s{background:rgba(52,211,153,.06)}
+.bl1.o{background:rgba(96,165,250,.10);box-shadow:inset 3px 0 0 var(--accent)}
+.bl1 .pp{font-size:10.5px;font-weight:400;display:block;line-height:1.1}.bl1 .g{color:var(--ok)}.bl1 .r{color:var(--bad)}
+.bl1x{display:flex;justify-content:center;gap:4px 12px;flex-wrap:wrap;padding:6px 6px 7px;border-bottom:1px solid var(--line);background:rgba(96,165,250,.07);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bl1x b{color:var(--fg);font-weight:600}
+@media (min-width:680px){.bl1 .pp{display:inline;font-size:11px}.bl1>.hd,.bl1>.pl,.bl1>.as{order:0}.bl1{grid-template-columns:.95fr .55fr .95fr .85fr .5fr 2.3fr 1fr .85fr 1.05fr 1.05fr 1.05fr;gap:0 5px;font-size:12.5px;cursor:default}.bl1>.w{display:block}.bl1.o{background:none;box-shadow:none}.bl1.s.o{background:rgba(52,211,153,.06)}.bl1x{display:none}}
