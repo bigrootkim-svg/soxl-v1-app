@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.19i';
+const APP_VER = 'v12.19j';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -730,7 +730,7 @@ function viewAccounts() {
       <div class="gauge"><i class="w${w}"></i></div>${PROB(pr)}
       ${(() => { const p = pvOf(x.code); return p ? `<div class="pv-acct"><div class="r"><b class="small">${esc(S.day.slice(5))} 예상 주문</b><span class="chip s-skip">참고</span></div>
         <div class="dim small">${p.bq > 0 ? '매수 ' + esc(Q(p.bq)) + ' @' + esc(P(p.bpx)) : '매수 없음'} · ${p.sq > 0 ? '매도 ' + esc(Q(p.sq)) + ' @' + esc(P(p.spx)) : '매도 없음'}${p.note ? ` · <span class="t-bad">${esc(p.note)}</span>` : ''}</div></div>` : ''; })()}
-      ${x.real && x.v1q ? `<div class="eng-line small dim">V1 장부 ${esc(x.v1q)}${x.v1a ? ' · 평단 ' + esc(x.v1a) : ''}${x.oth && !/^0/.test(String(x.oth)) ? ' · 그 밖 ' + esc(x.oth) : ''}</div>` : ''}
+      ${x.real && x.v1q ? v1Line(x) : ''}
       ${x.vd && !(S && S.day && a.day && S.day !== a.day) && /확인 못/.test(x.vd) ? `<div class="eng-line small dim">· 보유 대조 못 함 (${esc(String(a.day).slice(5))} 10:01 실제 보유 기록 없음)</div>` : ''}
       ${x.vd && !(S && S.day && a.day && S.day !== a.day) && !/확인 못/.test(x.vd) ? `<div class="eng-line small ${/이유 없음/.test(x.vd) ? 't-bad' : /다름/.test(x.vd) ? 't-warn' : 'dim'}">${/같음/.test(x.vd) ? '✓' : /이유 없음/.test(x.vd) ? '⛔' : /다름/.test(x.vd) ? '⚠' : '·'} 보유 엔진 ${esc(x.eh || '-')} · 실제 ${esc(x.qty || '-')}${x.why ? ' (' + esc(x.why) + ')' : /같음/.test(x.vd) ? ' 같음' : ''}</div>` : ''}
       <div class="ordbox"><div class="r"><b class="small">${esc(isSim ? ordLabel.replace('주문', '모의 주문') : ordLabel)} ${ords.length}건</b></div>
@@ -822,6 +822,67 @@ function nsBox(x, realQ, SET, S) {
     <div id="nsPrev" class="small dim mt8"></div>
     <div class="tiny dim mt8">시드 = ROUNDUP(금액 + 금액×가상증률, 0) · 다음 장마감 전 파이썬 계산부터 적용 · 원본 시트 Main 시작일·계좌잔액도 같은 값으로 바꿔 주세요 (전환 전까지)</div>
     <div class="btedit"><button class="mini" data-act="ns-save" data-code="${esc(code)}">저장</button><button class="mini ghost" data-act="ns-x">취소</button></div><div id="nsMsg" class="tiny"></div></div>`;
+}
+// v12.19j (RC245): V1 장부 줄 = V1 몫 · V1 평단 vs 계좌 평단(수동·암살자 섞인 값) · '외부 매도' 입력
+let v1Open = null; const v1Msg = {};
+function v1Line(x) {
+  const code = String(x.code).slice(0, 6), q = num(String(x.v1q).replace(/[^0-9.]/g, ''));
+  const oth = x.oth && !/^0/.test(String(x.oth)) ? ' · 그 밖 ' + esc(x.oth) : '';
+  const avg = x.v1a ? ' · V1 평단 ' + esc(x.v1a) + (x.avg && x.avg !== x.v1a ? ' <span class="dim">(계좌 ' + esc(x.avg) + ')</span>' : '') : '';
+  const btn = q > 0 ? `<button class="mini ghost" data-act="v1-open" data-code="${esc(code)}">외부 매도</button>` : '';
+  const m = v1Msg[code] ? `<div class="tiny ${v1Msg[code].ok ? 'dim' : 't-bad'}">${esc(v1Msg[code].text)}</div>` : '';
+  return `<div class="eng-line small dim v1-l"><span>V1 장부 ${esc(x.v1q)}${avg}${oth}</span>${btn}</div>${m}${v1Open === code ? v1Box(code, q) : ''}${v1List(code)}`;
+}
+function v1Rows() {
+  const t = data.tabs['V1매도'] || [];
+  return t.slice(1).filter((r) => r && r[0] && r[1]).map((r) => ({ id: String(r[0]), code: String(r[1]), day: String(r[2]), qty: r[3], px: r[4], memo: r[5] || '', kind: String(r[6] || '') }));
+}
+function v1List(code) {
+  const rows = v1Rows().filter((r) => r.code === code && r.kind === '매도').slice(-3);
+  const cancelled = new Set(v1Rows().filter((r) => r.kind === '취소').map((r) => r.id));
+  if (!rows.length) return '';
+  return '<div class="tiny dim v1-list">' + rows.map((r) => `${esc(r.day.slice(5))} 외부 매도 ${esc(r.qty)}주 @${esc(r.px)}${r.memo ? ' · ' + esc(r.memo) : ''}` +
+    (cancelled.has(r.id) ? ' <span class="t-warn">취소됨</span>' : ` <button class="undo-b" data-act="v1-undo" data-code="${esc(code)}" data-id="${esc(r.id)}">취소</button>`)).join('<br>') + '</div>';
+}
+function v1Box(code, q) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+  return `<div class="ns-box"><b class="small">외부 매도 · ${esc(code)}</b>
+    <div class="tiny dim">V1이 산 주식을 수동·다른 전략으로 판 경우만 적어요. V1 장부에서 그만큼 뺍니다 (V1 지금 ${esc(q)}주).</div>
+    <div class="ns-f"><label class="small dim">매도일</label><input id="v1Day" type="date" max="${esc(today)}" value="${esc(today)}"></div>
+    <div class="ns-f"><label class="small dim">수량</label><input id="v1Qty" inputmode="numeric" placeholder="10"></div>
+    <div class="ns-f"><label class="small dim">체결가</label><input id="v1Px" inputmode="decimal" placeholder="31.20"></div>
+    <div class="ns-f"><label class="small dim">메모</label><input id="v1Memo" maxlength="20" placeholder="애프터 수동"></div>
+    <div class="btedit"><button class="mini" data-act="v1-save" data-code="${esc(code)}" data-q="${esc(q)}">저장</button><button class="mini ghost" data-act="v1-x">취소</button></div><div id="v1M" class="tiny"></div></div>`;
+}
+async function v1Post(body) {
+  const url = ls(LS.url), key = ls(LS.key);
+  if (!url || !key) { openSetup(); return null; }
+  const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ k: key, op: 'v1_sale' }, body)) });
+  return r.json();
+}
+async function v1Save(code, have) {
+  const d = $('v1Day').value, q = String($('v1Qty').value || '').trim(), p = String($('v1Px').value || '').trim().replace(/[$,]/g, ''), memo = String($('v1Memo').value || '').trim(), m = $('v1M');
+  let err = '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err = '매도일을 고르세요';
+  else if (!/^\d{1,5}$/.test(q) || +q <= 0) err = '수량은 1 이상 정수';
+  else if (+q > +have) err = 'V1 장부(' + have + '주)보다 많아요';
+  else if (!/^\d{1,5}(\.\d{1,4})?$/.test(p) || +p <= 0) err = '체결가 형식이 맞지 않아요';
+  if (err) { m.innerHTML = '<span class="t-warn">⚠ ' + esc(err) + '</span>'; return; }
+  m.textContent = '저장 중…';
+  try {
+    const j = await v1Post({ code, day: d, qty: q, price: p, memo });
+    if (!j || !j.ok) { m.innerHTML = '<span class="t-bad">저장 못 함 (' + esc((j && j.error) || '?') + ') — Apps Script 새 버전 배포가 필요할 수 있어요</span>'; return; }
+    v1Msg[code] = { ok: true, text: '접수됨 · 2분 안에 서버가 V1 장부에서 빼고 텔레그램으로 알려요' };
+    v1Open = null; render(); setTimeout(() => { try { load(); } catch (x) {} }, 1500);
+  } catch (x) { m.textContent = '연결이 안 됩니다 — 잠시 뒤 다시'; }
+}
+async function v1Undo(code, id) {
+  try {
+    const j = await v1Post({ code, undo: id });
+    v1Msg[code] = j && j.ok ? { ok: true, text: '취소 접수됨 · 2분 안에 V1 장부에 되돌려요' } : { ok: false, text: '취소 못 함 (' + ((j && j.error) || '?') + ')' };
+    render(); setTimeout(() => { try { load(); } catch (x) {} }, 1500);
+  } catch (x) { v1Msg[code] = { ok: false, text: '연결이 안 됩니다' }; render(); }
 }
 function nsPreview() {
   const f = $('nsFirst'), a = $('nsAmt'), out = $('nsPrev'), sv = document.querySelector('[data-act=ns-save]');
@@ -1270,6 +1331,10 @@ document.addEventListener('click', (ev) => {
   if (b.dataset.act === 'bl-y') { btLogYear = b.dataset.y; render(); return; }
   if (b.dataset.act === 'bl-row') { if (window.matchMedia && window.matchMedia('(min-width:680px)').matches) return; btRowOpen[b.dataset.k] = !btRowOpen[b.dataset.k]; render(); return; }
   if (b.dataset.act === 'ns-open') { nsOpen = b.dataset.code; render(); setTimeout(nsPreview, 50); }
+  if (b.dataset.act === 'v1-open') { v1Open = b.dataset.code; render(); }
+  if (b.dataset.act === 'v1-x') { v1Open = null; render(); }
+  if (b.dataset.act === 'v1-save') v1Save(b.dataset.code, b.dataset.q);
+  if (b.dataset.act === 'v1-undo') v1Undo(b.dataset.code, b.dataset.id);
   if (b.dataset.act === 'ns-x') { nsOpen = null; render(); }
   if (b.dataset.act === 'ns-save') nsSave(b.dataset.code);
   if (b.dataset.act === 'ns-undo') nsUndo(b.dataset.code);
