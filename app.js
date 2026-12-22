@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.19j';
+const APP_VER = 'v12.19k';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -562,6 +562,7 @@ function parseLive(rows) {     // RC218: '현재' 탭 = 앱을 열 때 서버가
     if (r[0] === '시세') o.quote = { o: num(r[1]), h: num(r[2]), l: num(r[3]), c: num(r[4]), at: r[5] };
     if (r[0] === '예상') o.prev.push({ owner: r[1], kind: r[2], bpx: num(r[3]), bq: num(r[4]), spx: num(r[5]), sq: num(r[6]), note: r[7] || '' });
     if (r[0] === '여유') o.runway.push({ owner: r[1], kind: r[2], n: r[3] === '' ? '' : num(r[3]), st: r[4] || '', target: r[5] || '', at: r[6] || '' });   // RC221
+    if (r[0] === '출처') (o.src = o.src || []).push({ owner: r[1], kind: r[2], src: r[3], ok: r[4] === '승인', when: r[5] || '' });   // RC253
     if (r[0] === '예수금') o.cash.push({ owner: r[1], kind: r[2], need: num(r[3]), able: num(r[4]), short: num(r[5]) });
   });
   return o;
@@ -858,7 +859,7 @@ async function v1Post(body) {
   const url = ls(LS.url), key = ls(LS.key);
   if (!url || !key) { openSetup(); return null; }
   const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ k: key, op: 'v1_sale' }, body)) });
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ k: key, op: 'v1_sale' }, body)) });   // body.op overrides (RC253 order_source)
   return r.json();
 }
 async function v1Save(code, have) {
@@ -1164,6 +1165,31 @@ async function setSave(value) {
     setTimeout(() => { try { load(); } catch (x) {} }, 1500);
   } catch (x) { if (msg) msg.textContent = '연결이 안 됩니다 — 잠시 뒤 다시'; }
 }
+// v12.19k (RC253): 계좌별 주문값 출처(시트/파이썬) 보기 + 바꾸기. 요청은 Apps Script → '주문출처' 탭 → 서버가 2분 안에 적용(다음 사전점검부터).
+const srcMsg = {};
+function orderSourceCard() {
+  const L = data && parseLive(data.tabs['현재']);
+  const rows = (L && L.src) || [];
+  if (!rows.length) return '';
+  const code6 = (r) => r.owner + '_' + r.kind;
+  const body = rows.map((r) => {
+    const c = code6(r), py = r.src === 'PYTHON';
+    const m = srcMsg[c] ? `<div class="tiny ${srcMsg[c].ok ? 'dim' : 't-bad'}">${esc(srcMsg[c].text)}</div>` : '';
+    const btn = r.ok ? `<button class="mini ${py ? 'ghost' : ''}" data-act="src-set" data-code="${esc(c)}" data-src="${py ? 'SHEET' : 'PYTHON'}">${py ? '시트로' : '파이썬으로'}</button>` : '<span class="tiny dim">서버 승인 필요</span>';
+    return `<div class="r"><span>${esc(c)} <b class="${py ? 't-ok' : ''}">${py ? '파이썬' : '시트'}</b><div class="dim tiny">${esc(r.when || '')}${r.ok ? '' : ' · 서버 설정에 승인 문구가 없어 전부 시트'}</div>${m}</span>${btn}</div>`;
+  }).join('');
+  return `<div class="sec">주문값 출처 <span class="dim">(바꾸면 다음 사전점검부터)</span></div><div class="card rows">${body}
+    <div class="tiny dim" style="padding:6px 0 2px">시트 = 원본 ORDER_LOC 값으로 주문 · 파이썬 = 엔진 계산값으로 주문(관문은 시트 그대로). 파이썬이 실패하면 그 계좌 주문 없음 + 경보.</div></div>`;
+}
+async function srcSet(code, src) {
+  if (src === 'PYTHON' && !confirm(code + ' 주문값을 파이썬 계산으로 바꿉니다.\n다음 사전점검(05:58)부터 실제 주문에 쓰입니다. 계속할까요?')) return;
+  srcMsg[code] = { ok: true, text: '요청 중…' }; render();
+  try {
+    const j = await v1Post({ op: 'order_source', code, source: src });
+    srcMsg[code] = j && j.ok ? { ok: true, text: '접수됨 · 2분 안에 서버가 적용하고 텔레그램으로 알려요' } : { ok: false, text: '요청 못 함 (' + ((j && j.error) || '?') + ') — Apps Script 새 버전 배포가 필요할 수 있어요' };
+  } catch (x) { srcMsg[code] = { ok: false, text: '연결이 안 됩니다' }; }
+  render(); setTimeout(() => { try { load(); } catch (x) {} }, 90000);
+}
 function viewSet() {
   const st = parseSet(data.tabs['설정']);
   const ck = parseCheck(data.tabs['전략설정']);
@@ -1177,6 +1203,7 @@ function viewSet() {
     <div class="state"><span class="dot"></span>${sk === 'ok' ? '원본 시트와 같음' : sk === 'warn' ? '원본 시트와 ' + esc(ck.n) + '곳 다름' : '대조 기록 없음'}</div>
     <div class="note2 mt8"><span>파이썬 계산</span><b>이 설정 값</b><span>실제 주문</span><b>원본 시트 값</b></div>
     <div class="when">${ck.day ? '대조 ' + esc(ck.day) + ' 세션 · ' : ''}${esc(ago(ck.updated))}</div></div>`;
+  const srcCard = orderSourceCard();
   const probs = ck.probs.length ? `<div class="sec t-bad">입력 오류 — 그날 파이썬 계산을 하지 않음</div><div class="card rows">${ck.probs.map((p) =>
     `<div class="r"><span>${esc(p.where)} <span class="dim">${esc(p.label || p.what)}</span></span><span class="t-bad">${esc(p.code)}</span></div>`).join('')}</div>` : '';
   const acct = `<div class="sec">① 계좌</div><div class="card rows">${st.acct.map((a) => {
@@ -1211,7 +1238,7 @@ function viewSet() {
   st.items.forEach((x) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'c:' + k + ':' + x.cell; if (setPending[pk] != null && String(k === 'IBS3' ? x.ib : x.ta) === setPending[pk]) delete setPending[pk]; }));
   st.mult.forEach((m) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'm:' + k + ':' + m.n; if (setPending[pk] != null && String(k === 'IBS3' ? m.ib : m.ta) === setPending[pk]) delete setPending[pk]; }));
   const tip = `<div class="card edtip">값을 누르면 바꿀 수 있어요 · <b>파이썬 계산·백테스트</b>에만 쓰임 (실제 주문은 원본 시트 그대로) · 원본과 다르게 바꾸면 파이썬 대조가 '다름'으로 나와요</div>`;
-  return `${setEditor()}<div class="cols"><div>${hero}${tip}${probs}${acct}${half[0]}</div><div>${half[1] !== undefined ? '<div class="sec">② 매도</div>' + half[1] : ''}${mult}${exc}${tabs}${drift}</div></div>`;
+  return `${setEditor()}<div class="cols"><div>${hero}${srcCard}${tip}${probs}${acct}${half[0]}</div><div>${half[1] !== undefined ? '<div class="sec">② 매도</div>' + half[1] : ''}${mult}${exc}${tabs}${drift}</div></div>`;
 }
 // RC196: ⚙ 전략 = [설정 | 백테스트] — 백테스트 = 대시보드 '백테스트' 탭 (백테스트파일 조건 vs '설정' 탭 조건, 같은 엔진·같은 기간)
 let stratSub = ls('soxl_strat_sub') || 'set';
@@ -1334,6 +1361,7 @@ document.addEventListener('click', (ev) => {
   if (b.dataset.act === 'v1-open') { v1Open = b.dataset.code; render(); }
   if (b.dataset.act === 'v1-x') { v1Open = null; render(); }
   if (b.dataset.act === 'v1-save') v1Save(b.dataset.code, b.dataset.q);
+  if (b.dataset.act === 'src-set') srcSet(b.dataset.code, b.dataset.src);
   if (b.dataset.act === 'v1-undo') v1Undo(b.dataset.code, b.dataset.id);
   if (b.dataset.act === 'ns-x') { nsOpen = null; render(); }
   if (b.dataset.act === 'ns-save') nsSave(b.dataset.code);
