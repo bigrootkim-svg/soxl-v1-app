@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.20a';
+const APP_VER = 'v12.20b';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -725,10 +725,20 @@ function viewAccounts() {
     const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${isSim ? '' : ''}${!isSim && lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
     const realQ = Math.max(num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0, lv && num(lv.qty) ? num(lv.qty) : 0);
     const since = seed != null ? sinceLine(x.since, String(x.code).slice(0, 6), anyUndo) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
+    // v12.20b: 실계좌 보유·평단·평가손익 = 그 전략(V1 장부) 몫만, 수동·암살자 몫은 보유 칸 아래 작게 '그 밖 n주'
+    const own = !isSim && x.real && x.v1q !== undefined && String(x.v1q) !== '';
+    const oQ = own ? num(String(x.v1q).replace(/[^0-9.]/g, '')) || 0 : null, oA = own ? num(String(x.v1a || '').replace(/[^0-9.]/g, '')) : null;
+    const cl = num(String(a.close || '').replace(/[^0-9.]/g, ''));
+    const oPct = own && oQ > 0 && oA && cl ? (cl / oA - 1) * 100 : null, oUsd = oPct != null ? (cl - oA) * oQ : null;
+    const othN = own ? num(String(x.oth || '').replace(/[^0-9.-]/g, '')) : null;
+    const othTxt = othN ? `<span class="dim tiny blk">그 밖 ${esc(Q(othN) || othN + '주')}</span>` : '';
+    const kQ = own ? (Q(oQ) || oQ + '주') : (x.qty || '-'), kA = own ? (oQ > 0 && oA ? P(oA) : '-') : (x.avg || '-');
+    const kPct = own ? (oPct == null ? '-' : (oPct >= 0 ? '+' : '') + oPct.toFixed(2) + '%') : (x.pct || '-');
+    const kUsd = own ? (oUsd == null ? '' : (oUsd >= 0 ? '+$' : '-$') + Math.abs(oUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : usd;
     return `<div class="card${isSim ? ' simc' : ''}"><div class="acct-h"><span class="acct-hl"><b>${esc(x.code)}</b>${isSim ? ' <span class="chip s-skip">모의</span>' : ''}<span class="acct-hc">${mini}${isSim ? '<span class="tiny dim blk">앱키 없음 · 파이썬 장부 · 실제 주문 없음</span>' : since}</span></span></div>
-      <div class="kpis acct-k"><div class="kpi"><small>${isSim ? '엔진 보유' : '보유'}</small><b>${esc(x.qty || '-')}</b></div>
-        <div class="kpi"><small>${isSim ? '엔진 평단' : '평단'}</small><b>${esc(x.avg || '-')}</b></div>
-        <div class="kpi"><small>평가손익</small><b class="${plCls(x.pct)}">${esc(x.pct || '-')}</b><span class="dim tiny ${plCls(x.usd)}">${esc(usd)}</span></div>
+      <div class="kpis acct-k"><div class="kpi"><small>${isSim ? '엔진 보유' : '보유'}</small><b>${esc(kQ)}</b>${othTxt}</div>
+        <div class="kpi"><small>${isSim ? '엔진 평단' : '평단'}</small><b>${esc(kA)}</b></div>
+        <div class="kpi"><small>평가손익</small><b class="${plCls(kPct)}">${esc(kPct)}</b><span class="dim tiny ${plCls(kUsd)}">${esc(kUsd)}</span></div>
         <div class="kpi"><small>분할</small><b>${esc(x.split || '0')}<span class="dim small"> / ${esc(x.of || '?')}회</span></b></div></div>
       <div class="gauge"><i class="w${w}"></i></div>${PROB(pr)}
       ${(() => { const p = pvOf(x.code); return p ? `<div class="pv-acct"><div class="r"><b class="small">${esc(S.day.slice(5))} 예상 주문</b><span class="chip s-skip">참고</span></div>
@@ -834,7 +844,9 @@ function v1Line(x) {
   const avg = x.v1a ? ' · V1 평단 ' + esc(x.v1a) + (x.avg && x.avg !== x.v1a ? ' <span class="dim">(계좌 ' + esc(x.avg) + ')</span>' : '') : '';
   const btn = q > 0 ? `<button class="mini ghost" data-act="v1-open" data-code="${esc(code)}">외부 매도</button>` : '';
   const m = v1Msg[code] ? `<div class="tiny ${v1Msg[code].ok ? 'dim' : 't-bad'}">${esc(v1Msg[code].text)}</div>` : '';
-  return `<div class="eng-line small dim v1-l"><span>V1 장부 ${esc(x.v1q)}${avg}${oth}</span>${btn}</div>${m}${v1Open === code ? v1Box(code, q) : ''}${v1List(code)}`;
+  const tot = x.qty ? `계좌 전체 ${esc(x.qty)}${x.avg ? ' · 평단 ' + esc(x.avg) : ''}` : '';   // v12.20b: 위 보유 = V1 몫, 여기 = 계좌 전체(참고)
+  if (!tot && !btn && !m && v1Open !== code && !v1List(code)) return '';
+  return `<div class="eng-line tiny dim v1-l"><span>${tot}${oth ? ' <span class="dim">(그 밖 = 수동·다른 전략)</span>' : ''}</span>${btn}</div>${m}${v1Open === code ? v1Box(code, q) : ''}${v1List(code)}`;
 }
 function v1Rows() {
   const t = data.tabs['V1매도'] || [];
