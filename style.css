@@ -567,3 +567,27 @@ body{word-break:keep-all}
 .bt .sg>.sub{color:var(--dim);border-top:none;padding-top:5px;padding-bottom:5px}
 .bt .sg>.subl{padding-left:12px}
 .bt .sg>.v.sub{font-weight:600}
+
+/* v12.20a (RC260): 파이썬 화면 계좌 카드 · 설정 화면 실주문 표시 */
+.pc{margin-top:10px}
+.pc-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pc-h b{font-size:16px}
+.pc-1{margin-top:6px;font-size:14.5px;font-weight:650;line-height:1.4}
+.pc-1.small{font-size:13.5px;font-weight:500}
+.pc-2{margin-top:3px;font-size:12.5px;color:var(--muted);line-height:1.45}
+.pc .rows .r{font-size:13px}
+.pc .rows .r span:first-child{color:var(--muted)}
+.pc-py{border-left:4px solid var(--ok)}
+.pc-sh{border-left:4px solid #5aa0ff}
+.pc-sim{border-left:4px solid var(--skip)}
+.tag{font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);font-weight:600;white-space:nowrap;vertical-align:middle}
+.tag.live{background:var(--okbg);color:var(--ok)}
+.tag.ref{background:rgba(96,165,250,.14);color:var(--accent)}
+.sg .h.v .tag{display:block;margin:2px 0 0 auto;width:max-content}
+.sg .v.live{color:var(--ok)}
+.edcard.live{border-color:rgba(251,191,36,.5)}
+.edwarn{margin-top:8px;padding:9px 11px;border-radius:12px;border:1px solid rgba(251,191,36,.45);background:var(--warnbg);font-size:12.5px;line-height:1.5}
+.edwarn b{color:var(--warn)}
+.edack{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px}
+.edack input{width:18px;height:18px;accent-color:var(--warn)}
+.cols.eq .sec:first-child{margin-top:12px}
