@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.20b';
+const APP_VER = 'v12.20d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -437,6 +437,9 @@ function howView() {
 }
 // v12.16g: 소유자별 카드(K → O → S → C → G) — 전략마다 매수·매도 한 줄, 과정은 눌러서
 const OWNER_ORDER = ['K', 'O', 'S', 'C', 'G'];
+// v12.20d: 계좌 코드 순서 = 소유자 K → O → S → C → G, 같은 소유자는 IBS3 먼저
+const codeRank = (c) => { c = String(c || ''); const o = OWNER_ORDER.indexOf(c[0]); return (o < 0 ? 99 : o) * 10 + (/IBS3/.test(c) ? 0 : /TAIL/.test(c) ? 1 : 2); };
+const byCode = (f) => (x, y) => codeRank(f(x)) - codeRank(f(y)) || String(f(x)).localeCompare(String(f(y)));
 function ownerHow(h) {
   const by = {};
   h.accts.forEach((a) => { const o = String(a.code).slice(0, 1); (by[o] = by[o] || []).push(a); });
@@ -994,7 +997,7 @@ function viewPy() {
   const S = parseSummary(data.tabs['요약']) || {};
   const A = parseAcct(data.tabs['계좌현황']);
   const sw = 28, st = Math.min(+p.streak || 0, sw);
-  const realTabs = p.tabs.filter((t) => t.kind === '실계좌'), simTabs = p.tabs.filter((t) => t.kind !== '실계좌');
+  const realTabs = p.tabs.filter((t) => t.kind === '실계좌').sort(byCode((t) => t.tab)), simTabs = p.tabs.filter((t) => t.kind !== '실계좌').sort(byCode((t) => t.tab));
   const code6 = (t) => String(t.tab || t).replace(/SOXL$/, '');
   const sentOf = (c) => O.orders.filter((x) => String(x.acct) === c && x.kind !== '수동');
   const manualOf = (c) => O.orders.filter((x) => String(x.acct) === c && x.kind === '수동');
@@ -1002,7 +1005,7 @@ function viewPy() {
   const fillLine = (list) => list.filter((x) => num(x.fqty) > 0).map((x) => `${esc(x.side)} 체결 ${esc(Q(x.fqty))} @${esc(P(x.fpx))}`).join(' · ');
   const bt = F && F.btpost;
   const btChip = (c) => { if (!bt) return ''; const hit = bt.lines.some((l) => String(l).includes(c.slice(0, 6)));
-    const ok = /같음/.test(bt.word), bad = /다름/.test(bt.word); return chip(ok ? 'ok' : bad ? (hit ? 'warn' : 'ok') : 'skip', '백테스트파일 ' + (ok ? '✓' : bad ? (hit ? '✗' : '✓') : bt.word)); };
+    const ok = /같음/.test(bt.word), bad = /다름/.test(bt.word); return chip(ok ? 'ok' : bad ? (hit ? 'warn' : 'ok') : 'skip', '백테스트파일 ' + (ok ? '✓' : bad ? (hit ? '✗' : '✓') : String(bt.word).replace(/\s*\(.*\)\s*$/, ''))); };   // v12.20c: '해당 없음 (주문 없음)' → '해당 없음'
   const stLine = (c) => { const a = A && A.accts.find((x) => String(x.code) === c); return a ? `보유 ${esc(Q(a.qty) || '0')}` : ''; };
   // 파이썬 실전 카드
   const pyCard = (c) => {
@@ -1046,12 +1049,13 @@ function viewPy() {
   const worst = p.v2 ? (W[p.word] || 'wait') : kind(p.code);
   const hero = `<div class="card hero c-${worst}"><div class="state"><span class="dot"></span>${esc(S.day ? MD(S.day) + ' · ' : '')}실주문 ${nSent}건${p.v2 ? ' · 대조 ' + esc(p.word) : ''}</div>
     <div class="when">${esc(p.text || '')}</div>
-    <div class="chips mt8">${Object.keys(src).sort().map((c) => src[c] === 'PYTHON' ? chip('ok', '🐍 ' + c + ' 파이썬 실전') : chip('run', '📄 ' + c + ' 시트 실전')).join('')}${simTabs.length ? chip('skip', simTabs.length + '개 모의') : ''}</div></div>`;
+    <div class="chips mt8">${Object.keys(src).sort(byCode((c) => c)).map((c) => src[c] === 'PYTHON' ? chip('ok', '🐍 ' + c + ' 파이썬 실전') : chip('run', '📄 ' + c + ' 시트 실전')).join('')}${simTabs.length ? chip('skip', simTabs.length + '개 모의') : ''}</div></div>`;
   const pyAccts = realTabs.map(code6).filter((c) => src[c] === 'PYTHON');
   const shAccts = realTabs.map(code6).filter((c) => src[c] !== 'PYTHON');
   Object.keys(src).forEach((c) => { if (!realTabs.some((t) => code6(t) === c)) (src[c] === 'PYTHON' ? pyAccts : shAccts).push(c); });
+  pyAccts.sort(byCode((c) => c)); shAccts.sort(byCode((c) => c));
   const CK = { '①': '시트 계산', '②': '시세', '③': '파이썬 단독' };
-  const common = `<div class="sec">공통 점검</div><div class="card pc"><div class="chips">${p.checks.map((c) => chip(W[c.word] || 'wait', (CK[String(c.name).slice(0, 1)] || c.name) + ' ' + (c.word === '정상' ? '✓' : c.word))).join('')}${bt ? chip(/같음/.test(bt.word) ? 'ok' : /다름/.test(bt.word) ? 'warn' : 'skip', '백테스트파일 ' + bt.word) : ''}</div>
+  const common = `<div class="sec">공통 점검</div><div class="card pc"><div class="chips">${p.checks.map((c) => chip(W[c.word] || 'wait', (CK[String(c.name).slice(0, 1)] || c.name) + ' ' + (c.word === '정상' ? '✓' : c.word))).join('')}${bt ? chip(/같음/.test(bt.word) ? 'ok' : /다름|실패/.test(bt.word) ? 'warn' : 'skip', '백테스트파일 ' + bt.word) : ''}</div>
     <details class="more"><summary>상세 보기 ▾</summary><div class="rows">${p.checks.map((c) => `<div class="r"><span>${esc(c.name)}</span><span>${esc(c.text)}</span></div>`).join('')}
     ${bt ? bt.lines.map((l) => `<div class="r"><span class="dim tiny">${esc(l)}</span><span></span></div>`).join('') : ''}</div></details></div>`;
   const secPy = pyAccts.length ? `<div class="sec">파이썬 실전<span class="dim small">눌러서 상세</span></div>${pyAccts.map(pyCard).join('')}` : '';
@@ -1292,7 +1296,7 @@ function viewSet() {
   const srcCard = orderSourceCard();
   const probs = ck.probs.length ? `<div class="sec t-bad">입력 오류 — 그날 파이썬 계산을 하지 않음</div><div class="card rows">${ck.probs.map((p) =>
     `<div class="r"><span>${esc(p.where)} <span class="dim">${esc(p.label || p.what)}</span></span><span class="t-bad">${esc(p.code)}</span></div>`).join('')}</div>` : '';
-  const acct = `<div class="sec">① 계좌</div><div class="card rows">${st.acct.map((a) => {
+  const acct = `<div class="sec">① 계좌 설정</div><div class="card rows">${st.acct.slice().sort(byCode((a) => a.code)).map((a) => {
     const seed = diffAt(a.code, '시드'), start = diffAt(a.code, '시작일'), kd = diffAt(a.code, '전략');
     const sc = SRCM[a.code]; const stag = sc === 'PYTHON' ? '<span class="tag live">🐍 파이썬 실주문</span>' : sc === 'SHEET' ? '<span class="tag ref">📄 시트 · 파이썬 참고</span>' : '<span class="tag">모의</span>';
     return `<div class="r"><span>${esc(a.code)} · ${esc(a.kind)}${mark(kd)} ${stag}<div class="dim tiny">시작 ${esc(a.start || '-')}${mark(start)} · 가상증률 ${esc(a.rate || '-')} · 잔액·시드${mark(seed) || ' -'}</div></span><span>${chip(a.use === '켜짐' ? 'ok' : 'lock', a.use || '-')}</span></div>`;
