@@ -563,3 +563,7 @@ body{word-break:keep-all}
 
 .v1-l{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .v1-list{margin:2px 0 4px}
+
+.bt .sg>.sub{font-size:11.5px;color:var(--dim);padding-top:3px;padding-bottom:3px;border-top:none}
+.bt .sg>.subl{padding-left:12px}
+.bt .sg>.v.sub{font-weight:500;color:var(--dim)}
