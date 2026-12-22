@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.19l';
+const APP_VER = 'v12.19m';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1413,7 +1413,7 @@ function viewBt() {
     const sl = Object.keys(b.sells).map((lab) => { const f = (b.sells[lab] || [])[iF] || '-', s2 = b.tabErr ? '-' : ((b.sells[lab] || [])[iS] || '-');
       let nameH = esc(lab);
       if (lab.includes('|')) { const part = lab.replace(/^(매수회차|분할) /, '').split('|')[kIdx].trim(); const m = /^(.*?) \((.*)\)$/.exec(part);
-        nameH = m ? `<span class="rl">매수회차 ${esc(m[1])}<i>(${esc(m[2])})</i></span>` : '분할 ' + esc(part); }
+        nameH = m ? `<span class="rl">매수회차 ${esc(m[1].replace(/회차$/, ''))}<i>(${esc(m[2])})</i></span>` : '분할 ' + esc(part); }   // v12.19m: '1~3회차' -> '1~3' (운용자 12:52, 겹침)
       return `<div>${nameH}</div><div class="v">${sc(f)}</div><div class="v${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${sc(s2)}</div>`; }).join('');
     // v12.17q: 핵심 4개는 타일(설정 탭 값, 파일과 다르면 아래 작은 글씨), 나머지는 상세 표
     const tile = (lab, short, cls) => { const sv = b.tabErr ? v(lab, iF) : v(lab, iS), fv = v(lab, iF);
