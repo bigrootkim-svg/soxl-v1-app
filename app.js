@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23c';
+const APP_VER = 'v12.23d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1614,7 +1614,7 @@ function raw(tab) {
   return `<div class="card scroll"><table class="raw">${rows.map((r) => '<tr>' + r.map((x) => `<td>${esc(/^-?\d+\.\d{3,}$/.test(String(x)) ? P(x) : x)}</td>`).join('') + '</tr>').join('')}</table></div>`;
 }
 
-const VIEWS = { home: viewHome, ord: viewAccounts, acct: viewAccounts, py: viewHome, strat: viewStrat, hist: viewHist };   // v12.23a: 파이썬 탭 없앰 (옛 기억값 py → 오늘)
+const VIEWS = { home: viewHome, ord: viewAccounts, acct: viewAccounts, py: viewHome, strat: viewStrat, hist: viewHome };   // v12.23d: 기록 탭 없앰 (옛 기억값 hist → 오늘)   // v12.23a: 파이썬 탭 없앰 (옛 기억값 py → 오늘)
 function showVer() {
   let srv = ''; try { srv = String((parseSummary(data.tabs['요약']) || {}).server || ''); } catch (e) { srv = ''; }
   try { const h = (data.tabs['현재'] || [])[0] || []; if (h[0] === '현재' && /^RC\d+$/.test(String(h[6] || ''))) srv = String(h[6]); } catch (e) { /* 옛 서버 */ }   // RC222: 서버가 바뀌면 1분 안에 '현재' 탭에 적음
