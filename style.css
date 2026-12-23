@@ -651,4 +651,4 @@ table.mt td .pend{display:block;font-size:9.5px;font-style:normal;color:var(--wa
 table.mt td.rl{padding-top:8px;padding-bottom:8px;vertical-align:middle;border-bottom:1px solid rgba(36,48,82,.6)}
 table.mt td{vertical-align:middle}
 table.mt td.rl{display:table-cell}
-.rz-r.rz-h>span:not(:first-child){text-align:center}   /* v12.23i: 머리글(IBS3·TAIL·합계)만 가운데 */
+.rz-r.rz-h>span:not(:first-child){text-align:right;padding-right:clamp(8px,3.4vw,30px)}   /* v12.23j: 머리글은 숫자 바로 위(오른쪽 정렬 + 숫자 폭 절반만큼 안쪽) */
