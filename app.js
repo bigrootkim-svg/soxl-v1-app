@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23e';
+const APP_VER = 'v12.23f';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1380,8 +1380,8 @@ function viewSet() {
   const ma = G('IBS3 정배열').map((x) => Object.assign({}, x, { label: x.label }));
   const etc = G('기타').filter((x) => x.cell !== 'V1');
   const fee = st.items.find((x) => x.cell === 'V1');
-  const grp = `<div class="sec">② 매수</div><div class="card">${table(b1, '시가 매수 · IBS/TAIL율')}${table(b2, 'RSI · 분할수 · 기타 매수 조건')}${ma.length ? table(ma.map((x) => Object.assign({}, x)), 'IBS3 정배열 (IBS3만)', true) : ''}</div>
-    <div class="sec">③ 매도</div><div class="card">${table(G('매도'))}</div>`;
+  const grp = `<div class="sec">③ 매수</div><div class="card">${table(b1, '시가 매수 · IBS/TAIL율')}${table(b2, 'RSI · 분할수 · 기타 매수 조건')}${ma.length ? table(ma.map((x) => Object.assign({}, x)), 'IBS3 정배열 (IBS3만)', true) : ''}</div>
+    <div class="sec">④ 매도</div><div class="card">${table(G('매도'))}</div>`;
   const splitOf = (k) => { const it = st.items.find((x) => x.label === '분할수'); const v = it ? Number(k === 'IBS3' ? it.ib : it.ta) : NaN;
     return Number.isFinite(v) && v > 0 ? Math.ceil(v) : null; };
   const sIb = splitOf('IBS3'), sTa = splitOf('TAIL'), sMax = Math.max(sIb || 0, sTa || 0);
@@ -1389,7 +1389,7 @@ function viewSet() {
   const multCell = (k, m, v, lim) => { if (lim && +m.n > lim) return `<td class="dim">–</td>`;
     const pend = setPending['m:' + k + ':' + m.n], shown = pend != null ? pend : v;
     return `<td class="ed${diffAt(k, '배수 ' + m.n + '회') ? ' t-bad' : ''}" data-act="me" data-kind="${k}" data-n="${esc(m.n)}" data-v="${esc(shown)}"><b>${esc(shown || '–')}</b>${pend != null ? '<i class="pend">저장됨</i>' : ''}</td>`; };
-  const mult = st.mult.length ? `<div class="sec">④ 분할 배수 <span class="dim">분할수 IBS3 ${esc(sIb || '?')}회 · TAIL ${esc(sTa || '?')}회</span></div><div class="card"><div class="tw"><table class="mt"><tr><th></th>${multRows.map((m) => `<th>${esc(m.n)}회</th>`).join('')}</tr>
+  const mult = st.mult.length ? `<div class="sec">② 분할 배수 <span class="dim">분할수 IBS3 ${esc(sIb || '?')}회 · TAIL ${esc(sTa || '?')}회</span></div><div class="card"><div class="tw"><table class="mt"><tr><th></th>${multRows.map((m) => `<th>${esc(m.n)}회</th>`).join('')}</tr>
     <tr><td class="rl">IBS3</td>${multRows.map((m) => multCell('IBS3', m, m.ib, sIb)).join('')}</tr><tr><td class="rl">TAIL</td>${multRows.map((m) => multCell('TAIL', m, m.ta, sTa)).join('')}</tr></table></div></div>` : '';
   const etcC = etc.length ? `<div class="sec">⑤ 기타</div><div class="card">${table(etc)}</div>` : '';
   const roles = `<div class="sec">운용 구조</div><div class="card roles4">
@@ -1408,7 +1408,7 @@ function viewSet() {
   st.mult.forEach((m) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'm:' + k + ':' + m.n; if (setPending[pk] != null && String(k === 'IBS3' ? m.ib : m.ta) === setPending[pk]) delete setPending[pk]; }));
   const tip = anyLive ? `<div class="card edtip">값을 누르면 바꿀 수 있어요 · 바꾸면 <b class="t-ok">다음 사전점검부터 실주문에 적용</b> · 원본도 같은 값으로 맞춰 주세요</div>`
     : `<div class="card edtip">값을 누르면 바꿀 수 있어요 · <b>파이썬 계산·백테스트</b>에만 쓰임 (실제 주문은 원본 시트 그대로) · 원본과 다르게 바꾸면 파이썬 대조가 '다름'으로 나와요</div>`;
-  return `${setEditor()}${roles}${hero}${tip}${probs}${acct}${grp}${mult}${etcC}${exc}${tabs}${drift}`;
+  return `${setEditor()}${roles}${hero}${tip}${probs}${acct}${mult}${grp}${etcC}${exc}${tabs}${drift}`;   // v12.23f: ① 계좌 ② 분할 배수 ③ 매수 ④ 매도 ⑤ 기타
 }
 // RC196: ⚙ 전략 = [설정 | 백테스트] — 백테스트 = 대시보드 '백테스트' 탭 (백테스트파일 조건 vs '설정' 탭 조건, 같은 엔진·같은 기간)
 let stratSub = ls('soxl_strat_sub') || 'set';
