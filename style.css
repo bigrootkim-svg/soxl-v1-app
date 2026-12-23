@@ -652,3 +652,36 @@ table.mt td.rl{padding-top:8px;padding-bottom:8px;vertical-align:middle;border-b
 table.mt td{vertical-align:middle}
 table.mt td.rl{display:table-cell}
 .rz-r.rz-h>span:not(:first-child){text-align:right;padding-right:clamp(8px,3.4vw,30px)}   /* v12.23j: 머리글은 숫자 바로 위(오른쪽 정렬 + 숫자 폭 절반만큼 안쪽) */
+/* v12.24a: 오늘 탭 새 배치 — 하루 흐름 · 할 일 · 한눈에 · 주문만 계좌 카드 */
+.hero.c-run{--c:var(--accent);border-left:4px solid var(--accent)}
+.hero-px{margin-top:6px;font-size:14px;color:var(--muted)}.hero-px b{color:var(--fg);font-size:16px}
+.flow{display:grid;grid-template-columns:repeat(6,1fr);margin:14px 0 2px;position:relative}
+.flow::before{content:"";position:absolute;left:8%;right:8%;top:6px;height:2px;background:var(--line)}
+.fst{text-align:center;position:relative;min-width:0}
+.fst i{display:block;width:14px;height:14px;border-radius:50%;margin:0 auto 5px;background:var(--bg);border:2px solid var(--line)}
+.fst b{display:block;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.fst small{font-size:11px;color:var(--dim)}
+.fst.done i{background:var(--ok);border-color:var(--ok)}.fst.done b{color:var(--fg)}
+.fst.now i{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 5px rgba(96,165,250,.25)}.fst.now b{color:var(--accent)}
+@media(max-width:420px){.fst b{font-size:10.5px;letter-spacing:-.3px}.fst small{font-size:10px}}
+.todo{border-color:rgba(251,191,36,.35);background:linear-gradient(180deg,rgba(251,191,36,.07),var(--bg2))}
+.todo-h{font-weight:700;margin-bottom:2px}
+.ti{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.ti+.ti{border-top:1px dashed rgba(36,48,82,.8)}
+.ti b{font-size:14px;font-weight:600;word-break:keep-all}.ti small{display:block;color:var(--muted);font-size:12px;margin-top:2px;word-break:keep-all}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.tile{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:14px;padding:11px 12px;min-width:0}
+.tile small{display:block;color:var(--muted);font-size:12px}.tile b{display:block;font-size:19px;margin:3px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile em{display:block;font-style:normal;font-size:11px;color:var(--dim);letter-spacing:-.2px}
+.acard .ol-h{margin-top:12px;padding-top:9px;border-top:1px solid rgba(36,48,82,.7);font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.acard .ol-h.first{border-top:0;margin-top:6px;padding-top:2px}.acard .ol-h span{font-weight:500;font-size:12px;text-align:right}
+.pad{padding:5px 0}
+.otop{border-left:4px solid var(--ok)}.ot-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ot-big{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.ot-r{text-align:right}.ot-chg{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.ot-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.ot-3 div{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.ot-3 small{display:block;font-size:11.5px;color:var(--muted)}.ot-3 b{display:block;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}.ot-3 em{font-style:normal;font-size:10.5px;color:var(--dim);white-space:nowrap}
+.ot-spark{margin-top:12px}.ot-bars{display:flex;align-items:flex-end;gap:8px;height:48px;margin-top:6px}
+.ot-bars i{display:block;flex:1;background:linear-gradient(180deg,#3b82f6,#1e3a8a);border-radius:5px 5px 2px 2px}.ot-bars i.now{background:linear-gradient(180deg,#34d399,#065f46)}
+.ot-bars i.h10{height:10%}.ot-bars i.h20{height:20%}.ot-bars i.h30{height:30%}.ot-bars i.h40{height:40%}.ot-bars i.h50{height:50%}.ot-bars i.h60{height:60%}.ot-bars i.h70{height:70%}.ot-bars i.h80{height:80%}.ot-bars i.h90{height:90%}.ot-bars i.h100{height:100%}
+.ot-lab{display:flex;gap:8px}.ot-lab span{flex:1;text-align:center;font-size:11px;color:var(--dim)}
+@media(max-width:420px){.ot-big{font-size:23px}.ot-3 b{font-size:13px}.ot-row{flex-wrap:wrap}.ot-r{text-align:left}}
