@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23m';
+const APP_VER = 'v12.23n';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -274,7 +274,7 @@ function parseFinal(rows) {
         else if (r[0] === '' && r[1]) p.empty = r[1];
       });
       f.post = p; }
-    else if (h[0] === '백테스트파일 Main 대조') f.btpost = { word: h[1], lines: sec.slice(1).map((r) => r[1]).filter(Boolean) };   // RC254/RC260
+    else if (h[0] === '백테스트파일 Main 대조' || h[0] === '원본 Main 대조') f.btpost = { word: h[1], lines: sec.slice(1).map((r) => r[1]).filter(Boolean) };   // RC254/RC260
     else if (h[0] === '시세 OHLC') sec.slice(1).forEach((r) => { if (/^T-\d+$/.test(r[0])) f.ohlc[r[0]] = { o: r[1], h: r[2], l: r[3], c: r[4], moved: r[6] || '' }; });   // v12.16f
     else if (h[0] === '계좌 · 시세 시점') sec.slice(1).forEach((r) => f.vs.push({ who: r[0], side: r[1], sp: r[2], sq: r[3], rp: r[4], rq: r[5], sf: r[6], rf: r[7] }));
     else if (h[0] === '실제 주문과 비교') {     // RC193: 실계좌만 · 시점 판정 · 이유
