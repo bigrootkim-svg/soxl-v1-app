@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24h';
+const APP_VER = 'v12.24i';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -403,7 +403,7 @@ function viewHome() {
     ${sc.head ? `<div class="hero-top"><b class="hero-day">${sc.head}</b><span class="when">${esc(ago(s.updated))}</span></div>` : ''}
     <div class="hero-top"><div class="state"><span class="dot"></span>${esc(s.hk || olabel)}</div>${sc.head ? '' : `<span class="when">${esc(ago(s.updated))}</span>`}</div>
     <div class="headline">${esc(s.htext || '')}</div>
-    <div class="when">${esc(sessionText(s.day))}</div>${px}${S ? dayFlow(S) : ''}${prog}
+    <div class="when">${esc(sessionText(s.day))}</div>${px}${S ? dayFlow(S) : ''}
     <div class="hero-foot">${foot}<span>${syncTxt}</span></div></div>`;
   // 소유자 선택(계좌 탭과 같은 선택)
   const SETH = parseSet(data.tabs['설정']);
