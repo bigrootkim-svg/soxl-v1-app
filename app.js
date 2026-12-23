@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24i';
+const APP_VER = 'v12.24j';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1817,7 +1817,16 @@ $('gear').addEventListener('click', openSetup);
 $('reload').addEventListener('click', () => load(true));
 document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sv]'); if (b) { stratSub = b.dataset.sv; ls('soxl_strat_sub', stratSub); render(); } });
 $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { view = b.dataset.v; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ls(LS.key)) load(true); });
+// v12.24j: 폰은 앱을 '다시 띄울' 때 새로 시작하지 않고 백그라운드에서 이어서 보여 줌 → 3분 넘게 안 보다가 다시 열면 오늘 탭부터(운용자 12-24 06:48)
+let hiddenAt = 0;
+const BACK_HOME_MS = 3 * 60e3;
+const backHome = () => { if (hiddenAt && Date.now() - hiddenAt >= BACK_HOME_MS && view !== 'home') { view = 'home'; render(); window.scrollTo({ top: 0 }); } hiddenAt = 0; };
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+  backHome();
+  if (ls(LS.key)) load(true);
+});
+window.addEventListener('pageshow', (ev) => { if (ev.persisted) { view = 'home'; render(); window.scrollTo({ top: 0 }); } });
 
 view = 'home';   // v12.23m: 앱을 처음 띄우면 늘 오늘 탭부터(운용자 12-23 15:51), 띄운 뒤 바꾸는 건 그대로
 try { const c = JSON.parse(ls(LS.cache) || 'null'); if (c && c.tabs) { data = clean(c); sub('마지막 받은 화면'); } } catch (e) {}
