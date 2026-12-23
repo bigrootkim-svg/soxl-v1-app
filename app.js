@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24e';
+const APP_VER = 'v12.24f';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -452,7 +452,7 @@ function viewHome() {
   const rn = rw.length ? Math.min(...rw.map((r) => num(r.n))) : null, rst = rw.find((r) => num(r.n) === rn);
   const rk = rst ? (rst.st === '부족' ? 'bad' : rst.st === '충분' ? 'ok' : 'warn') : '';
   const t4 = `<div class="tile"><small>예수금 여유</small><b class="t-${rk}">${rn == null ? '-' : esc(rn + '회분')}</b><em>${rst ? esc(rst.st + (rst.st === '충분' ? '' : ' · 23:50 전')) : '앱을 열 때 조회'}</em></div>`;
-  const tiles = ow ? `<div class="sec">한눈에 <span class="dim">${esc(ow)}</span></div><div class="tiles">${t1}${t2}${t3}${t4}</div>` : '';
+  const tiles = ow ? `<div class="sec">한눈에 <span class="dim">${esc(ow)}</span></div><div class="tiles t3">${t2}${t3}${t4}</div>` : '';
   // 4. 계좌 카드 = 주문만 (오늘 예상 주문 · 오늘/지난 거래일 주문). 보유·분할·시드·잔액은 계좌 탭에만.
   const oline = (x, tail) => { const k = ST_KIND(x.st);
     return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</span><span class="t-${k}">${num(x.fqty) > 0 ? '체결 ' + esc(Q(x.fqty)) + ' @' + esc(P(x.fpx)) : esc(x.st) + (tail || '')}</span></div>`; };

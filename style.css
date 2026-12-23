@@ -688,3 +688,4 @@ table.mt td.rl{display:table-cell}
 .ot-bars i.h10{height:10%}.ot-bars i.h20{height:20%}.ot-bars i.h30{height:30%}.ot-bars i.h40{height:40%}.ot-bars i.h50{height:50%}.ot-bars i.h60{height:60%}.ot-bars i.h70{height:70%}.ot-bars i.h80{height:80%}.ot-bars i.h90{height:90%}.ot-bars i.h100{height:100%}
 .ot-lab{display:flex;gap:8px}.ot-lab span{flex:1;text-align:center;font-size:11px;color:var(--dim)}
 @media(max-width:420px){.ot-big{font-size:23px}.ot-3 b{font-size:13px}.ot-row{flex-wrap:wrap}.ot-r{text-align:left}}
+.tiles.t3{grid-template-columns:repeat(3,1fr)}@media(max-width:420px){.tiles.t3{grid-template-columns:repeat(3,1fr);gap:6px}.tiles.t3 .tile{padding:9px 8px}.tiles.t3 .tile b{font-size:16px}}
