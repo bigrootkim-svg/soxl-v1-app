@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24b';
+const APP_VER = 'v12.24c';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -422,9 +422,8 @@ function viewHome() {
     Object.keys(byOwner).sort((x, y) => OWN_ORDER.indexOf(x) - OWN_ORDER.indexOf(y)).forEach((ow) => {
       const rs = byOwner[ow], bad = rs.some((r) => r.st === '부족'), n = Math.min(...rs.map((r) => num(r.n)).filter((v) => v != null));
       const bal = L.accts.filter((a) => a.owner === ow);
-      const fund = bal.find((a) => a.kind === 'FUND');
-      const det = bal.filter((a) => a.kind !== 'FUND').map((a) => `${a.kind} 잔액 ${USD0(a.tot)}`).concat(fund && fund.frcr != null ? [`FUND 이체가능 ${USDF(fund.frcr)}`] : []).join(' · ');
-      todo.push({ k: bad ? 'bad' : 'warn', tag: '이체', t: `${ow} 예수금 ${isFinite(n) ? n + '회분' : ''} — 23:50 전에 ${fund ? 'FUND에서 ' : ''}이체 ${bad ? '필요' : '권장'}`, d: det });
+      const det = bal.filter((a) => a.kind !== 'FUND').map((a) => `${a.kind} 잔액 ${USD0(a.tot)}`).join(' · ');   // v12.24c: FUND(암살자 2호기)는 앱에서 뺌
+      todo.push({ k: bad ? 'bad' : 'warn', tag: '이체', t: `${ow} 예수금 ${isFinite(n) ? n + '회분' : ''} — 23:50 전에 이체 ${bad ? '필요' : '권장'}`, d: det });
     });
     L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', tag: '부족', t: `${c.owner}_${String(c.kind).slice(0, 1)} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` }));
   }
@@ -436,7 +435,7 @@ function viewHome() {
     `<div class="ti"><span class="chip s-${x.k}">${esc(x.tag)}</span><div><b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</div></div>`).join('')}</div>` : '';
   // 3. 한눈에 (선택한 소유자)
   const ow = ownerTab;
-  const la = L ? L.accts.filter((a) => a.owner === ow) : [];
+  const la = L ? L.accts.filter((a) => a.owner === ow && a.kind !== 'FUND') : [];
   const t1 = la.length ? `<div class="tile"><small>계좌 잔액 (지금)</small><b>${esc(USD0(la.reduce((x, a) => x + (a.tot || 0), 0)))}</b><em>${esc(la.map((a) => a.kind + ' ' + Math.round(a.tot || 0).toLocaleString('en-US')).join(' · '))}</em></div>`
     : `<div class="tile"><small>계좌 잔액</small><b class="dim">-</b><em>앱을 열 때 조회 · 앱키 계좌만</em></div>`;
   const R = parseV1Rz(data.tabs['V1실현손익']);
@@ -820,7 +819,7 @@ let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소�
 const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
 // v12.24a: 계좌 탭 맨 위 = 소유자 전체 잔액(지금) + 계좌별 이체가능 + 최근 마감 잔액 막대 (운용자 12-23 20:37 시안 확정)
 function ownerTop(ow) {
-  const L = parseLive(data.tabs['현재']); const la = L ? L.accts.filter((a) => a.owner === ow) : [];
+  const L = parseLive(data.tabs['현재']); const la = L ? L.accts.filter((a) => a.owner === ow && a.kind !== 'FUND') : [];   // v12.24c: FUND 뺌
   if (!la.length) return '';
   const ko = { IBS3: 0, TAIL: 1, FUND: 2 }; la.sort((x, y) => (ko[x.kind] ?? 9) - (ko[y.kind] ?? 9));
   const tot = la.reduce((x, a) => x + (a.tot || 0), 0);
@@ -833,8 +832,8 @@ function ownerTop(ow) {
   const vals = hist.map((h) => h.per[idx]).concat([strat]); const mx = Math.max(...vals, 1);
   const bars = vals.length > 1 ? `<div class="ot-spark"><span class="dim small">IBS3+TAIL 마감 잔액 (최근 거래일)</span><div class="ot-bars">${vals.map((v, i) => `<i class="h${Math.max(10, Math.round(v / mx * 10) * 10)}${i === vals.length - 1 ? ' now' : ''}"></i>`).join('')}</div>
     <div class="ot-lab">${hist.map((h) => `<span>${esc(h.day.slice(5))}</span>`).join('')}<span>지금</span></div></div>` : '';
-  return `<div class="card hero otop"><div class="ot-row"><div><div class="dim small">${esc(ow)} 전체 잔액 · 지금 (${esc(L.at)})</div><div class="ot-big">${esc(USDC(tot))}</div></div>
-    ${last ? `<div class="ot-r"><div class="dim small">IBS3+TAIL · ${esc(last.day.slice(5))} 마감 대비</div><div class="ot-chg ${SGN(chg)}">${esc(money(chg))}</div><div class="dim tiny">${esc(USDC(last.per[idx]))} → ${esc(USDC(strat))}</div></div>` : ''}</div>
+  return `<div class="card hero otop"><div class="ot-row"><div><div class="dim small">${esc(ow)} 잔액 (IBS3+TAIL) · 지금 (${esc(L.at)})</div><div class="ot-big">${esc(USDC(tot))}</div></div>
+    ${last ? `<div class="ot-r"><div class="dim small">${esc(last.day.slice(5))} 마감 대비</div><div class="ot-chg ${SGN(chg)}">${esc(money(chg))}</div><div class="dim tiny">${esc(USDC(last.per[idx]))} → ${esc(USDC(strat))}</div></div>` : ''}</div>
     <div class="ot-3">${la.map((a) => `<div><small>${esc(a.kind)}</small><b>${esc(USDC(a.tot))}</b><em>이체가능 ${a.frcr == null ? '–' : esc(USDC(a.frcr))}</em></div>`).join('')}</div>${bars}</div>`;
 }
 function viewAccounts() {
