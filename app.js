@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23a';
+const APP_VER = 'v12.23b';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1474,7 +1474,7 @@ function viewBt() {
   b.changes = b.changes.filter((c) => !fake(c));
   const n = b.changes.length;
   const hero = `<div class="card hero c-${b.tabErr ? 'warn' : 'ok'}">
-    <div class="state bt-st"><span class="dot"></span><span>${b.tabErr ? '설정 탭을 읽지 못해 원본 결과만' : n ? '파이썬 ' + n + '곳이 원본과 다름' : '파이썬 = 원본'}</span></div>
+    <div class="state bt-st"><span class="dot"></span><span>${b.tabErr ? '설정 탭을 읽지 못해 원본 결과만' : n ? '파이썬 ' + n + '곳이 <span class="nw">원본<small>(구글시트)</small></span>과 다름' : '파이썬 = <span class="nw">원본<small>(구글시트)</small></span>'}</span></div>
     <div class="note2 mt8"><span>기간</span><b>${esc(b.period)} (${esc(b.years)})</b>${b.start ? `<span>시작일</span><b>${btStartBox(b.start)}</b>` : ''}<span>시드</span><b>${esc(String(b.seedNote || '$10,000').replace(/^가상\s*시드\s*/, ''))}</b><span>엔진</span><b>파이썬</b></div>
     ${b.changes.length ? `<div class="chips mt8">${b.changes.map((c) => chip('warn', `${c.kind} ${c.key} ${c.a}→${c.b}`)).join('')}</div>` : ''}
     <div class="when lg-when"><span>${esc(ago(b.updated))} · 설정 탭을 고치면 다음 게시 때 다시 계산</span><button class="mini${btLogOpen ? '' : ' ghost'}" data-act="bl-open">일자별 기록</button></div>${btLogOpen ? btLog() : ''}</div>`;
