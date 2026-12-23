@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23j';
+const APP_VER = 'v12.23k';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1351,7 +1351,7 @@ function viewSet() {
     const n = ck.state ? origDiff(k) : null; return chip(n ? 'warn' : n === 0 ? 'run' : 'skip', `📄 ${k} · 참고(시트 주문) · 원본${n ? ' ' + n + '곳 다름' : n === 0 ? '과 같음 ✓' : ' ?'}`); };
   const S0 = parseSummary(data.tabs['요약']);
   const hero = anyLive ? `<div class="card hero c-ok"><div class="state"><span class="dot"></span>설정 = 파이썬 주문값</div>
-    <div class="when">바꾸면 <b>다음 사전점검(${esc(S0 && S0.next ? S0.next : '05:58')})</b>부터 적용 · <b>보유 0주</b>일 때는 <b>반드시 새로 시작</b></div>
+    <div class="when">바꾸면 <b>다음 사전점검(${esc(S0 && S0.next ? S0.next : '05:58')})</b>부터 적용 · <b>보유 0주</b>일 때 바꾸고, 바꾼 뒤엔 <b>반드시 새로 시작</b></div>
     <div class="chips mt8">${['IBS3', 'TAIL'].map(kindChip).join('')}</div></div>`
   : `<div class="card hero c-${sk === 'none' ? 'lock' : sk}">
     <div class="state"><span class="dot"></span>${sk === 'ok' ? '원본 시트와 같음' : sk === 'warn' ? '원본 시트와 ' + esc(ck.n) + '곳 다름' : '대조 기록 없음'}</div>
