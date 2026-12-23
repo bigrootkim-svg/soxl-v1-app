@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24a';
+const APP_VER = 'v12.24b';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -354,17 +354,32 @@ const STAGE_HIDE = /^애프터 (수식|조건|중복|지정가|주문번호)/;
 const REASON_KO = { EXPECTED_HOLDING_NOT_NUMERIC: "원본 보유현황 '구글보유수량' 칸이 숫자가 아님" };
 function kstHM(t) { const m = /(\d\d):(\d\d)\s*$/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; }
 const HMm = (x) => { x = ((x % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
-function dayFlow(S) {   // 프리장 → 정규장 → 사전점검 → LOC 주문 → 장마감 → 하루 마감 (시각은 장마감 시각에서 계산 = 서머타임 자동)
+let FLOW_S = null;
+function flowInner(S) {   // v12.24b: 지금 시각까지 선이 차오름 · 지난 단계 초록 · 지금 단계 파랑 (운용자 12-23 21:53)
   const c = kstHM(S && S.close); if (c == null) return '';
   const pre = kstHM(S.pre);
   const steps = [['프리장', c - 720], ['정규장', c - 390], ['사전점검', pre != null ? pre : c - 2], ['LOC 주문', c - 1], ['장마감', c], ['하루 마감', c + 255]];
-  const ph = S.phase; let now = -1, done = -1;
-  if (ph === '프리장') now = 0;
-  else if (ph === '정규장') { now = untilKst(S.pre) ? 1 : 3; done = now - 1; }
-  else if (ph === '애프터장') { now = 5; done = 4; }
-  else if (ph === '하루 마감') done = 5;
-  return `<div class="flow">${steps.map(([n, t], i) => `<div class="fst${i <= done ? ' done' : ''}${i === now ? ' now' : ''}"><i></i><b>${esc(n)}</b><small>${esc(HMm(t))}</small></div>`).join('')}</div>`;
+  const ph = S.phase;
+  let t = null;   // 지금 = 장마감 기준 분 (−720 … +255)
+  if (['프리장', '정규장', '애프터장'].includes(ph)) {
+    const k = new Date(Date.now() + 9 * 3600e3); const nowM = k.getUTCHours() * 60 + k.getUTCMinutes();
+    t = ((nowM - c) % 1440 + 1440) % 1440; if (t > 255 + 60) t -= 1440;
+  } else if (ph === '하루 마감') t = 9999;
+  const rel = steps.map(([, m]) => m - c);
+  let pos = 0;   // 0..5 = 단계 위치(점 사이 보간)
+  if (t == null) pos = -1;
+  else if (t >= rel[5]) pos = 5;
+  else { for (let i = 0; i < 5; i += 1) if (t >= rel[i] && t < rel[i + 1]) { pos = i + (t - rel[i]) / (rel[i + 1] - rel[i]); break; } if (t < rel[0]) pos = 0; }
+  const cur = pos < 0 ? -1 : Math.floor(pos + 1e-9);
+  const fw = pos <= 0 ? 0 : Math.min(100, Math.round(pos / 5 * 50) * 2);
+  return `<div class="fline"><i class="fw${fw}"></i></div>${steps.map(([n, m], i) => `<div class="fst${i < cur || pos === 5 ? ' done' : ''}${i === cur && pos < 5 ? ' now' : ''}"><i></i><b>${esc(n)}</b><small>${esc(HMm(m))}</small></div>`).join('')}`;
 }
+function dayFlow(S) {   // 프리장 → 정규장 → 사전점검 → LOC 주문 → 장마감 → 하루 마감 (시각은 장마감 시각에서 계산 = 서머타임 자동)
+  const inner = flowInner(S); if (!inner) return '';
+  FLOW_S = S;
+  return `<div class="flow" id="dayflow">${inner}</div>`;
+}
+setInterval(() => { const el = document.getElementById('dayflow'); if (el && FLOW_S) el.innerHTML = flowInner(FLOW_S); }, 30000);
 function viewHome() {
   const s = parseSummary(data.tabs['요약']); const p = parsePy(data.tabs['파이썬대조']); const o = parseOrders(data.tabs['주문']);
   if (!s) return raw('요약');

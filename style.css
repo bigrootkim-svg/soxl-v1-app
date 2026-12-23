@@ -656,8 +656,11 @@ table.mt td.rl{display:table-cell}
 .hero.c-run{--c:var(--accent);border-left:4px solid var(--accent)}
 .hero-px{margin-top:6px;font-size:14px;color:var(--muted)}.hero-px b{color:var(--fg);font-size:16px}
 .flow{display:grid;grid-template-columns:repeat(6,1fr);margin:14px 0 2px;position:relative}
-.flow::before{content:"";position:absolute;left:8%;right:8%;top:6px;height:2px;background:var(--line)}
-.fst{text-align:center;position:relative;min-width:0}
+.flow::before{content:"";position:absolute;left:8.333%;right:8.333%;top:6px;height:3px;border-radius:2px;background:var(--line)}
+.fline{position:absolute;left:8.333%;right:8.333%;top:6px;height:3px;pointer-events:none}
+.fline i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,var(--ok),var(--accent))}
+.fline .fw0{width:0%}.fline .fw2{width:2%}.fline .fw4{width:4%}.fline .fw6{width:6%}.fline .fw8{width:8%}.fline .fw10{width:10%}.fline .fw12{width:12%}.fline .fw14{width:14%}.fline .fw16{width:16%}.fline .fw18{width:18%}.fline .fw20{width:20%}.fline .fw22{width:22%}.fline .fw24{width:24%}.fline .fw26{width:26%}.fline .fw28{width:28%}.fline .fw30{width:30%}.fline .fw32{width:32%}.fline .fw34{width:34%}.fline .fw36{width:36%}.fline .fw38{width:38%}.fline .fw40{width:40%}.fline .fw42{width:42%}.fline .fw44{width:44%}.fline .fw46{width:46%}.fline .fw48{width:48%}.fline .fw50{width:50%}.fline .fw52{width:52%}.fline .fw54{width:54%}.fline .fw56{width:56%}.fline .fw58{width:58%}.fline .fw60{width:60%}.fline .fw62{width:62%}.fline .fw64{width:64%}.fline .fw66{width:66%}.fline .fw68{width:68%}.fline .fw70{width:70%}.fline .fw72{width:72%}.fline .fw74{width:74%}.fline .fw76{width:76%}.fline .fw78{width:78%}.fline .fw80{width:80%}.fline .fw82{width:82%}.fline .fw84{width:84%}.fline .fw86{width:86%}.fline .fw88{width:88%}.fline .fw90{width:90%}.fline .fw92{width:92%}.fline .fw94{width:94%}.fline .fw96{width:96%}.fline .fw98{width:98%}.fline .fw100{width:100%}
+.fst{text-align:center;position:relative;min-width:0;z-index:1}
 .fst i{display:block;width:14px;height:14px;border-radius:50%;margin:0 auto 5px;background:var(--bg);border:2px solid var(--line)}
 .fst b{display:block;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.fst small{font-size:11px;color:var(--dim)}
 .fst.done i{background:var(--ok);border-color:var(--ok)}.fst.done b{color:var(--fg)}
