@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24f';
+const APP_VER = 'v12.24g';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -925,11 +925,23 @@ function viewAccounts() {
 }
 // v12.18z (RC225): '새로 시작' — 첫 매매일 + 금액 → '설정' 탭 그 계좌 줄의 시작일(= 첫 매매일의 전 거래일)·계좌잔액.
 // 시드 = ROUNDUP(금액 + 금액×가상증률, 0). 보유 0주일 때만. 서버가 저장을 보고 텔레그램 한 줄, 다음 장마감 전 파이썬 계산부터 적용.
-const NYSE_HOL = new Set(['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07',
-  '2026-11-26', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05',
-  '2027-09-06', '2027-11-25', '2027-12-24']);
+// v12.24g: 2016~2027 NYSE 휴장일(2016~2026은 시세 자료에서 빠진 평일 = 실제 휴장, 특별 휴장 포함)
+const NYSE_HOL = new Set([
+  '2016-01-01', '2016-01-18', '2016-02-15', '2016-03-25', '2016-05-30', '2016-07-04', '2016-09-05', '2016-11-24', '2016-12-26', '2017-01-02',
+  '2017-01-16', '2017-02-20', '2017-04-14', '2017-05-29', '2017-07-04', '2017-09-04', '2017-11-23', '2017-12-25', '2018-01-01', '2018-01-15',
+  '2018-02-19', '2018-03-30', '2018-05-28', '2018-07-04', '2018-09-03', '2018-11-22', '2018-12-05', '2018-12-25', '2019-01-01', '2019-01-21',
+  '2019-02-18', '2019-04-19', '2019-05-27', '2019-07-04', '2019-09-02', '2019-11-28', '2019-12-25', '2020-01-01', '2020-01-20', '2020-02-17',
+  '2020-04-10', '2020-05-25', '2020-07-03', '2020-09-07', '2020-11-26', '2020-12-25', '2021-01-01', '2021-01-18', '2021-02-15', '2021-04-02',
+  '2021-05-31', '2021-07-05', '2021-09-06', '2021-11-25', '2021-12-24', '2022-01-17', '2022-02-21', '2022-04-15', '2022-05-30', '2022-06-20',
+  '2022-07-04', '2022-09-05', '2022-11-24', '2022-12-26', '2023-01-02', '2023-01-16', '2023-02-20', '2023-04-07', '2023-05-29', '2023-06-19',
+  '2023-07-04', '2023-09-04', '2023-11-23', '2023-12-25', '2024-01-01', '2024-01-15', '2024-02-19', '2024-03-29', '2024-05-27', '2024-06-19',
+  '2024-07-04', '2024-09-02', '2024-11-28', '2024-12-25', '2025-01-01', '2025-01-09', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26',
+  '2025-06-19', '2025-07-04', '2025-09-01', '2025-11-27', '2025-12-25', '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25',
+  '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31',
+  '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24']);
 const isoD = (d) => d.toISOString().slice(0, 10);
 const isTD = (s) => { const d = new Date(s + 'T12:00:00Z'); const w = d.getUTCDay(); return w > 0 && w < 6 && !NYSE_HOL.has(s); };
+let btHoliday = '';
 const prevTD = (s) => { const d = new Date(s + 'T12:00:00Z'); do { d.setUTCDate(d.getUTCDate() - 1); } while (!isTD(isoD(d))); return isoD(d); };
 const nextTD = (s) => { const d = new Date(s + 'T12:00:00Z'); do { d.setUTCDate(d.getUTCDate() + 1); } while (!isTD(isoD(d))); return isoD(d); };
 const WDK = '일월화수목금토';
@@ -1580,13 +1592,14 @@ let btPending = ls('soxl_bt_pending');
 function btStartBox(st) {
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   if (btPending && (btPending === st.used || (btPending === '-' && st.used === st.dflt))) { btPending = null; ls('soxl_bt_pending', null); }
-  const wait = btPending ? `<div class="tiny t-warn">저장됨 → ${esc(btPending === '-' ? '기본값' : btPending)} · 서버가 다시 계산하는 중 (2분 안팎, ↻로 확인)</div>` : '';
+  const wait = btPending ? `<div class="tiny t-warn">${btHoliday ? esc(btHoliday) + ' · ' : ''}저장됨 → ${esc(btPending === '-' ? '기본값(원본 첫 매매일)' : btPending)} · 서버가 다시 계산하는 중 (2분 안팎, ↻로 확인)</div>` : '';
   // v12.17y: 허용 범위 = 서버가 적은 값(RC206) ∩ Apps Script 범위(2016-07-01 ~ 오늘)
   const lo = st.min && st.min > '2016-07-01' ? st.min : '2016-07-01', hi = st.max && st.max < today ? st.max : today;
   btRange = { lo, hi };
   return `${esc(st.used)}${st.used === st.dflt ? ' <span class="dim tiny">(기본)</span>' : ''}
     <div class="btedit"><input type="date" id="btDate" min="${lo}" max="${hi}" value="${esc(btPending && btPending !== '-' ? btPending : btPending === '-' ? st.dflt : st.used)}">
     <button class="mini" data-act="bt-save">저장</button><button class="mini ghost" data-act="bt-reset">기본값</button></div>
+    <div class="dim tiny">기본값 = 원본(백테스트파일) 첫 매매일 · 휴장일을 고르면 그 뒤 첫 거래일로 저장</div>
     <div id="btWarn" class="btwarn" hidden></div>${wait}<div id="btMsg" class="dim tiny">${esc(/^앱에서 바꿀 수 있음/.test(st.note) ? '' : st.note)}</div>`;
 }
 async function btSave(date) {
@@ -1609,7 +1622,8 @@ function btCheck() {
   const v = i.value; let msg = '';
   if (v && v < btRange.lo) msg = `⚠ ${btRange.lo} 이후 날짜만 됩니다<span>이평·RSI 계산에 시작일 앞 약 1년(250거래일) 시세가 필요해요</span>`;
   else if (v && v > btRange.hi) msg = `⚠ ${btRange.hi} 이전 날짜만 됩니다<span>결과 기간이 너무 짧아져요 (최소 20거래일)</span>`;
-  i.classList.toggle('bad', !!msg); s.disabled = !!msg; w.innerHTML = msg; w.hidden = !msg;
+  const info = !msg && v && !isTD(v) ? `${v.slice(5)} 휴장 → ${nextTD(v).slice(5)}(첫 거래일)로 저장돼요` : '';   // v12.24g
+  i.classList.toggle('bad', !!msg); s.disabled = !!msg; w.innerHTML = msg || esc(info); w.hidden = !(msg || info); w.classList.toggle('info', !!info);
   return !msg;
 }
 document.addEventListener('input', (ev) => { if (ev.target.id === 'btDate') btCheck(); });
@@ -1618,7 +1632,8 @@ document.addEventListener('click', (ev) => {
   const ob = ev.target.closest && ev.target.closest('[data-act="otab"]');
   if (ob) { ownerTab = ob.dataset.o; render(); window.scrollTo({ top: 0 }); return; }
   const b = ev.target.closest('[data-act]'); if (!b) return;
-  if (b.dataset.act === 'bt-save') { const v = ($('btDate') || {}).value || ''; if (v && btCheck()) btSave(v); }
+  if (b.dataset.act === 'bt-save') { let v = ($('btDate') || {}).value || ''; if (v && btCheck()) {   // v12.24g: 휴장일 → 그 뒤 첫 거래일로 저장
+    const n = isTD(v) ? v : nextTD(v); if (n !== v) { const i = $('btDate'); if (i) i.value = n; btHoliday = `${v.slice(5)} 휴장 → ${n.slice(5)}로 저장`; } else btHoliday = ''; v = n; btSave(v); } }
   if (b.dataset.act === 'bt-reset') btSave('');
   if (b.dataset.act === 'lg-open') { logOpen[b.dataset.code] = !logOpen[b.dataset.code]; render(); return; }
   if (b.dataset.act === 'bl-open') { btLogOpen = !btLogOpen; render(); return; }

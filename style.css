@@ -689,3 +689,4 @@ table.mt td.rl{display:table-cell}
 .ot-lab{display:flex;gap:8px}.ot-lab span{flex:1;text-align:center;font-size:11px;color:var(--dim)}
 @media(max-width:420px){.ot-big{font-size:23px}.ot-3 b{font-size:13px}.ot-row{flex-wrap:wrap}.ot-r{text-align:left}}
 .tiles.t3{grid-template-columns:repeat(3,1fr)}@media(max-width:420px){.tiles.t3{grid-template-columns:repeat(3,1fr);gap:6px}.tiles.t3 .tile{padding:9px 8px}.tiles.t3 .tile b{font-size:16px}}
+.btwarn.info{color:var(--muted);border-color:var(--line);background:rgba(255,255,255,.03)}
