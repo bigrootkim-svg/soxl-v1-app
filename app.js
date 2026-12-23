@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24c';
+const APP_VER = 'v12.24d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -833,8 +833,7 @@ function ownerTop(ow) {
   const bars = vals.length > 1 ? `<div class="ot-spark"><span class="dim small">IBS3+TAIL 마감 잔액 (최근 거래일)</span><div class="ot-bars">${vals.map((v, i) => `<i class="h${Math.max(10, Math.round(v / mx * 10) * 10)}${i === vals.length - 1 ? ' now' : ''}"></i>`).join('')}</div>
     <div class="ot-lab">${hist.map((h) => `<span>${esc(h.day.slice(5))}</span>`).join('')}<span>지금</span></div></div>` : '';
   return `<div class="card hero otop"><div class="ot-row"><div><div class="dim small">${esc(ow)} 잔액 (IBS3+TAIL) · 지금 (${esc(L.at)})</div><div class="ot-big">${esc(USDC(tot))}</div></div>
-    ${last ? `<div class="ot-r"><div class="dim small">${esc(last.day.slice(5))} 마감 대비</div><div class="ot-chg ${SGN(chg)}">${esc(money(chg))}</div><div class="dim tiny">${esc(USDC(last.per[idx]))} → ${esc(USDC(strat))}</div></div>` : ''}</div>
-    <div class="ot-3">${la.map((a) => `<div><small>${esc(a.kind)}</small><b>${esc(USDC(a.tot))}</b><em>이체가능 ${a.frcr == null ? '–' : esc(USDC(a.frcr))}</em></div>`).join('')}</div>${bars}</div>`;
+    ${last ? `<div class="ot-r"><div class="dim small">${esc(last.day.slice(5))} 마감 대비</div><div class="ot-chg ${SGN(chg)}">${esc(money(chg))}</div><div class="dim tiny">${esc(USDC(last.per[idx]))} → ${esc(USDC(strat))}</div></div>` : ''}</div>${bars}</div>`;   // v12.24d: IBS3·TAIL 잔액 칸 뺌(아래 계좌 카드에 있음)
 }
 function viewAccounts() {
   const s = parseSummary(data.tabs['요약']);
