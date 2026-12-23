@@ -591,3 +591,23 @@ body{word-break:keep-all}
 .edack{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px}
 .edack input{width:18px;height:18px;accent-color:var(--warn)}
 .cols.eq .sec:first-child{margin-top:12px}
+
+/* v12.23c: 실현 손익 표 · 그 밖의 주문 상자 */
+.rz-card .acct-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rz-r{display:grid;grid-template-columns:clamp(54px,15vw,120px) 1fr 1fr 1fr;gap:4px;align-items:baseline;padding:7px 0;border-top:1px solid rgba(36,48,82,.6);font-size:clamp(11.5px,3.3vw,14px)}
+.rz-r>span:first-child{white-space:nowrap}
+.rz-r>span:not(:first-child){text-align:right}
+.rz-r b{font-size:inherit;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rz-r.rz-h{color:var(--muted);font-size:12px;border-top:0}
+.rz-r.rz-cum{font-size:clamp(12px,3.5vw,16px);border-bottom:2px solid rgba(70,90,140,.7)}
+.rz-ox{display:block;white-space:nowrap;font-size:10.5px}
+@media (min-width:600px){.rz-ox{display:inline;margin-left:6px}}
+.rz-sec{padding:12px 0 2px}
+details.othbox{margin-top:10px;border:1px solid var(--line,#2a3350);border-radius:10px;padding:8px 12px;background:rgba(16,22,42,.6)}
+details.othbox>summary{display:flex;justify-content:space-between;list-style:none;cursor:pointer;font-size:12.5px;color:var(--muted)}
+details.othbox>summary::-webkit-details-marker{display:none}
+details.othbox[open] .caret{transform:rotate(180deg)}
+.oth-r{display:grid;grid-template-columns:auto 1fr auto;gap:10px;font-size:12.5px;color:var(--muted);padding:6px 0;border-top:1px solid rgba(36,48,82,.6)}
+.oth-r:first-of-type{margin-top:6px}
+@media (max-width:400px){.rz-r.rz-cum{font-size:clamp(11.5px,3.3vw,14px)}.rz-r{gap:3px}}
+@media (max-width:352px){.rz-r,.rz-r.rz-cum{grid-template-columns:44px 1fr 1fr 1fr;font-size:10.5px;gap:2px}.rz-ox{font-size:9.5px}}

@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23b';
+const APP_VER = 'v12.23c';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -675,6 +675,51 @@ function totalSection(owner) {
     return `<div class="th${rz ? ' has-rz' : ''}"><span>${esc(h.day.slice(5))}</span>${plain(d.tot, d.ib, d.ta, d.fu)}</div>${rz}`; };
   return `<div class="card tot-hist t4"><div class="th"><span>날짜</span><span>계</span><span>IBS3</span><span>TAIL</span><span>FUND</span></div>${now}${inM.filter((h) => wkOf(h.day) === curW).map(row).join('')}${weekRows.map(wrow).join('')}${monthRows.length ? `<details class="pastp"><summary class="pastp-s"><span>지난 기간 보기</span><span class="caret">▾</span></summary>${monthRows.map(mrow).join('')}</details>` : ''}</div>`;
 }
+// v12.23c (RC275): '실현 손익' — V1 전략 매도분만(메리츠 방식), 맨 위 누적 → 이번 주 날짜별 → 이번 달 지난 주 → 올해 지난 달 → 지난 해.
+// 그 밖(암살자·수동) 몫은 V1 칸 옆 괄호 '약'. 합계 칸은 V1만. 판 게 없는 날·주·달·해는 줄 없음. 잔액·이체가능·FUND 없음.
+function parseV1Rz(rows) {
+  if (!rows || !rows.length || String((rows[0] || [])[0]) !== 'V1실현손익') return null;
+  return rows.slice(2).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r[0]))).map((r) => ({
+    day: String(r[0]), owner: String(r[1] || ''), kind: String(r[2] || ''),
+    v1: r[3] === '' || r[3] == null ? null : num(r[3]), oth: r[4] === '' || r[4] == null ? null : num(r[4]) }));
+}
+function realizedSection(owner) {
+  const R = parseV1Rz(data.tabs['V1실현손익']);
+  if (!R) return `<div class="card empty">실현 손익<br><span class="dim small">서버 RC275 설치 뒤 나옵니다</span></div>`;
+  const mine = R.filter((r) => r.owner === owner && (r.kind === 'IBS3' || r.kind === 'TAIL'));
+  const L = parseLive(data.tabs['현재']);
+  const today = (L && L.sess && L.sess.day) || (mine[0] && mine[0].day) || isoD(new Date());
+  const wkOf = (d) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  const curW = wkOf(today), curM = today.slice(0, 7), curY = today.slice(0, 4);
+  const sum = (list, k, f) => { const xs = list.filter((r) => r.kind === k && r[f] != null); return xs.length ? xs.reduce((a, r) => a + r[f], 0) : null; };
+  const money = (v) => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const cell = (list, k) => { const v = sum(list, k, 'v1'), o = sum(list, k, 'oth');
+    const ox = o ? `<span class="rz-ox tiny dim">(그 밖 약 ${esc(money(o))})</span>` : '';
+    return `<span>${v == null ? '<span class="dim">-</span>' : `<b class="${SGN(v)}">${esc(money(v))}</b>`}${ox}</span>`; };
+  const tot = (list) => { const a = sum(list, 'IBS3', 'v1'), b = sum(list, 'TAIL', 'v1'); const v = a == null && b == null ? null : (a || 0) + (b || 0);
+    return `<span>${v == null ? '<span class="dim">-</span>' : `<b class="${SGN(v)}">${esc(money(v))}</b>`}</span>`; };
+  const line = (lab, list, cls) => `<div class="rz-r${cls ? ' ' + cls : ''}"><span>${lab}</span>${cell(list, 'IBS3')}${cell(list, 'TAIL')}${tot(list)}</div>`;
+  const sec = (t) => `<div class="rz-sec tiny dim">${esc(t)}</div>`;
+  const hasV1 = (list) => list.some((r) => r.v1 != null);
+  let h = line('누적', mine, 'rz-cum');
+  const days = [...new Set(mine.filter((r) => wkOf(r.day) === curW).map((r) => r.day))].sort().reverse()
+    .filter((d) => hasV1(mine.filter((r) => r.day === d)));
+  if (days.length) h += sec('이번 주') + days.map((d) => line(esc(dLab(d)), mine.filter((r) => r.day === d))).join('');
+  const weeks = [...new Set(mine.filter((r) => r.day.slice(0, 7) === curM && wkOf(r.day) !== curW).map((r) => wkOf(r.day)))].sort().reverse()
+    .filter((w) => hasV1(mine.filter((r) => wkOf(r.day) === w)));
+  if (weeks.length) h += sec('이번 달 지난 주') + weeks.map((w) => { const xs = mine.filter((r) => wkOf(r.day) === w);
+    const ds = xs.map((r) => r.day).sort(); const lab = ds[0] === ds[ds.length - 1] ? ds[0].slice(5) : ds[0].slice(5) + '~' + (ds[0].slice(5, 7) === ds[ds.length - 1].slice(5, 7) ? ds[ds.length - 1].slice(8) : ds[ds.length - 1].slice(5));
+    return line(esc(lab), xs); }).join('');
+  const months = [...new Set(mine.filter((r) => r.day.slice(0, 4) === curY && r.day.slice(0, 7) !== curM).map((r) => r.day.slice(0, 7)))].sort().reverse()
+    .filter((m) => hasV1(mine.filter((r) => r.day.slice(0, 7) === m)));
+  if (months.length) h += sec('올해 지난 달') + months.map((m) => line(Number(m.slice(5)) + '월', mine.filter((r) => r.day.slice(0, 7) === m))).join('');
+  const years = [...new Set(mine.filter((r) => r.day.slice(0, 4) !== curY).map((r) => r.day.slice(0, 4)))].sort().reverse()
+    .filter((y) => hasV1(mine.filter((r) => r.day.slice(0, 4) === y)));
+  if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
+  return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b><span class="tiny dim">V1 매도분 · (그 밖 = 암살자·수동, 근사)</span></div>
+    <div class="rz-r rz-h"><span>기간</span><span>IBS3</span><span>TAIL</span><span>합계</span></div>${h}
+    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 − 수수료) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만</div></div>`;
+}
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터
 const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
 function viewAccounts() {
@@ -718,6 +763,7 @@ function viewAccounts() {
         if (num(String(t.sq).replace(/[^0-9.]/g, '')) > 0) ords.push({ side: '매도', qty: t.sq, px: t.sp, st: '모의', kind: '' });
       }
     }
+    const v1o = ords.filter((y) => y.kind !== '수동'), oth = ords.filter((y) => y.kind === '수동');   // v12.23c: V1 주문 / 그 밖(암살자·수동)
     const lr = L && L.runway.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(r.kind.slice(0, 4)));
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
     const lv = L && L.accts.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(String(r.kind).slice(0, 4)));
@@ -750,17 +796,19 @@ function viewAccounts() {
       ${x.real && x.v1q ? v1Line(x) : ''}
       ${x.vd && !(S && S.day && a.day && S.day !== a.day) && /확인 못/.test(x.vd) ? `<div class="eng-line small dim">· 보유 대조 못 함 (${esc(String(a.day).slice(5))} 10:01 실제 보유 기록 없음)</div>` : ''}
       ${x.vd && !(S && S.day && a.day && S.day !== a.day) && !/확인 못/.test(x.vd) ? `<div class="eng-line small ${/이유 없음/.test(x.vd) ? 't-bad' : /다름/.test(x.vd) ? 't-warn' : 'dim'}">${/같음/.test(x.vd) ? '✓' : /이유 없음/.test(x.vd) ? '⛔' : /다름/.test(x.vd) ? '⚠' : '·'} 보유 엔진 ${esc(x.eh || '-')} · 실제 ${esc(x.qty || '-')}${x.why ? ' (' + esc(x.why) + ')' : /같음/.test(x.vd) ? ' 같음' : ''}</div>` : ''}
-      <div class="ordbox"><div class="r"><b class="small">${esc(isSim ? ordLabel.replace('주문', '모의 주문') : ordLabel)} ${ords.length}건</b></div>
-        ${ords.length ? ords.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
-          <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>${y.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
+      <div class="ordbox"><div class="r"><b class="small">${esc(isSim ? ordLabel.replace('주문', '모의 주문') : ordLabel)} ${v1o.length}건</b></div>
+        ${v1o.length ? v1o.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
+          <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>
           <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : (isSim ? '<div class="dim small mt8">모의 주문 없음</div>' : '<div class="dim small mt8">오늘 주문 없음</div>')}
+        ${isSim ? '' : `<details class="othbox"><summary><span>그 밖의 주문 (암살자·수동) ${oth.length}건</span><span class="caret">▾</span></summary>
+          ${oth.length ? oth.map((y) => `<div class="oth-r"><span>${esc(y.side)}</span><span class="num">${esc(ORD(y.qty, y.px))}</span><span class="dim">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) : esc(y.st || '')}</span></div>`).join('') : '<div class="tiny dim oth-r">없음</div>'}</details>`}
         ${lr ? `<div class="r mt8"><span class="dim small">다음 매수 예수금<span class="tiny blk">잔액 ${esc(/\(/.test(String(lr.at)) ? lr.at : (L.at || lr.at))} 조회 (한국시간)</span></span><span> ${hasN ? esc(lr.n) + '회분' : '?'} ${chip(lr.st === '충분' ? 'ok' : lr.st === '이체 권장' ? 'warn' : lr.st === '부족' ? 'bad' : 'skip', lr.st)}</span></div>` : ''}
       </div>${isSim ? '' : nsBox(x, realQ, SET, S)}</div>`;
   };
   // v12.19a: 앱키 없는 계좌도 실계좌와 같은 카드(파이썬 장부 시드·보유·분할·모의 주문·예상 주문), '모의' 표시, 잔액·새로 시작 없음
   const simRows = sim.length ? `<div class="acct-grid">${sim.map((x) => card(x, true)).join('')}</div>` : '';
   return `${otabs}<div class="sec">${ownerTab === '전체' ? '' : esc(ownerTab) + ' '}계좌 현황</div><div class="sec-sub dim small">${esc(a.day)}${newDay ? ' (지난 거래일)' : ''} · ${esc(a.closeLab || '공식 종가')} ${esc(a.close)}</div>
-    <div class="acct-grid">${(anyUndo = real.some((r) => !!undoInfo(String(r.code).slice(0, 6))), real.map((r) => card(r, false)).join('')) || ''}</div>${simRows}${totalSection(ownerTab)}`;
+    <div class="acct-grid">${(anyUndo = real.some((r) => !!undoInfo(String(r.code).slice(0, 6))), real.map((r) => card(r, false)).join('')) || ''}</div>${simRows}${realizedSection(ownerTab)}`;
 }
 // v12.18z (RC225): '새로 시작' — 첫 매매일 + 금액 → '설정' 탭 그 계좌 줄의 시작일(= 첫 매매일의 전 거래일)·계좌잔액.
 // 시드 = ROUNDUP(금액 + 금액×가상증률, 0). 보유 0주일 때만. 서버가 저장을 보고 텔레그램 한 줄, 다음 장마감 전 파이썬 계산부터 적용.
