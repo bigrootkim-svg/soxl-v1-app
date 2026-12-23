@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23d';
+const APP_VER = 'v12.23e';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -355,48 +355,62 @@ function viewHome() {
   const [ok0, olabel] = OVERALL[s.overall] || [kind(s.overall), s.overall];
   const hk = s.hk ? K(s.hk) : ok0;
   const problems = s.stages.filter((x) => x.kind === 'bad' || x.kind === 'warn');
-  const band = `<div class="card hero c-${hk}">
-    <div class="state"><span class="dot"></span>${esc(s.hk || olabel)}</div>
-    <div class="headline">${esc(s.htext || '')}</div>
-    <div class="when">${esc(sessionText(s.day))}</div>
-    <div class="when"><b>${esc(ago(s.updated))}</b></div>
-    ${s.next ? `<div class="next">⏭ 다음 사전점검 <b>${esc(nextText(s.next))}</b></div>` : ''}</div>`;
+  const streak = s.streak != null ? s.streak : (p ? (+p.streak || 0) : 0), target = s.target || 28;
+  const syncTxt = s.ph ? `원본 사후 대조 <b class="t-ok">${esc(s.phStreak)}일째 일치</b>` : `파이썬 전환까지 <b>${esc(streak)} / ${esc(target)}일</b>`;
   const prog = s.phases.length ? `<div class="prog">${s.phases.map((x) => `<div class="seg s-${x.kind}"><i></i><span>${esc(x.label)}</span><small>${esc(x.word)}</small></div>`).join('')}</div>` : '';
+  // v12.23e: 거래일·상태·세 구간·다음 사전점검·사후 대조를 한 카드로 (새 거래일이 아니면 거래일 카드도 여기에 합침)
+  const sc = sessionCard(parseLive(data.tabs['현재']), s.day);
+  const merged = !sc.newDay && sc.head;
+  const foot = merged && sc.nxtTxt ? `<span>${sc.nxtTxt}</span>` : s.next ? `<span>⏭ 다음 사전점검 <b>${esc(nextText(s.next))}</b></span>` : '<span></span>';
+  const band = `<div class="card hero c-${hk}">
+    ${merged ? `<div class="hero-top"><b class="hero-day">${sc.head}</b><span class="when">${esc(ago(s.updated))}</span></div>` : ''}
+    <div class="hero-top"><div class="state"><span class="dot"></span>${esc(s.hk || olabel)}</div>${merged ? '' : `<span class="when">${esc(ago(s.updated))}</span>`}</div>
+    <div class="headline">${esc(s.htext || '')}</div>
+    <div class="when">${esc(sessionText(s.day))}</div>${prog}
+    <div class="hero-foot">${foot}<span>${syncTxt}</span></div></div>`;
   const alerts = problems.length ? `<div class="card c-bad-l"><div class="sec sec0">확인할 것</div>${problems.map((b) =>
     `<div class="alert"><span class="chip s-${b.kind}">${esc(LABEL[b.kind])}</span><div><b>${esc(SHORT(b.name))}</b><div class="dim small">${esc(b.reason || b.code || '')}</div></div></div>`).join('')}</div>` : '';
-  // 계좌 카드: 주문 + 파이썬 일치 + 계좌 상태
-  const names = [...new Set([...Object.keys(s.accounts), ...(o ? o.orders.map((x) => x.acct) : [])])].filter(Boolean).sort();
+  // v12.23e: 소유자 버튼(계좌 탭과 같은 선택) → 그 소유자 계좌 카드만, V1 주문 + '그 밖의 주문' 접힘 상자
+  const SETH = parseSet(data.tabs['설정']);
+  const all = [...new Set([...Object.keys(s.accounts), ...(o ? o.orders.map((x) => x.acct) : []), ...(SETH ? SETH.acct.map((x) => x.code) : [])])].filter(Boolean);
+  const owners = OWN_ORDER.filter((k) => all.some((a) => String(a)[0] === k)).concat([...new Set(all.map((a) => String(a)[0]))].filter((k) => !OWN_ORDER.includes(k)).sort());
+  if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
+  const ko = { IBS3: 0, TAIL: 1 };
+  const names = all.filter((a) => String(a)[0] === ownerTab).sort((x, y) => ((ko[String(x).slice(2, 6)] ?? 9) - (ko[String(y).slice(2, 6)] ?? 9)) || String(x).localeCompare(String(y)));
+  const otabs = owners.length > 1 ? `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}</button>`).join('')}</div>` : '';
   const pyDiff = new Set(p ? p.diffRows.map((d) => d.acct) : []);
   const pyOk = p && kind(p.code) === 'ok';
+  const oline = (x) => { const k = ST_KIND(x.st);
+    return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</span><span class="t-${k}">${num(x.fqty) > 0 ? '체결 ' + esc(Q(x.fqty)) + ' @' + esc(P(x.fpx)) : esc(x.st)}</span></div>`; };
   const acards = names.map((a) => {
     const w = (s.accounts[a] || []).map((r) => r.kind).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
-    const ords = o ? o.orders.filter((x) => x.acct === a) : [];
+    const ords = o ? o.orders.filter((x) => String(x.acct).slice(0, 6) === String(a).slice(0, 6)) : [];
+    if (!ords.length && p && p.tabs) {   // v12.23e: 앱키 없는 계좌 = 파이썬 계산 주문(모의, 전송 없음) — 계좌 탭과 같게
+      const t = p.tabs.find((y) => String(y.tab).slice(0, 6) === String(a).slice(0, 6));
+      if (t) { if (num(String(t.bq).replace(/[^0-9.]/g, '')) > 0) ords.push({ side: '매수', qty: t.bq, px: t.bp, st: '모의', kind: '' });
+        if (num(String(t.sq).replace(/[^0-9.]/g, '')) > 0) ords.push({ side: '매도', qty: t.sq, px: t.sp, st: '모의', kind: '' }); }
+    }
+    const v1o = ords.filter((y) => y.kind !== '수동'), oth = ords.filter((y) => y.kind === '수동');
     const py = s.ph ? '' : !p ? '' : pyDiff.has(a) ? '<span class="chip s-warn">🐍 다름</span>' : pyOk ? '<span class="chip s-ok">🐍 일치</span>' : '';
-    const lines = ords.length ? ords.map((x) => { const k = ST_KIND(x.st);
-      return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</span><span class="t-${k}">${num(x.fqty) > 0 ? '체결 ' + esc(Q(x.fqty)) + ' @' + esc(P(x.fpx)) : esc(x.st)}</span></div>`; }).join('')
-      : '<div class="dim small">오늘 주문 없음</div>';
-    return `<div class="card acard"><div class="acct-h"><b>${esc(a)}</b><span class="chips">${['bad', 'warn'].includes(w) ? chip(w) : ''}${py}</span></div>${lines}</div>`;
+    const ws = w === 'bad' || w === 'warn' ? chip(w) : (s.accounts[a] && s.accounts[a].length ? chip('ok', '정상') : '');
+    const lines = v1o.length ? v1o.map(oline).join('') : '<div class="dim small">오늘 주문 없음</div>';
+    const box = oth.length ? `<details class="othbox"><summary><span>그 밖의 주문 (암살자·수동) ${oth.length}건</span><span class="caret">▾</span></summary>${oth.map(oline).join('')}</details>` : '';
+    return `<div class="card acard"><div class="acct-h"><b>${esc(a)}</b><span class="chips">${ws}${py}</span></div>${lines}${box}</div>`;
   }).join('');
-  const streak = s.streak != null ? s.streak : (p ? (+p.streak || 0) : 0), target = s.target || 28;
-  const pct = Math.max(0, Math.min(100, Math.round(streak / target * 100)));
-  const gauge = s.ph ? `<div class="card"><div class="gl"><span>원본 사후 대조 연속 일치</span><b>${esc(s.phStreak)}일째</b></div><div class="dim tiny">매일 06:10 파이썬 주문 시세를 원본에 잠깐 넣어, 원본 Main 주문값과 같으면 1일씩 늘어납니다.</div></div>` : `<div class="card"><div class="gl"><span>파이썬 전환까지 연속 일치</span><b>${esc(streak)} / ${esc(target)}일</b></div>
-    <div class="gauge"><i class="w${Math.round(pct / 5) * 5}"></i></div><div class="dim tiny">매일 시트 주문과 파이썬 계산이 같으면 1일씩 늘어납니다. 기준을 채우면 전환을 검토합니다.</div></div>`;
-  const main = s.stages.filter((x) => !STAGE_HIDE.test(x.name) && x.kind !== 'wait'), hidden = s.stages.filter((x) => STAGE_HIDE.test(x.name) || x.kind === 'wait');
+  // v12.23e: 애프터 단계는 빼고, 아직 안 한 단계는 회색 '대기'로, 단계 카드 전체는 접힘 (제목 줄 = 끝난 수/전체 · 가장 나쁜 상태)
+  const st = s.stages.filter((x) => !STAGE_HIDE.test(x.name));
+  const done = st.filter((x) => x.kind !== 'wait').length;
+  const worst = st.map((x) => x.kind).filter((k) => k !== 'wait').sort((x, y) => rank(y) - rank(x))[0] || 'wait';
   const li = (x) => { const k = x.kind; return `<li class="s-${k}"><span class="ic">${ICON[k]}</span>
       <div><div class="nm">${esc(SHORT(x.name))}</div>${['ok', 'wait'].includes(k) ? '' : `<div class="cd"><span class="t-${k}">${esc(LABEL[k])}</span> · ${esc(x.reason || x.code)}</div>`}</div>
-      <div class="tm"><b>${esc(clockAt(s.day, x.end) || rel(x.end))}</b>${esc([clockAt(s.day, x.end) ? rel(x.end) : '', dur(x.start, x.end)].filter(Boolean).join(' · '))}</div></li>`; };
-  const tl = `<div class="sec">단계 <span class="dim">끝난 시각(한국) · 장마감 기준</span></div><div class="card"><ul class="tl">${main.map(li).join('')}</ul>
-    ${hidden.length ? `<details class="more"><summary>애프터·대기 단계 ${hidden.length}개 보기</summary><ul class="tl">${hidden.map(li).join('')}</ul></details>` : ''}</div>`;
-  const roles = `<div class="sec">운용 구조</div><div class="card rows">
-    <div class="r"><span>주문 계산</span><span><b>파이썬</b><div class="dim tiny">T-70 시세로 계산·전송 · 06:10 원본과 사후 대조</div></span></div>
-    <div class="r"><span>알림·조작</span><span><b>텔레그램</b><div class="dim tiny">경보 + 하루 두 줄 요약 (소리 없이)</div></span></div>
-    <div class="r"><span>상세 보기</span><span><b>이 앱 · 대시보드</b><div class="dim tiny">장마감 직후 · 10:07쯤 갱신</div></span></div></div>`;
-  const sc = sessionCard(parseLive(data.tabs['현재']), s.day);
-  const left = `${band}${prog}${alerts}${acards ? `<div class="sec">계좌 <span class="dim">${esc(s.mode ? '매수 방식 ' + s.mode : '')}</span></div>${acards}` : ''}`;
+      <div class="tm">${k === 'wait' ? '<span class="dim">대기</span>' : `<b>${esc(clockAt(s.day, x.end) || rel(x.end))}</b>${esc([clockAt(s.day, x.end) ? rel(x.end) : '', dur(x.start, x.end)].filter(Boolean).join(' · '))}`}</div></li>`; };
+  const tl = st.length ? `<details class="card stg"><summary><span><b>단계</b> · ${st.length}개 중 ${done}개 끝 · <span class="t-${worst}">${esc(LABEL[worst] || '')}</span></span><span class="caret">▾</span></summary>
+    <div class="dim tiny mt8">끝난 시각(한국) · 장마감 기준</div><ul class="tl">${st.map(li).join('')}</ul></details>` : '';
+  const left = `${band}${alerts}${names.length ? `<div class="sec">계좌 <span class="dim">${esc(s.mode ? '매수 방식 ' + s.mode : '')}</span></div>${otabs}<div class="acct-grid">${acards}</div>` : ''}`;
   if (sc.newDay) {   // RC220: from the pre-market the new session leads, the last session folds into one card
-    return `<div class="cols"><div>${sc.card}<details class="card yday"><summary><b>지난 거래일(${esc(String(s.day).slice(5))}) 결과</b> <span class="chip s-${hk}">${esc(s.hk || olabel)}</span> <span class="caret">▾</span></summary>${left}${tl}</details>${gauge}</div><div>${roles}</div></div>`;
+    return `${sc.card}<details class="card yday"><summary><b>지난 거래일(${esc(String(s.day).slice(5))}) 결과</b> <span class="chip s-${hk}">${esc(s.hk || olabel)}</span> <span class="caret">▾</span></summary>${left}${tl}</details>`;
   }
-  return `<div class="cols"><div>${sc.card}${left}${gauge}</div><div>${tl}${roles}</div></div>`;
+  return `${merged ? sc.prevCard : sc.card}${left}${tl}`;
 }
 
 const ST_KIND = (t) => /^체결$/.test(t) ? 'ok' : /일부/.test(t) ? 'warn' : /미체결|안 보냄|모의/.test(t) ? 'skip' : /전송됨/.test(t) ? 'lock' : /불명|실패|거부|못 찾음/.test(t) ? 'bad' : 'skip';
@@ -601,7 +615,8 @@ function sessionCard(L, sumDay) {   // RC220: the app's day = the NY session fro
       <div class="dim tiny">지금 가격으로 파이썬이 계산한 값 · 실제 주문은 05:58 시세로 다시 계산 · ${esc(L.at)} 조회</div></div>`
     : (S.phase === '프리장' ? '<div class="card dim small">예상 주문은 정규장 시작 5분 뒤(23:35 · 서머 22:35)부터 보여요</div>' : '');
   const card = `<div class="card hero c-run"><div class="state"><span class="dot"></span>${head}</div>${px}${nxt}</div>${prevCard}`;
-  return { card, newDay };
+  const nxtTxt = left ? `⏭ ${wait || S.phase === '하루 마감' ? '다음 사전점검 ' + esc(S.npre) : '사전점검 ' + esc(S.pre)} · <b>${esc(left)} 남음</b>` : '';
+  return { card, newDay, head, nxtTxt, prevCard };
 }
 function livePending() { const l = data && parseLive(data.tabs['현재']); return !!liveReq && (!l || l.handled !== liveReq) && liveTries < LIVE_POLLS; }
 function parseRealized(rows) {
@@ -1235,7 +1250,7 @@ function parseCheck(rows) {
 // RC214: ② 전략 조건·③ 분할 배수를 앱에서 바꾸기 → Apps Script(set_cond / set_mult)가 '설정' 탭 한 칸만 씀
 const COND_FMT = { X3: 'pct', X4: 'pct', X5: 'pct', AB3: 'pct', AB4: 'pct', AB5: 'pct', Y3: 'num', Y4: 'num', AC3: 'split',
   I5: 'onoff', S5: 'pct', T5: 'pct', V5: 'pct', M3: 'pct', N3: 'pct', M4: 'pct', N4: 'pct', N5: 'pct',
-  AD3: 'pct', AD4: 'pct', AD5: 'pct', AE3: 'pct', AE4: 'pct', AF3: 'days', V1: 'pct', J5: 'days', M5: 'days' };
+  AD3: 'pct', AD4: 'pct', AD5: 'pct', AE3: 'pct', AE4: 'pct', AF3: 'days', J5: 'days', M5: 'days' };   // v12.23e: 수수료(V1)는 입력 칸 아님(메리츠가 정함)
 const FMT_HINT = { pct: '퍼센트 (예: 6.5 → 6.5%)', num: '숫자 0~100', split: '분할수 1~30', days: '일수 1~250 (정수)', mult: '배수 0~10 (소수 둘째까지)' };
 const setPending = {};
 let setEdit = null;
@@ -1344,42 +1359,56 @@ function viewSet() {
     <div class="when">${ck.day ? '대조 ' + esc(ck.day) + ' 세션 · ' : ''}${esc(ago(ck.updated))}</div></div>`;
   const probs = ck.probs.length ? `<div class="sec t-bad">입력 오류 — 그날 파이썬 계산을 하지 않음</div><div class="card rows">${ck.probs.map((p) =>
     `<div class="r"><span>${esc(p.where)} <span class="dim">${esc(p.label || p.what)}</span></span><span class="t-bad">${esc(p.code)}</span></div>`).join('')}</div>` : '';
-  const acct = `<div class="sec">① 계좌 설정</div><div class="card rows">${st.acct.slice().sort(byCode((a) => a.code)).map((a) => {
-    const seed = diffAt(a.code, '시드'), start = diffAt(a.code, '시작일'), kd = diffAt(a.code, '전략');
-    const sc = SRCM[a.code]; const stag = sc === 'PYTHON' ? '<span class="tag live">🐍 파이썬 실주문</span>' : sc === 'SHEET' ? '<span class="tag ref">📄 시트 · 파이썬 참고</span>' : '<span class="tag">모의</span>';
-    return `<div class="r"><span>${esc(a.code)} · ${esc(a.kind)}${mark(kd)} ${stag}<div class="dim tiny">시작 ${esc(a.start || '-')}${mark(start)} · 가상증률 ${esc(a.rate || '-')} · 잔액·시드${mark(seed) || ' -'}</div></span><span>${chip(a.use === '켜짐' ? 'ok' : 'lock', a.use || '-')}</span></div>`;
-  }).join('')}</div>`;
-  const cellV = (x, kind, v) => { const d = kindDiff(kind, x.cell)[0];
+  // v12.23e: 한 줄로 위→아래, 카드마다 가로 표 (맨 위 줄 = 항목, 아래 IBS3 줄 · TAIL 줄)
+  const OWN = OWN_ORDER.filter((k) => st.acct.some((a) => String(a.code)[0] === k)).concat([...new Set(st.acct.map((a) => String(a.code)[0]))].filter((k) => !OWN_ORDER.includes(k)).sort());
+  const acctCell = (k, kind) => { const a = st.acct.find((x) => String(x.code)[0] === k && String(x.kind) === kind) || st.acct.find((x) => String(x.code)[0] === k && String(x.code).slice(2, 6) === kind.slice(0, 4));
+    if (!a) return '<td class="dim">–</td>';
+    const seed = diffAt(a.code, '시드'), start = diffAt(a.code, '시작일'), kd = diffAt(a.code, '전략'), live = SRCM[a.code] === 'PYTHON';
+    return `<td><span class="udot ${a.use === '켜짐' ? 'on' : 'off'}"></span>${esc(String(a.start || '-').slice(5) || '-')}${mark(kd || start || seed)}${live ? '<span class="tiny"> 🐍</span>' : ''}</td>`; };
+  const acct = `<div class="sec">① 계좌 설정 <span class="dim">시작일 · ● 켜짐 · 🐍 파이썬 실주문</span></div><div class="card"><div class="tw"><table class="mt"><tr><th></th>${OWN.map((k) => `<th>${esc(k)}</th>`).join('')}</tr>
+    ${['IBS3', 'TAIL'].map((kind) => `<tr><td class="rl">${kind}</td>${OWN.map((k) => acctCell(k, kind)).join('')}</tr>`).join('')}</table></div></div>`;
+  const SHORTL = { X3: '시가①', X4: '시가②', X5: '시가③', AB3: '율①', AB4: '율②', AB5: '율③', Y3: 'RSI 하한', Y4: 'RSI 상한', AC3: '분할수', I5: '볼밴', S5: '위꼬리', T5: '체결', V5: '변동폭',
+    AD3: '매도①', AD4: '매도②', AD5: '매도③', AE3: '익절①', AE4: '익절②', AF3: '올인 손절', J5: '양/정 기간', M5: '정배열 이평' };
+  const tcell = (x, kind, v) => { const d = kindDiff(kind, x.cell)[0];
     const can = COND_FMT[x.cell] && !(kind === 'TAIL' && x.g === 'IBS3 정배열'), pk = 'c:' + kind + ':' + x.cell, pend = setPending[pk];
     const shown = pend != null ? pend : v;
-    return `<div class="v${d ? ' t-bad' : LK[kind] ? ' live' : ''}${can ? ' ed' : ''}"${can ? ` data-act="ce" data-kind="${kind}" data-cell="${esc(x.cell)}" data-label="${esc(x.label)}" data-v="${esc(shown)}"` : ''}>${esc(shown || '–')}${pend != null ? '<i class="pend">저장됨</i>' : ''}</div>${d ? `<div class="n">${esc(kind)} 원본 ${esc(d.sheet || '빈칸')} (${esc(d.where)})</div>` : ''}`; };
-  const groups = [...new Set(st.items.map((x) => x.g))];
-  const hk = (k) => `<div class="h v">${k}${anyLive ? `<span class="tag ${LK[k] ? 'live' : 'ref'}">${LK[k] ? '실주문 적용' : '참고'}</span>` : ''}</div>`;
-  const grp = groups.map((g) => `<div class="sec">② ${esc(g)}</div><div class="card"><div class="sg"><div class="h">항목</div>${hk('IBS3')}${hk('TAIL')}${st.items.filter((x) => x.g === g).map((x) =>
-    `<div>${lbl2(x.label)}<span class="c">${esc(x.cell)}</span></div>${cellV(x, 'IBS3', x.ib)}${cellV(x, 'TAIL', x.ta)}`).join('')}</div></div>`).join('');
-  // 분할 배수: ② 전략 조건의 분할수(AC3)까지만 (IBS3·TAIL 중 큰 값까지, 그보다 큰 회차는 그 전략에선 '–')
+    return `<td class="${d ? 't-bad' : LK[kind] ? 'live' : ''}${can ? ' ed' : ''}"${can ? ` data-act="ce" data-kind="${kind}" data-cell="${esc(x.cell)}" data-label="${esc(x.label)}" data-v="${esc(shown)}"` : ''}${d ? ` title="${esc(kind)} 원본 ${esc(d.sheet || '빈칸')}"` : ''}><b>${esc(shown || '–')}</b>${pend != null ? '<i class="pend">저장됨</i>' : ''}</td>`; };
+  const table = (items, title, ibOnly) => items.length ? `${title ? `<div class="grp">${esc(title)}</div>` : ''}<div class="tw"><table class="mt"><tr><th></th>${items.map((x) => `<th>${esc(SHORTL[x.cell] || x.cell)}${SHORTL[x.cell] ? `<small>${esc(x.cell)}</small>` : ''}</th>`).join('')}</tr>
+    <tr><td class="rl">IBS3</td>${items.map((x) => tcell(x, 'IBS3', x.ib)).join('')}</tr>${ibOnly ? '' : `<tr><td class="rl">TAIL</td>${items.map((x) => tcell(x, 'TAIL', x.ta)).join('')}</tr>`}</table></div>` : '';
+  const G = (g) => st.items.filter((x) => x.g === g);
+  const buy = G('매수'), b1 = buy.filter((x) => /^(X[345]|AB[345])$/.test(x.cell)), b2 = buy.filter((x) => !/^(X[345]|AB[345])$/.test(x.cell));
+  const ma = G('IBS3 정배열').map((x) => Object.assign({}, x, { label: x.label }));
+  const etc = G('기타').filter((x) => x.cell !== 'V1');
+  const fee = st.items.find((x) => x.cell === 'V1');
+  const grp = `<div class="sec">② 매수</div><div class="card">${table(b1, '시가 매수 · IBS/TAIL율')}${table(b2, 'RSI · 분할수 · 기타 매수 조건')}${ma.length ? table(ma.map((x) => Object.assign({}, x)), 'IBS3 정배열 (IBS3만)', true) : ''}</div>
+    <div class="sec">③ 매도</div><div class="card">${table(G('매도'))}</div>`;
   const splitOf = (k) => { const it = st.items.find((x) => x.label === '분할수'); const v = it ? Number(k === 'IBS3' ? it.ib : it.ta) : NaN;
     return Number.isFinite(v) && v > 0 ? Math.ceil(v) : null; };
   const sIb = splitOf('IBS3'), sTa = splitOf('TAIL'), sMax = Math.max(sIb || 0, sTa || 0);
   const multRows = sMax ? st.mult.filter((m) => +m.n <= sMax) : st.mult;
-  const multCell = (k, m, v, lim) => { if (lim && +m.n > lim) return `<div class="v dim">–</div>`;
+  const multCell = (k, m, v, lim) => { if (lim && +m.n > lim) return `<td class="dim">–</td>`;
     const pend = setPending['m:' + k + ':' + m.n], shown = pend != null ? pend : v;
-    return `<div class="v ed${diffAt(k, '배수 ' + m.n + '회') ? ' t-bad' : ''}" data-act="me" data-kind="${k}" data-n="${esc(m.n)}" data-v="${esc(shown)}">${esc(shown ? shown + '배' : '–')}${pend != null ? '<i class="pend">저장됨</i>' : ''}</div>`; };
-  const mult = st.mult.length ? `<div class="sec">③ 분할 배수 <span class="dim">분할수 IBS3 ${esc(sIb || '?')}회 · TAIL ${esc(sTa || '?')}회</span></div><div class="card"><div class="sg"><div class="h">회차</div>${hk('IBS3')}${hk('TAIL')}${multRows.map((m) =>
-    `<div>${esc(m.n)}회</div>${multCell('IBS3', m, m.ib, sIb)}${multCell('TAIL', m, m.ta, sTa)}`).join('')}</div></div>` : '';
+    return `<td class="ed${diffAt(k, '배수 ' + m.n + '회') ? ' t-bad' : ''}" data-act="me" data-kind="${k}" data-n="${esc(m.n)}" data-v="${esc(shown)}"><b>${esc(shown || '–')}</b>${pend != null ? '<i class="pend">저장됨</i>' : ''}</td>`; };
+  const mult = st.mult.length ? `<div class="sec">④ 분할 배수 <span class="dim">분할수 IBS3 ${esc(sIb || '?')}회 · TAIL ${esc(sTa || '?')}회</span></div><div class="card"><div class="tw"><table class="mt"><tr><th></th>${multRows.map((m) => `<th>${esc(m.n)}회</th>`).join('')}</tr>
+    <tr><td class="rl">IBS3</td>${multRows.map((m) => multCell('IBS3', m, m.ib, sIb)).join('')}</tr><tr><td class="rl">TAIL</td>${multRows.map((m) => multCell('TAIL', m, m.ta, sTa)).join('')}</tr></table></div></div>` : '';
+  const etcC = etc.length ? `<div class="sec">⑤ 기타</div><div class="card">${table(etc)}</div>` : '';
+  const roles = `<div class="sec">운용 구조</div><div class="card roles4">
+    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송 · 06:10 원본과 사후 대조</span></div>
+    <div><span class="dim tiny">알림·조작</span><b>텔레그램</b><span class="dim tiny">경보 + 하루 두 줄 요약 (소리 없이)</span></div>
+    <div><span class="dim tiny">상세 보기</span><b>이 앱 · 대시보드</b><span class="dim tiny">장마감 직후 · 10:07쯤 갱신</span></div>
+    <div><span class="dim tiny">수수료</span><b>${fee ? `IBS3 ${esc(fee.ib || '–')} · TAIL ${esc(fee.ta || '–')}` : '–'}</b></div></div>`;
   const exc = st.exc.length ? `<div class="sec">④ 계좌별 예외</div><div class="card rows">${st.exc.map((e) =>
     `<div class="r"><span>${esc(e.code)} <span class="c">${esc(e.cell)}</span></span><span>${esc(e.v)}${mark(diffAt(e.code, e.cell))}</span></div>`).join('')}</div>` : '';
   const tabs = ck.tabs.length ? `<div class="sec">계좌별 탭 <span class="dim">원본</span></div><div class="card rows">${ck.tabs.map((t) =>
     `<div class="r"><span>${esc(t.name)}<div class="dim tiny">시작 ${esc(t.start || '-')}</div></span><span>${chip(t.diff === '같음' ? 'ok' : 'warn', t.diff === '같음' ? '전날과 같음' : t.diff + ' 바뀜')}</span></div>`).join('')}</div>` : '';
   const drift = ck.drift.length || ck.hidden ? `<div class="sec">전날과 바뀐 곳</div><div class="card"><div class="sg"><div class="h">탭·칸</div><div class="h v">전날</div><div class="h v">오늘</div>${ck.drift.map((d) =>
     `<div>${esc(d.tab)} <span class="c">${esc(d.cell)}</span></div><div class="v">${esc(d.before)}</div><div class="v t-warn">${esc(d.after)}</div>`).join('')}${ck.hidden ? `<div class="n">${esc(ck.hidden)}</div>` : ''}</div></div>` : '';
-  const half = grp.split('<div class="sec">② 매도</div>');
   // 받은 값이 저장한 값과 같아지면 '저장됨' 표시 지움
   st.items.forEach((x) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'c:' + k + ':' + x.cell; if (setPending[pk] != null && String(k === 'IBS3' ? x.ib : x.ta) === setPending[pk]) delete setPending[pk]; }));
   st.mult.forEach((m) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'm:' + k + ':' + m.n; if (setPending[pk] != null && String(k === 'IBS3' ? m.ib : m.ta) === setPending[pk]) delete setPending[pk]; }));
   const tip = anyLive ? `<div class="card edtip">값을 누르면 바꿀 수 있어요 · 바꾸면 <b class="t-ok">다음 사전점검부터 실주문에 적용</b> · 원본도 같은 값으로 맞춰 주세요</div>`
     : `<div class="card edtip">값을 누르면 바꿀 수 있어요 · <b>파이썬 계산·백테스트</b>에만 쓰임 (실제 주문은 원본 시트 그대로) · 원본과 다르게 바꾸면 파이썬 대조가 '다름'으로 나와요</div>`;
-  return `${setEditor()}<div class="cols"><div>${hero}${tip}${probs}${acct}${half[0]}</div><div>${half[1] !== undefined ? '<div class="sec">② 매도</div>' + half[1] : ''}${mult}${exc}${tabs}${drift}</div></div>`;
+  return `${setEditor()}${roles}${hero}${tip}${probs}${acct}${grp}${mult}${etcC}${exc}${tabs}${drift}`;
 }
 // RC196: ⚙ 전략 = [설정 | 백테스트] — 백테스트 = 대시보드 '백테스트' 탭 (백테스트파일 조건 vs '설정' 탭 조건, 같은 엔진·같은 기간)
 let stratSub = ls('soxl_strat_sub') || 'set';
