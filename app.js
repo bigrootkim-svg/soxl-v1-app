@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23l';
+const APP_VER = 'v12.23m';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1706,7 +1706,7 @@ document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-
 $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { view = b.dataset.v; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ls(LS.key)) load(true); });
 
-view = VIEWS[ls(LS.view)] ? ls(LS.view) : 'home';
+view = 'home';   // v12.23m: 앱을 처음 띄우면 늘 오늘 탭부터(운용자 12-23 15:51), 띄운 뒤 바꾸는 건 그대로
 try { const c = JSON.parse(ls(LS.cache) || 'null'); if (c && c.tabs) { data = clean(c); sub('마지막 받은 화면'); } } catch (e) {}
 render();
 if ('serviceWorker' in navigator) {
