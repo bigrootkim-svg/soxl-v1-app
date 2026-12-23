@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.23n';
+const APP_VER = 'v12.23o';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1069,7 +1069,7 @@ function viewPy() {
   const fillLine = (list) => list.filter((x) => num(x.fqty) > 0).map((x) => `${esc(x.side)} 체결 ${esc(Q(x.fqty))} @${esc(P(x.fpx))}`).join(' · ');
   const bt = F && F.btpost;
   const btChip = (c) => { if (!bt) return ''; const hit = bt.lines.some((l) => String(l).includes(c.slice(0, 6)));
-    const ok = /같음/.test(bt.word), bad = /다름/.test(bt.word); return chip(ok ? 'ok' : bad ? (hit ? 'warn' : 'ok') : 'skip', '백테스트파일 ' + (ok ? '✓' : bad ? (hit ? '✗' : '✓') : String(bt.word).replace(/\s*\(.*\)\s*$/, ''))); };   // v12.20c: '해당 없음 (주문 없음)' → '해당 없음'
+    const ok = /같음/.test(bt.word), bad = /다름/.test(bt.word); return chip(ok ? 'ok' : bad ? (hit ? 'warn' : 'ok') : 'skip', '원본 ' + (ok ? '✓' : bad ? (hit ? '✗' : '✓') : String(bt.word).replace(/\s*\(.*\)\s*$/, ''))); };   // v12.20c: '해당 없음 (주문 없음)' → '해당 없음'
   const stLine = (c) => { const a = A && A.accts.find((x) => String(x.code) === c); return a ? `보유 ${esc(Q(a.qty) || '0')}` : ''; };
   // 파이썬 실전 카드
   const pyCard = (c) => {
@@ -1084,7 +1084,7 @@ function viewPy() {
       <div class="r"><span>검사</span><span>${esc(lv.checks)}</span></div>
       <div class="r"><span>보낸 주문</span><span>${esc(lv.sent)}</span></div>
       <div class="r"><span>시트가 냈을 값</span><span>${esc(lv.sheet)}${lv.vs !== '-' ? ' (' + esc(lv.vs) + ')' : ''}</span></div>
-      ${bt ? `<div class="r"><span>백테스트파일 Main 06:10</span><span>${esc(bt.word)}</span></div>` : ''}
+      ${bt ? `<div class="r"><span>원본 Main 06:10</span><span>${esc(bt.word)}</span></div>` : ''}
       ${man.length ? `<div class="r"><span>수동 주문</span><span>${ordLine(man)}</span></div>` : ''}</div></details>` : '';
     return `<div class="card pc pc-py"><div class="pc-h"><b>${esc(c)}</b>${SRC_CHIP('PYTHON')}<span class="tag">${esc(c.split('_')[1] || '')}</span></div>
       <div class="pc-1">${first}</div>${second ? `<div class="pc-2">${second}</div>` : ''}<div class="chips mt8">${chips}</div>${det}</div>`;
@@ -1119,7 +1119,7 @@ function viewPy() {
   Object.keys(src).forEach((c) => { if (!realTabs.some((t) => code6(t) === c)) (src[c] === 'PYTHON' ? pyAccts : shAccts).push(c); });
   pyAccts.sort(byCode((c) => c)); shAccts.sort(byCode((c) => c));
   const CK = { '①': '시트 계산', '②': '시세', '③': '파이썬 단독' };
-  const common = `<div class="sec">공통 점검</div><div class="card pc"><div class="chips">${p.checks.map((c) => chip(W[c.word] || 'wait', (CK[String(c.name).slice(0, 1)] || c.name) + ' ' + (c.word === '정상' ? '✓' : c.word))).join('')}${bt ? chip(/같음/.test(bt.word) ? 'ok' : /다름|실패/.test(bt.word) ? 'warn' : 'skip', '백테스트파일 ' + bt.word) : ''}</div>
+  const common = `<div class="sec">공통 점검</div><div class="card pc"><div class="chips">${p.checks.map((c) => chip(W[c.word] || 'wait', (CK[String(c.name).slice(0, 1)] || c.name) + ' ' + (c.word === '정상' ? '✓' : c.word))).join('')}${bt ? chip(/같음/.test(bt.word) ? 'ok' : /다름|실패/.test(bt.word) ? 'warn' : 'skip', '원본 ' + bt.word) : ''}</div>
     <details class="more"><summary>상세 보기 ▾</summary><div class="rows">${p.checks.map((c) => `<div class="r"><span>${esc(c.name)}</span><span>${esc(c.text)}</span></div>`).join('')}
     ${bt ? bt.lines.map((l) => `<div class="r"><span class="dim tiny">${esc(l)}</span><span></span></div>`).join('') : ''}</div></details></div>`;
   const secPy = pyAccts.length ? `<div class="sec">파이썬 실전<span class="dim small">눌러서 상세</span></div>${pyAccts.map(pyCard).join('')}` : '';
