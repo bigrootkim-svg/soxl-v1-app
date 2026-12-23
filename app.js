@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24j';
+const APP_VER = 'v12.24k';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1503,10 +1503,10 @@ function viewSet() {
     <tr><td class="rl">IBS3</td>${multRows.map((m) => multCell('IBS3', m, m.ib, sIb)).join('')}</tr><tr><td class="rl">TAIL</td>${multRows.map((m) => multCell('TAIL', m, m.ta, sTa)).join('')}</tr></table></div></div>` : '';
   const etcC = etc.length ? `<div class="sec">⑤ 기타</div><div class="card">${table(etc)}</div>` : '';
   const roles = `<div class="sec">운용 구조</div><div class="card roles4">
-    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송 · 06:10 원본과 사후 대조</span></div>
+    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송</span><span class="dim tiny">06:10 원본과 사후 대조</span></div>
     <div><span class="dim tiny">알림·조작</span><b>텔레그램</b><span class="dim tiny">경보 + 하루 두 줄 요약 (소리 없이)</span></div>
-    <div><span class="dim tiny">상세 보기</span><b>이 앱 · 대시보드</b><span class="dim tiny">장마감 직후 · 10:07쯤 갱신</span></div>
-    <div><span class="dim tiny">수수료</span><b>${fee ? `IBS3 ${esc(fee.ib || '–')} · TAIL ${esc(fee.ta || '–')}` : '–'}</b></div></div>`;
+    <div><span class="dim tiny">상세 보기</span><b>앱 · 대시보드</b><span class="dim tiny">장마감 직후 · 10:17쯤 갱신</span></div>
+    <div><span class="dim tiny">수수료</span><b>${esc(feeText(fee))}</b></div></div>`;
   const exc = st.exc.length ? `<div class="sec">④ 계좌별 예외</div><div class="card rows">${st.exc.map((e) =>
     `<div class="r"><span>${esc(e.code)} <span class="c">${esc(e.cell)}</span></span><span>${esc(e.v)}${mark(diffAt(e.code, e.cell))}</span></div>`).join('')}</div>` : '';
   const tabs = ck.tabs.length ? `<div class="sec">계좌별 탭 <span class="dim">원본</span></div><div class="card rows">${ck.tabs.map((t) =>
@@ -1589,6 +1589,14 @@ function eqChart(mo, iF, iS) {
 }
 // RC202: 백테스트 시작일 — 앱에서 입력 (대시보드 직접 수정 없음). 저장 = Apps Script가 '설정' 탭 한 칸에 씀, 서버가 2분 안에 다시 계산.
 let btPending = ls('soxl_bt_pending');
+// v12.24k: 수수료는 계좌 비율이 아니라 하나 — '0.00%' (IBS3·TAIL 값이 다를 때만 둘 다)
+function feeText(fee) {
+  if (!fee) return '–';
+  const f = (v) => { const n = parseFloat(String(v == null ? '' : v).replace('%', '')); return isFinite(n) ? n.toFixed(2) + '%' : null; };
+  const a = f(fee.ib), b = f(fee.ta);
+  if (a && b && a !== b) return `IBS3 ${a} · TAIL ${b}`;
+  return a || b || '–';
+}
 function btStartBox(st) {
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   if (btPending && (btPending === st.used || (btPending === '-' && st.used === st.dflt))) { btPending = null; ls('soxl_bt_pending', null); }
