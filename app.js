@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24o';
+const APP_VER = 'v12.24p';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -416,7 +416,7 @@ function viewHome() {
     : `<div class="card hero c-${hk}">
     ${sc.head ? `<div class="hero-top"><b class="hero-day">${sc.head}</b><span class="when">${esc(ago(s.updated))}</span></div>` : ''}
     <div class="hero-top"><div class="state"><span class="dot"></span>${esc(s.hk || olabel)}</div>${sc.head ? '' : `<span class="when">${esc(ago(s.updated))}</span>`}</div>
-    <div class="headline">${esc(s.htext || '')}</div>
+    <!-- v12.24p: 상태 낱말(차단·주의…) 밑 한 줄 요약 뺌 — 자세한 건 아래 할 일 목록 (운용자 12-25 08:07) -->
     <div class="when">${esc(sessionText(s.day))}</div>${px}${S ? dayFlow(S) : ''}
     <div class="hero-foot">${foot}<span>${syncTxt}</span></div></div>`;
   // 소유자 선택(계좌 탭과 같은 선택)
