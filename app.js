@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24k';
+const APP_VER = 'v12.24l';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -788,9 +788,8 @@ function realizedSection(owner) {
   const curW = wkOf(today), curM = today.slice(0, 7), curY = today.slice(0, 4);
   const sum = (list, k, f) => { const xs = list.filter((r) => r.kind === k && r[f] != null); return xs.length ? xs.reduce((a, r) => a + r[f], 0) : null; };
   const money = (v) => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const cell = (list, k) => { const v = sum(list, k, 'v1'), o = sum(list, k, 'oth');
-    const ox = o ? `<span class="rz-ox tiny dim">(그 밖 약 ${esc(money(o))})</span>` : '';
-    return `<span>${v == null ? '<span class="dim">-</span>' : `<b class="${SGN(v)}">${esc(money(v))}</b>`}${ox}</span>`; };
+  const cell = (list, k) => { const v = sum(list, k, 'v1');   // v12.24l: '그 밖 약' 표시 뺌
+    return `<span>${v == null ? '<span class="dim">-</span>' : `<b class="${SGN(v)}">${esc(money(v))}</b>`}</span>`; };
   const tot = (list) => { const a = sum(list, 'IBS3', 'v1'), b = sum(list, 'TAIL', 'v1'); const v = a == null && b == null ? null : (a || 0) + (b || 0);
     return `<span>${v == null ? '<span class="dim">-</span>' : `<b class="${SGN(v)}">${esc(money(v))}</b>`}</span>`; };
   const line = (lab, list, cls) => `<div class="rz-r${cls ? ' ' + cls : ''}"><span>${lab}</span>${cell(list, 'IBS3')}${cell(list, 'TAIL')}${tot(list)}</div>`;
@@ -811,7 +810,7 @@ function realizedSection(owner) {
   const years = [...new Set(mine.filter((r) => r.day.slice(0, 4) !== curY).map((r) => r.day.slice(0, 4)))].sort().reverse()
     .filter((y) => hasV1(mine.filter((r) => r.day.slice(0, 4) === y)));
   if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
-  return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b><span class="tiny dim">V1 매도분 · (그 밖 = 암살자·수동, 근사)</span></div>
+  return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b><span class="tiny dim">V1 매도분</span></div>
     <div class="rz-r rz-h"><span>기간</span><span>IBS3</span><span>TAIL</span><span>합계</span></div>${h}
     <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 − 수수료) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만</div></div>`;
 }
@@ -913,8 +912,6 @@ function viewAccounts() {
         ${v1o.length ? v1o.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
           <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>
           <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : (isSim ? '<div class="dim small mt8">모의 주문 없음</div>' : '<div class="dim small mt8">오늘 주문 없음</div>')}
-        ${isSim ? '' : `<details class="othbox"><summary><span>그 밖의 주문 (암살자·수동) ${oth.length}건</span><span class="caret">▾</span></summary>
-          ${oth.length ? oth.map((y) => `<div class="oth-r"><span>${esc(y.side)}</span><span class="num">${esc(ORD(y.qty, y.px))}</span><span class="dim">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) : esc(y.st || '')}</span></div>`).join('') : '<div class="tiny dim oth-r">없음</div>'}</details>`}
         ${lr ? `<div class="r mt8"><span class="dim small">다음 매수 예수금<span class="tiny blk">잔액 ${esc(/\(/.test(String(lr.at)) ? lr.at : (L.at || lr.at))} 조회 (한국시간)</span></span><span> ${hasN ? esc(lr.n) + '회분' : '?'} ${chip(lr.st === '충분' ? 'ok' : lr.st === '이체 권장' ? 'warn' : lr.st === '부족' ? 'bad' : 'skip', lr.st)}</span></div>` : ''}
       </div>${isSim ? '' : nsBox(x, realQ, SET, S)}</div>`;
   };
