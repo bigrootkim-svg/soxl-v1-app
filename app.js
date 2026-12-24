@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24l';
+const APP_VER = 'v12.24m';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -469,7 +469,7 @@ function viewHome() {
     const v1o = ords.filter((y) => y.kind !== '수동'), oth = ords.filter((y) => y.kind === '수동');
     const ws = w === 'bad' || w === 'warn' ? chip(w) : (s.accounts[a] && s.accounts[a].length ? chip('ok', '정상') : '');
     const othTxt = oth.length ? `<div class="dim small pad">수동 ${oth.length}건${oth.some((y) => num(y.fqty) > 0) ? ' · ' + oth.map((y) => `${y.side} ${Q(y.qty)} ${num(y.fqty) > 0 ? '@' + P(y.fpx) : y.st}`).map(esc).join(', ') : ''}</div>` : '';
-    const past = `${v1o.length ? v1o.map((y) => oline(y, y.st === '미체결' ? closeTxt : '')).join('') : '<div class="dim small pad">V1 주문 없음</div>'}${othTxt}`;
+    const past = `${v1o.length ? v1o.map((y) => oline(y, y.st === '미체결' ? closeTxt : '')).join('') : '<div class="dim small pad">V1 주문 없음</div>'}`;   // v12.24m: '수동 n건' 줄 뺌
     let today = '';
     if (newDay) {
       const q = pvOf(a);
