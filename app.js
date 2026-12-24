@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24n';
+const APP_VER = 'v12.24o';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -352,6 +352,19 @@ const STAGE_HIDE = /^애프터 (수식|조건|중복|지정가|주문번호)/;
 // v12.24a: 오늘 탭 새 배치 (운용자 12-23 20:29~20:37 "내용 충실·보기 좋게·한눈에", 시안 2 확정)
 // 상태 카드(거래일·하루 흐름·사전점검까지·사후 대조) → 할 일(있을 때만) → 한눈에 4칸 → 계좌(주문만) → 단계(접힘)
 const REASON_KO = { EXPECTED_HOLDING_NOT_NUMERIC: "원본 보유현황 '구글보유수량' 칸이 숫자가 아님" };
+// v12.24o (운용자 12-25 07:54 "앱 화면에 영문으로 표시된 것들"): 영문 코드는 화면에 그대로 내지 않음 — 서버 RC293과 같은 규칙
+const CODE_LIKE = /^[A-Z][A-Z0-9_]{3,}$/;
+function koWhy(reason, code) {
+  const r = String(reason || '').trim(), c = String(code || '');
+  if (REASON_KO[c]) return REASON_KO[c];
+  if (r && !CODE_LIKE.test(r)) return r;
+  const x = r || c;
+  if (!x) return '';
+  if (/HTTP|NETWORK|REQUEST_FAILED/.test(x)) return '통신 오류 (일시적일 수 있음)';
+  if (/TIMEOUT/.test(x)) return '시간 안에 응답 없음';
+  if (/BODY_QTY/.test(x)) return '주문 수량 오류(보내지 않음)';
+  return '기타 사유 (대시보드 기록)';
+}
 function kstHM(t) { const m = /(\d\d):(\d\d)\s*$/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; }
 const HMm = (x) => { x = ((x % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
 let FLOW_S = null;
@@ -429,9 +442,9 @@ function viewHome() {
     L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', tag: '부족', t: `${c.owner}_${String(c.kind).slice(0, 1)} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` }));
   }
   const pre = newDay ? `지난 거래일(${lastD}) ` : '';
-  problems.forEach((b) => todo.push({ k: b.kind, tag: b.kind === 'bad' ? '차단' : '확인', t: `${pre}${SHORT(b.name)}`, d: REASON_KO[b.code] || b.reason || b.code || '' }));
+  problems.forEach((b) => todo.push({ k: b.kind, tag: b.kind === 'bad' ? '차단' : '확인', t: `${pre}${SHORT(b.name)}`, d: koWhy(b.reason, b.code) }));
   Object.keys(s.accounts).sort().forEach((a) => (s.accounts[a] || []).forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn')
-    todo.push({ k: r.kind, tag: r.kind === 'bad' ? '차단' : '확인', t: `${a} ${pre}${SHORT(r.stage)}`, d: REASON_KO[r.code] || (r.reason && r.reason !== r.code ? r.reason : '') + (r.code ? ` (${r.code})` : '') }); }));
+    todo.push({ k: r.kind, tag: r.kind === 'bad' ? '차단' : '확인', t: `${a} ${pre}${SHORT(r.stage)}`, d: koWhy(r.reason, r.code) }); }));
   const todoC = todo.length ? `<div class="card todo"><div class="todo-h">👉 할 일 <span class="dim">${todo.length}건</span></div>${todo.map((x) =>
     `<div class="ti"><span class="chip s-${x.k}">${esc(x.tag)}</span><div><b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</div></div>`).join('')}</div>` : '';
   // 3. 한눈에 (선택한 소유자)
@@ -486,7 +499,7 @@ function viewHome() {
   const worst = st.map((x) => x.kind).filter((k) => k !== 'wait').sort((x, y) => rank(y) - rank(x))[0] || 'wait';
   const nw = st.filter((x) => x.kind === worst).length;
   const li = (x) => { const k = x.kind; return `<li class="s-${k}"><span class="ic">${ICON[k]}</span>
-      <div><div class="nm">${esc(SHORT(x.name))}</div>${['ok', 'wait'].includes(k) ? '' : `<div class="cd"><span class="t-${k}">${esc(LABEL[k])}</span> · ${esc(x.reason || x.code)}</div>`}</div>
+      <div><div class="nm">${esc(SHORT(x.name))}</div>${['ok', 'wait'].includes(k) ? '' : `<div class="cd"><span class="t-${k}">${esc(LABEL[k])}</span> · ${esc(koWhy(x.reason, x.code))}</div>`}</div>
       <div class="tm">${k === 'wait' ? '<span class="dim">대기</span>' : `<b>${esc(clockAt(s.day, x.end) || rel(x.end))}</b>${esc([clockAt(s.day, x.end) ? rel(x.end) : '', dur(x.start, x.end)].filter(Boolean).join(' · '))}`}</div></li>`; };
   const tl = st.length ? `<details class="card stg"><summary><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 단계` : '단계'}</b> · ${st.length}개 중 ${done}개 끝 · <span class="t-${worst}">${esc(LABEL[worst] || '')}${worst === 'warn' || worst === 'bad' ? ' ' + nw : ''}</span></span><span class="caret">▾</span></summary>
     <div class="dim tiny mt8">끝난 시각(한국) · 장마감 기준</div><ul class="tl">${st.map(li).join('')}</ul></details>` : '';
@@ -624,7 +637,7 @@ function problems(s, code) {
   const out = [];
   Object.keys(s.accounts).forEach((a) => {
     if (a.slice(0, 6) !== code.slice(0, 6)) return;
-    s.accounts[a].forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn') out.push({ kind: r.kind, text: `${SHORT(r.stage)} · ${r.reason || r.code}` }); });
+    s.accounts[a].forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn') out.push({ kind: r.kind, text: `${SHORT(r.stage)} · ${koWhy(r.reason, r.code)}` }); });
   });
   return out;
 }
