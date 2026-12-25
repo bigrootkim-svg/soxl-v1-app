@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25w';
+const APP_VER = 'v12.25x';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1186,12 +1186,12 @@ function ownerOrders(tabs) {
 function srcMap() {
   const L = data && parseLive(data.tabs['현재']);
   const m = {};
-  ((L && L.src) || []).forEach((r) => { m[r.owner + '_' + r.kind] = r.ok && r.src === 'PYTHON' ? 'PYTHON' : 'SHEET'; });
+  ((L && L.src) || []).forEach((r) => { m[r.id || (r.owner + '_' + r.kind)] = r.ok && r.src === 'PYTHON' ? 'PYTHON' : 'SHEET'; });
   return m;
 }
 function liveKinds() {           // {IBS3: ['K_IBS3'], TAIL: []} — 파이썬 실주문 계좌가 있는 전략
   const m = srcMap(), out = {};
-  Object.keys(m).forEach((c) => { if (m[c] === 'PYTHON') { const k = /IBS3/.test(c) ? 'IBS3' : /TAIL/.test(c) ? 'TAIL' : ''; if (k) (out[k] = out[k] || []).push(c); } });
+  Object.keys(m).forEach((c) => { if (m[c] === 'PYTHON') { const kk = KIND(c), k = kk === 'IBS3' || kk === 'TAIL' ? kk : /IBS3/.test(c) ? 'IBS3' : /TAIL/.test(c) ? 'TAIL' : ''; if (k) (out[k] = out[k] || []).push(c); } });
   return out;
 }
 const SRC_CHIP = (src) => src === 'PYTHON' ? chip('ok', '🐍 파이썬 실전') : chip('run', '📄 시트 실전');
