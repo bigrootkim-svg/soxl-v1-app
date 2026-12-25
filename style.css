@@ -756,3 +756,5 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .rz-r.rz-n5{grid-template-columns:clamp(44px,11.5vw,110px) repeat(6,minmax(0,1fr));font-size:clamp(9.5px,2.55vw,14px);gap:2px}
 .rz-r.rz-h.rz-n5>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(9.5px,2.5vw,12px)}.rz-r.rz-h.rz-n5>span:not(:first-child){padding-right:0}
 .rz-r.rz-h>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* v12.26a: 넓은 화면(펼침·PC)은 계좌 카드 좌우 2칸, 좁은 화면은 위아래 */
+@media (min-width:680px){.acct-grid{grid-template-columns:1fr 1fr;align-items:stretch}.acct-k{grid-template-columns:repeat(4,minmax(0,1fr))}}
