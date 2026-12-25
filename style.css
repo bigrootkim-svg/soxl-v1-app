@@ -729,3 +729,7 @@ dialog.acctdlg{width:min(94vw,560px);max-height:90vh;overflow:auto}
 .seg2.dis{opacity:.45;pointer-events:none}
 input:disabled{opacity:.45}
 .row button:disabled{opacity:.4}
+
+.ackey{margin-top:16px;padding:4px 14px 14px;border:1px solid var(--line,#26304a);border-radius:14px;background:rgba(255,255,255,.02)}
+.ackey .acsec{margin-top:10px}
+button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a1300}

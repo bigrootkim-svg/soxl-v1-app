@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25f';
+const APP_VER = 'v12.25h';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1597,24 +1597,36 @@ function acctDlg() {
   return d;
 }
 function acctField(id, label, val, attr) { return `<label>${label}<input id="${id}" value="${esc(val || '')}" ${attr || ''}></label>`; }
+function acctNextId() {   // v12.25g
+  const st = parseSet(data.tabs['설정']) || { acct: [] };
+  const R = parseAcctRes(data.tabs['계좌결과']) || { status: {}, made: {} };
+  const have = new Set(st.acct.map((a) => String(a.code).trim().toUpperCase()).concat(Object.keys(R.status || {}), Object.keys(R.made || {})));
+  let n = 1; while (have.has('A' + String(n).padStart(2, '0'))) n += 1;
+  return 'A' + String(n).padStart(2, '0');
+}
 function acctOpenNew() {
   const S = parseSummary(data.tabs['요약']);
   const first = nsMinFirst(S);
   const d = acctDlg();
-  d.innerHTML = `<form method="dialog" id="acForm"><h2>새 계좌 시작</h2><p class="muted tiny">처음엔 모의로 시작해요 · 앱키는 이 화면에서 잠가서 보냄</p>
+  d.innerHTML = `<form method="dialog" id="acForm"><h2>새 계좌 시작</h2><p class="muted tiny">계좌 ID는 자동(<b>${esc(acctNextId())}</b>, 등록 뒤 고정) · 사용은 켜짐으로 등록(바꾸기는 계좌목록에서)</p>
     <div class="acgrid"><div>
-    ${acctField('acId', '계좌 ID <span class="dim">(등록 뒤 못 바꿈 · 비우면 자동)</span>', '', 'autocomplete="off" autocapitalize="characters" maxlength="12"')}
     ${acctField('acName', '이름 <span class="dim">(언제든 바꿀 수 있음)</span>', '', 'maxlength="24"')}
-    ${acctField('acKey', '메리츠 앱키 <span class="dim">(비우면 모의 계산만)</span>', '', 'type="password" autocomplete="off"')}
-    ${acctField('acSec', '메리츠 시크릿', '', 'type="password" autocomplete="off"')}
-    ${acctField('acExp', '앱키 만료일', '', 'type="date"')}
+    </div><div></div></div>
+    <div class="acgrid"><div>
+    <div class="two">${acctField('acBal', '시드 (USD)', '', 'inputmode="decimal"')}${acctField('acStart', '첫 매매일', first, `type="date" min="${first}"`)}</div>
     </div><div>
     <label>전략</label><div class="seg2" id="acKind"><span data-v="IBS3" class="on">IBS3</span><span data-v="TAIL">TAIL</span></div>
-    <div class="two">${acctField('acBal', '시드 (USD)', '', 'inputmode="decimal"')}${acctField('acStart', '첫 매매일', first, `type="date" min="${first}"`)}</div>
-    <label>사용</label><div class="seg2" id="acUse"><span data-v="켜짐" class="on">켜짐</span><span data-v="꺼짐">꺼짐</span></div>
-    <div class="safe">🔒 새 계좌는 <b>모의</b>로 시작합니다. 주문 계산·기록만 하고 보내지 않아요. 실전은 며칠 본 뒤 따로 올립니다.</div>
-    </div></div><p id="acMsg" class="tiny t-warn"></p>
-    <div class="row"><button type="button" class="ghost" data-ac="x">닫기</button><button type="button" class="primary" data-ac="new">등록</button></div></form>`;
+    </div></div>
+    <div class="ackey"><div class="acsec">메리츠 앱키</div>
+    <div class="acgrid"><div>
+    ${acctField('acKey', '앱키', '', 'type="password" autocomplete="off"')}
+    ${acctField('acSec', '시크릿', '', 'type="password" autocomplete="off"')}
+    </div><div>
+    ${acctField('acExp', '앱키 만료일', '', 'type="date"')}
+    <div class="safe" id="acMode">🧪 앱키·시크릿·만료일이 없으면 <b>모의</b>로 등록 — 주문 계산·기록만 하고 보내지 않아요.<br>💸 세 칸을 모두 넣으면 <b>실전</b>으로 운용합니다.</div>
+    </div></div></div>
+    <p id="acMsg" class="tiny t-warn"></p>
+    <div class="row"><button type="button" class="ghost" data-ac="x">닫기</button><button type="button" class="primary" data-ac="new" id="acGo">모의로 등록</button></div></form>`;
   acctWire(d);
   if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
 }
@@ -1665,7 +1677,14 @@ function acctSeedShow() {
 function acctWire(d) {
   d.querySelectorAll('.seg2').forEach((g) => g.addEventListener('click', (ev) => { const s = ev.target.closest('span[data-v]'); if (!s) return; g.querySelectorAll('span').forEach((x) => x.classList.toggle('on', x === s)); }));
   ['acBal', 'acRate'].forEach((i) => { const e = $(i); if (e) e.addEventListener('input', acctSeedShow); });
+  ['acKey', 'acSec', 'acExp'].forEach((i) => { const e = $(i); if (e) { e.addEventListener('input', acctModeShow); e.addEventListener('change', acctModeShow); } });   // v12.25h
   d.querySelectorAll('[data-ac]').forEach((b) => b.addEventListener('click', () => acctAct(b.dataset.ac, d)));
+}
+function acctModeShow() {   // v12.25h: 세 칸 모두 = 실전, 모두 비움 = 모의
+  const g = $('acGo'); if (!g || !$('acExp')) return;
+  const n = ['acKey', 'acSec', 'acExp'].filter((i) => (($(i) || {}).value || '').trim()).length;
+  g.textContent = n === 3 ? '실전으로 등록' : '모의로 등록';
+  g.classList.toggle('golive', n === 3);
 }
 const segVal = (id) => { const s = document.querySelector('#' + id + ' span.on'); return s ? s.dataset.v : ''; };
 function acctMsg(t) { const m = $('acMsg'); if (m) m.textContent = t; }
@@ -1674,6 +1693,8 @@ async function acctAct(what, d) {
   const R = parseAcctRes(data.tabs['계좌결과']);
   const keyIn = (($('acKey') || {}).value || '').trim(), secIn = (($('acSec') || {}).value || '').trim();
   let cipher = '';
+  const expIn = what === 'new' ? (($('acExp') || {}).value || '').trim() : '';
+  if (what === 'new' && (keyIn || secIn || expIn) && !(keyIn && secIn && expIn)) return acctMsg('앱키·시크릿·만료일을 모두 넣거나 모두 비우세요 (모두 = 실전, 비움 = 모의)');
   if ((what === 'new' && (keyIn || secIn)) || what === 'key') {
     if (keyIn.length < 8 || secIn.length < 8) return acctMsg('앱키와 시크릿을 모두 넣으세요');
     if (!R || !R.pub) return acctMsg('서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤');
@@ -1682,15 +1703,14 @@ async function acctAct(what, d) {
   }
   let body;
   if (what === 'new') {
-    let id = (($('acId') || {}).value || '').trim().toUpperCase();
-    if (!id) { const st = parseSet(data.tabs['설정']); let n = 1; const have = new Set(st.acct.map((a) => String(a.code))); while (have.has('A' + String(n).padStart(2, '0'))) n += 1; id = 'A' + String(n).padStart(2, '0'); }
+    const id = acctNextId();   // v12.25g: 계좌 ID 입력 없음 — 자동(A01, A02 …, 설정 탭·요청 중인 ID와 안 겹침)
     if (!/^[A-Z][A-Z0-9_]{2,11}$/.test(id) || /\d{4}/.test(id)) return acctMsg(ACCT_ERR.ID);
     const start = ($('acStart') || {}).value || '';
     if (!isTD(start)) return acctMsg('첫 매매일은 미국 거래일로 (휴장·주말 안 됨)');
     const bal = (($('acBal') || {}).value || '').trim(), rate = (($('acRate') || {}).value || '0').trim();
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(bal)) return acctMsg(ACCT_ERR.BAL);
     if (!/^\d{1,3}(\.\d{1,2})?$/.test(rate) || +rate > 100) return acctMsg(ACCT_ERR.RATE);
-    body = { op: 'acct_new', id, name: (($('acName') || {}).value || '').trim(), kind: segVal('acKind'), use: segVal('acUse'), start, bal, rate: rate + '%', expiry: ($('acExp') || {}).value || '', cipher };
+    body = { op: 'acct_new', id, name: (($('acName') || {}).value || '').trim(), kind: segVal('acKind'), use: '켜짐', start, bal, rate: rate + '%', expiry: expIn, cipher, live: !!(cipher && expIn) };
   } else if (what === 'edit') {
     const kind = segVal('acKind');
     if (kind !== d.dataset.kind && +d.dataset.held > 0) return acctMsg(ACCT_ERR.HOLDING);
