@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25m';
+const APP_VER = 'v12.25s';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -434,7 +434,8 @@ function viewHome() {
   const owners = OWN_ORDER.filter((k) => all.some((a) => OWN(a) === k)).concat([...new Set(all.map((a) => OWN(a)))].filter((k) => !OWN_ORDER.includes(k)).sort());
   if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
   const ko = { IBS3: 0, TAIL: 1 };
-  const names = all.filter((a) => OWN(a) === ownerTab).sort((x, y) => ((ko[KIND(x)] ?? 9) - (ko[KIND(y)] ?? 9)) || String(x).localeCompare(String(y)));
+  const setIx = (c) => { const i = SETH ? SETH.acct.findIndex((z) => String(z.code).slice(0, 6) === String(c).slice(0, 6)) : -1; return i < 0 ? 99 : i; };   // v12.25n: '설정' 탭 순서(등록 순)
+  const names = all.filter((a) => OWN(a) === ownerTab).sort((x, y) => (setIx(x) - setIx(y)) || String(x).localeCompare(String(y)));
   const otabs = owners.length > 1 ? `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}</button>`).join('')}</div>` : '';
   const ordsOf = (a) => o ? o.orders.filter((x) => String(x.acct).slice(0, 6) === String(a).slice(0, 6)) : [];
   // 2. 할 일 (있을 때만) — 이체(지금 잔액 기준 여유 회차·예상 부족) + 단계·계좌 주의/차단 이유
@@ -500,7 +501,7 @@ function viewHome() {
         ? `<div class="dim small pad">${q.bq > 0 ? '매수 ' + esc(Q(q.bq)) + ' @' + esc(P(q.bpx)) : '매수 없음'} · ${q.sq > 0 ? '매도 ' + esc(Q(q.sq)) + ' @' + esc(P(q.spx)) : '매도 없음'}${q.note ? ` · <span class="t-bad">${esc(q.note)}</span>` : ''}</div>`
         : '<div class="dim small pad">아직 계산 전 — 정규장 시작 5분 뒤 지금 가격으로 보여 드려요</div>'}<div class="ol-h">지난 거래일 ${esc(lastD)}</div>`;
     } else today = '<div class="ol-h first">오늘 주문</div>';
-    return `<div class="card acard"><div class="acct-h"><b>${esc(NAME(a))}</b>${NAME(a) !== String(a) ? ` <span class="dim tiny">${esc(a)}</span>` : ''}<span class="chips">${ws}</span></div>${today}${past}</div>`;
+    return `<div class="card acard"><div class="acct-h"><span><b>${esc(NAME(a))}</b>${NAME(a) !== String(a) ? ` <span class="dim tiny">${esc(a)}</span>` : ''}</span><span class="chips">${ws}</span></div>${today}${past}</div>`;
   }).join('');
   // 5. 단계(접힘) — 애프터 단계 빼고, 아직 안 한 단계는 '대기'
   const st = s.stages.filter((x) => !STAGE_HIDE.test(x.name));
@@ -512,7 +513,10 @@ function viewHome() {
       <div class="tm">${k === 'wait' ? '<span class="dim">대기</span>' : `<b>${esc(clockAt(s.day, x.end) || rel(x.end))}</b>${esc([clockAt(s.day, x.end) ? rel(x.end) : '', dur(x.start, x.end)].filter(Boolean).join(' · '))}`}</div></li>`; };
   const tl = st.length ? `<details class="card stg"><summary><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 단계` : '단계'}</b> · ${st.length}개 중 ${done}개 끝 · <span class="t-${worst}">${esc(LABEL[worst] || '')}${worst === 'warn' || worst === 'bad' ? ' ' + nw : ''}</span></span><span class="caret">▾</span></summary>
     <div class="dim tiny mt8">끝난 시각(한국) · 장마감 기준</div><ul class="tl">${st.map(li).join('')}</ul></details>` : '';
-  const acc = names.length ? `<div class="sec">계좌 <span class="dim">${esc(s.mode ? '매수 방식 ' + s.mode : '')}</span></div>${otabs}<div class="acct-grid">${acards}</div>` : '';
+  // v12.25o (운용자 12-25 22:09 "오늘탭 계좌가 필요하나? 계좌탭과 중복"): 계좌 카드·소유자 버튼 뺌 → 주문 요약 한 줄(누르면 계좌 탭)
+  const allV1 = o ? o.orders.filter((x) => x.kind !== '수동') : [];
+  const nF = allV1.filter((x) => num(x.fqty) > 0).length, nSim = allV1.filter((x) => /모의/.test(String(x.st))).length, nU = allV1.length - nF - nSim;
+  const acc = `<button class="card osum" data-act="go-acct"><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 주문` : '오늘 주문'}</b> · ${allV1.length ? `${allV1.length}건 · 체결 ${nF}건${nU ? ` · 미체결 ${nU}건` : ''}${nSim ? ` · 모의 ${nSim}건` : ''}` : '없음'}</span><span class="dim">계좌 탭 ›</span></button>`;
   return `${band}${todoC}${tiles}${acc}${tl}`;
 }
 
@@ -804,18 +808,28 @@ function parseV1Rz(rows) {
 function realizedSection(owner) {
   const R = parseV1Rz(data.tabs['V1실현손익']);
   if (!R) return `<div class="card empty">실현 손익<br><span class="dim small">서버 RC275 설치 뒤 나옵니다</span></div>`;
-  const mine = R.filter((r) => r.owner === owner && (r.kind === 'IBS3' || r.kind === 'TAIL'));
+  // v12.25r: 칸 = 이 소유자의 계좌(최대 4개, '설정' 탭 등록 순). 서버 줄의 kind 칸이 계좌 ID면 그 계좌, 전략 이름이면 그 전략의 첫 계좌(옛 형식).
+  const STz = parseSet(data.tabs['설정']);
+  let cols = STz ? STz.acct.filter((a) => OWN(a.code) === owner).map((a) => String(a.code)).slice(0, 4) : [];
+  if (!cols.length) cols = ['IBS3', 'TAIL'];
+  const firstOf = {}; cols.forEach((c) => { const k = KIND(c); if (!(k in firstOf)) firstOf[k] = c; });
+  const colOf = (r) => cols.includes(r.kind) ? r.kind : (firstOf[r.kind] || null);
+  // v12.25s: 지금 목록에 없는 계좌(해지 등)의 실현 손익 = '그 외' 칸 (있을 때만)
+  const ETC = '그 외';
+  const mine = R.filter((r) => r.owner === owner && (colOf(r) || r.v1 != null)).map((r) => ({ ...r, kind: colOf(r) || ETC }));
+  if (mine.some((r) => r.kind === ETC && r.v1 != null)) cols = cols.concat([ETC]);
+  const many = cols.length > 2;
   const L = parseLive(data.tabs['현재']);
   const today = (L && L.sess && L.sess.day) || (mine[0] && mine[0].day) || isoD(new Date());
   const wkOf = (d) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
   const curW = wkOf(today), curM = today.slice(0, 7), curY = today.slice(0, 4);
   const sum = (list, k, f) => { const xs = list.filter((r) => r.kind === k && r[f] != null); return xs.length ? xs.reduce((a, r) => a + r[f], 0) : null; };
-  const money = (v) => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (v) => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', many ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const cell = (list, k) => { const v = sum(list, k, 'v1');   // v12.24l: '그 밖 약' 표시 뺌
     return `<span>${v == null ? '<span class="dim">-</span>' : `<b class="${SGN(v)}">${esc(money(v))}</b>`}</span>`; };
-  const tot = (list) => { const a = sum(list, 'IBS3', 'v1'), b = sum(list, 'TAIL', 'v1'); const v = a == null && b == null ? null : (a || 0) + (b || 0);
+  const tot = (list) => { const vs = cols.map((c) => sum(list, c, 'v1')); const v = vs.every((x) => x == null) ? null : vs.reduce((a, x) => a + (x || 0), 0);
     return `<span>${v == null ? '<span class="dim">-</span>' : `<b class="${SGN(v)}">${esc(money(v))}</b>`}</span>`; };
-  const line = (lab, list, cls) => `<div class="rz-r${cls ? ' ' + cls : ''}"><span>${lab}</span>${cell(list, 'IBS3')}${cell(list, 'TAIL')}${tot(list)}</div>`;
+  const line = (lab, list, cls) => `<div class="rz-r rz-n${cols.length}${cls ? ' ' + cls : ''}"><span>${lab}</span>${cols.map((c) => cell(list, c)).join('')}${tot(list)}</div>`;
   const sec = (t) => `<div class="rz-sec tiny dim">${esc(t)}</div>`;
   const hasV1 = (list) => list.some((r) => r.v1 != null);
   let h = line('누적', mine, 'rz-cum');
@@ -834,8 +848,8 @@ function realizedSection(owner) {
     .filter((y) => hasV1(mine.filter((r) => r.day.slice(0, 4) === y)));
   if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
   return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b><span class="tiny dim">V1 매도분</span></div>
-    <div class="rz-r rz-h"><span>기간</span><span>IBS3</span><span>TAIL</span><span>합계</span></div>${h}
-    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 − 수수료) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만</div></div>`;
+    <div class="rz-r rz-h rz-n${cols.length}"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : cols.length > 2 || NAME(c) !== c ? NAME(c) : KIND(c))}</span>`).join('')}<span>합계</span></div>${h}
+    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 − 수수료) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
 }
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터
 const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
@@ -2126,6 +2140,7 @@ $('forget').addEventListener('click', () => { [LS.url, LS.key, LS.cache].forEach
 $('gear').addEventListener('click', openSetup);
 $('reload').addEventListener('click', () => load(true));
 document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sv]'); if (b) { stratSub = b.dataset.sv; ls('soxl_strat_sub', stratSub); render(); } });
+document.addEventListener('click', (ev) => { const g = ev.target.closest && ev.target.closest('[data-act="go-acct"]'); if (g) { view = 'acct'; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
 $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { view = b.dataset.v; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
 // v12.24j: 폰은 앱을 '다시 띄울' 때 새로 시작하지 않고 백그라운드에서 이어서 보여 줌 → 3분 넘게 안 보다가 다시 열면 오늘 탭부터(운용자 12-24 06:48)
 let hiddenAt = 0;

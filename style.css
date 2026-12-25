@@ -741,3 +741,17 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 @media (min-width:700px){.acc1{grid-template-columns:7px minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) 56px 64px 84px 96px;gap:10px}.acc1 .aid2{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}.acc1 .nm2 .aid,.acc1 .nmh1{display:none}.acc1 .nmh2{display:inline}}
 @media (min-width:700px){.acc1.hd .aid2{font-size:11px;color:var(--dim)}}
 .acon{margin:8px 0 2px;padding:8px 10px 2px;border:1px dashed var(--line,#26304a);border-radius:12px}
+/* v12.25n: 계좌 카드 = 위아래 한 줄씩 (소유자당 계좌 최대 4개) */
+@media (min-width:680px){.acct-grid{grid-template-columns:1fr}}
+.osum{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer}
+@media (min-width:680px){.acct-k{grid-template-columns:repeat(4,minmax(0,150px));justify-content:start}}
+/* v12.25q: 계좌 카드 칸 높이 줄임 (위아래 배치라 카드끼리 높이 맞출 필요 없음) */
+.acct-k .kpi:not(:has(.tiny))::after{display:none}.acct-k .kpi .tiny{min-height:0}.acct-k .kpi{padding:5px 9px 6px}.acct-k{margin-top:8px}
+/* v12.25r: 실현 손익 계좌 3~4칸 */
+.rz-r.rz-n3{grid-template-columns:clamp(50px,13vw,110px) repeat(4,minmax(0,1fr))}
+.rz-r.rz-n4{grid-template-columns:clamp(46px,12vw,110px) repeat(5,minmax(0,1fr))}
+.rz-r.rz-n3,.rz-r.rz-n4{font-size:clamp(10.5px,2.9vw,14px);gap:2px}
+.rz-r.rz-h.rz-n3>span,.rz-r.rz-h.rz-n4>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(10px,2.7vw,12px)}
+.rz-r.rz-h.rz-n3>span:not(:first-child),.rz-r.rz-h.rz-n4>span:not(:first-child){padding-right:0}
+.rz-r.rz-n5{grid-template-columns:clamp(44px,11.5vw,110px) repeat(6,minmax(0,1fr));font-size:clamp(9.5px,2.55vw,14px);gap:2px}
+.rz-r.rz-h.rz-n5>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(9.5px,2.5vw,12px)}.rz-r.rz-h.rz-n5>span:not(:first-child){padding-right:0}
