@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25k';
+const APP_VER = 'v12.25l';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1655,6 +1655,9 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
   const S = parseSummary(data.tabs['요약']), first = nsMinFirst(S);
   const curSeed = (() => { const bal = num(String(a.bal || '').replace(/[$,\s]/g, ''));   // RC299: 시드 = 입력 금액 그대로
     return bal == null ? null : Math.ceil(bal - 1e-9); })();
+  const LV = parseLive(data.tabs['현재']);   // v12.25l (RC303): 실전 전환 시드 기본값 = 메리츠 추정예수금(있으면)
+  const lvRow = LV && LV.accts.find((r) => r.owner === OWN(id) && KIND(id).startsWith(String(r.kind).slice(0, 4)));
+  const lvCash = lvRow && lvRow.estm != null ? Math.floor(lvRow.estm) : null, lvSeed = lvCash != null ? lvCash : curSeed;
   const lock = heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 보유 중엔 바꿀 수 없어요 (0주가 된 날 바꾸고 같은 날 새로 시작)</div>` : '';
   const d = acctDlg();
   d.innerHTML = `<form method="dialog" id="acForm"><h2>${esc(String(a.name || '').trim() || id)} ${live ? '<span class="tag live">실전</span>' : '<span class="tag">모의</span>'}</h2>
@@ -1679,7 +1682,11 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     ${live ? `<div class="tiny dim">지금 실전 · 모의로 내리면 바로 실제 주문이 멈춰요</div><div class="row"><button type="button" class="ghost2" data-ac="sim">모의로 내리기</button></div>`
       : stt === '해지' ? '<div class="tiny dim">해지된 계좌 · 주문 안 함 (기록은 남음)</div>'
       : !R.status[id] || stt === '앱키 없음' ? '<div class="tiny dim">지금 모의 · ③에서 앱키를 먼저 등록하면 실전으로 올릴 수 있어요</div>'
-      : `<div class="tiny dim">지금 모의 · 올리면 다음 사전점검부터 파이썬 계산 값으로 실제 주문</div><label>확인 칸에 '실전' 입력<input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">실전으로 올리기</button></div>`}
+      : heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 실전 전환은 새로 시작과 함께라 0주일 때만 할 수 있어요</div>`
+      : `<div class="tiny dim">지금 모의 · 실전으로 올리면 <b>장부를 새로 시작</b>해요 (모의 기록은 남고, 장부는 실전 첫 매매일부터)</div>
+    <div class="two">${acctField('acLvSeed', '실전 시드 (USD)', lvSeed == null ? '' : String(lvSeed), 'inputmode="decimal"')}${acctField('acLvStart', '실전 첫 매매일', first, `type="date" min="${first}"`)}</div>
+    <div class="tiny dim">시드 기본값 = ${lvCash != null ? '메리츠 추정예수금' : '지금 시드'} · 다음 사전점검부터 실제 주문</div>
+    <label>확인 칸에 '실전' 입력<input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">새로 시작 + 실전으로 올리기</button></div>`}
     <div class="acsec">⑤ 계좌 해지</div>
     ${stt === '해지' ? '<div class="tiny dim">이미 해지됨</div>' : heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 0주가 된 뒤 해지할 수 있어요</div>`
       : `<div class="tiny dim">주문을 멈추고 목록에서 뺍니다 · 지난 기록은 남아요 · 되돌릴 수 없어요</div><label>확인 칸에 '해지' 입력<input id="acClose" autocomplete="off" placeholder="해지"></label><div class="row"><button type="button" class="ghost2" data-ac="close">계좌 해지</button></div>`}
@@ -1726,6 +1733,8 @@ async function acctAct(what, d) {
     if (!/^[A-Z][A-Z0-9_]{2,11}$/.test(id) || /\d{4}/.test(id)) return acctMsg(ACCT_ERR.ID);
     const start = ($('acStart') || {}).value || '';
     if (!isTD(start)) return acctMsg('첫 매매일은 미국 거래일로 (휴장·주말 안 됨)');
+    const minNew = ($('acStart') || {}).min || '';
+    if (keyIn && secIn && expIn && minNew && start < minNew) return acctMsg('실전 등록은 첫 매매일이 ' + minNew + ' 이후여야 해요 (지난 날부터면 장부가 실제와 어긋남)');   // v12.25l (RC303)
     const bal = (($('acBal') || {}).value || '').trim(), rate = (($('acRate') || {}).value || '0').trim();
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(bal)) return acctMsg(ACCT_ERR.BAL);
     if (!/^\d{1,3}(\.\d{1,2})?$/.test(rate) || +rate > 100) return acctMsg(ACCT_ERR.RATE);
@@ -1746,9 +1755,19 @@ async function acctAct(what, d) {
     if (!confirm(d.dataset.id + ' 새로 시작: 첫 매매일 ' + start + ' · 시드 $' + Number(sd).toLocaleString('en-US') + '\n그날부터 장부를 새로 계산해요. 계속할까요?')) return;
     body = { op: 'acct_restart', id: d.dataset.id, start, seed: sd };
   } else if (what === 'key') body = { op: 'acct_req', action: 'KEY', id: d.dataset.id, cipher, expiry: ($('acExp') || {}).value || '' };
-  else if (what === 'live') {
+  else if (what === 'live') {   // v12.25l (RC303): 모의 → 실전 = 항상 새로 시작과 함께
+    if (+d.dataset.held > 0) return acctMsg('보유 중이라 실전으로 올릴 수 없어요 (0주일 때 새로 시작과 함께)');
+    const sd = (($('acLvSeed') || {}).value || '').replace(/[$,\s]/g, ''), start = ($('acLvStart') || {}).value || '';
+    const minS = ($('acLvStart') || {}).min || '';
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(sd) || +sd <= 0) return acctMsg('실전 시드는 숫자로');
+    if (!isTD(start) || (minS && start < minS)) return acctMsg('실전 첫 매매일은 ' + (minS || '오늘') + ' 이후 미국 거래일로');
     if ((($('acLive') || {}).value || '').trim() !== '실전') return acctMsg(ACCT_ERR.CONFIRM);
-    if (!confirm(d.dataset.id + '를 실전으로 올립니다.\n다음 사전점검부터 실제 주문이 나가요. 계속할까요?')) return;
+    if (!confirm(d.dataset.id + '를 실전으로 올립니다.\n장부를 새로 시작: 첫 매매일 ' + start + ' · 시드 $' + Number(sd).toLocaleString('en-US') + '\n다음 사전점검부터 실제 주문이 나가요. 계속할까요?')) return;
+    acctMsg('새로 시작 저장 중…');
+    try {
+      const r1 = await v1Post({ op: 'acct_restart', id: d.dataset.id, start, seed: sd });
+      if (!r1 || !r1.ok) return acctMsg(ACCT_ERR[(r1 && r1.error) || ''] || ('새로 시작 저장 못 함 (' + ((r1 && r1.error) || '?') + ') — 실전 요청은 보내지 않았어요'));
+    } catch (e) { return acctMsg('연결이 안 됩니다 — 실전 요청은 보내지 않았어요'); }
     body = { op: 'acct_req', action: 'LIVE', id: d.dataset.id, confirm: '실전' };
   } else if (what === 'close') {   // v12.25i (RC300): 해지 = 보유 0주일 때만, 확인 낱말
     if (+d.dataset.held > 0) return acctMsg('보유 중이라 해지할 수 없어요');
