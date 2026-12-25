@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.24q';
+const APP_VER = 'v12.25a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1353,7 +1353,7 @@ function parseSet(rows) {
     if (!cur) return;
     if (!head) { head = true; return; }
     if (blank(r)) { if (cur !== 'exc') cur = null; return; }
-    if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], bal: r[4], rate: r[5], init: r[6] });
+    if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], bal: r[4], rate: r[5], init: r[6], name: r[7] || '' });
     if (cur === 'cond') o.items.push({ g: r[0], label: r[1], cell: r[2], ib: r[3], ta: r[4] });
     if (cur === 'mult') o.mult.push({ n: r[0], ib: r[1], ta: r[2] });
     if (cur === 'exc' && (a || r[1])) o.exc.push({ code: a, cell: r[1], v: r[2], memo: r[3] });
@@ -1538,7 +1538,182 @@ function viewSet() {
   st.mult.forEach((m) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'm:' + k + ':' + m.n; if (setPending[pk] != null && String(k === 'IBS3' ? m.ib : m.ta) === setPending[pk]) delete setPending[pk]; }));
   const tip = anyLive ? `<div class="card edtip">값을 누르면 바꿀 수 있어요 · 바꾸면 <b class="t-ok">다음 사전점검부터 실주문에 적용</b> · 원본도 같은 값으로 맞춰 주세요</div>`
     : `<div class="card edtip">값을 누르면 바꿀 수 있어요 · <b>파이썬 계산·백테스트</b>에만 쓰임 (실제 주문은 원본 시트 그대로) · 원본과 다르게 바꾸면 파이썬 대조가 '다름'으로 나와요</div>`;
-  return `${setEditor()}${roles}${hero}${tip}${probs}${acct}${mult}${grp}${etcC}${exc}${tabs}${drift}`;   // v12.23f: ① 계좌 ② 분할 배수 ③ 매수 ④ 매도 ⑤ 기타
+  return `${setEditor()}${roles}${hero}${acctList(st)}${tip}${probs}${acct}${mult}${grp}${etcC}${exc}${tabs}${drift}`;   // v12.23f: ① 계좌 ② 분할 배수 ③ 매수 ④ 매도 ⑤ 기타
+}
+// ───────── v12.25a (RC297): 계좌 ID·이름·전략 + 새 계좌 시작 + 계좌 바꾸기 + 앱키 잠금(서버 공개키) ─────────
+// 앱키·시크릿은 이 화면에서 서버 공개키로 잠가서 보냄(RSA-OAEP-SHA256 + AES-256-GCM). 대시보드에는 잠긴 글자만 지나감.
+const ACCT_ERR = { ID: '계좌 ID 형식이 맞지 않아요 (영문 대문자·숫자·밑줄 3~12자, 숫자 4개 연속 불가)', ID_TAKEN: '이미 있는 계좌 ID예요', NAME_TAKEN: '다른 계좌가 쓰는 이름이에요',
+  KIND: '전략을 고르세요', DATE: '시작일(첫 매매일)이 맞지 않아요', BAL: '계좌잔액은 숫자로', RATE: '가상증률은 0~100%', CIPHER: '앱키 잠금이 맞지 않아요', HOLDING: '보유 중이라 전략을 못 바꿔요',
+  NO_BLOCK: "'설정' 탭 ① 계좌 블록을 찾지 못했어요", NO_ROW: "'설정' 탭에 이 계좌 줄이 없어요", CONFIRM: "확인 칸에 '실전'을 입력하세요", KEY: '비밀키가 맞지 않아요' };
+const ACCT_RES_KO = { RC297_REGISTERED_SIM: '등록 완료 · 모의로 시작', RC297_NO_KEY_SIM_ONLY: '앱키 없이 등록 · 파이썬 모의 계산만', RC297_KEY_ADDED_SIM: '앱키 등록 · 모의로 시작',
+  RC297_KEY_REPLACED: '앱키 교체 완료', RC297_LIVE_SET: '실전으로 올림 · 다음 사전점검부터', RC297_SIM_SET: '모의로 내림', RC297_ID_TAKEN: '이미 있는 계좌 ID', RC297_APP_KEY_ALREADY_USED: '다른 계좌가 쓰는 앱키',
+  RC297_TOKEN_FAILED: '앱키로 토큰을 못 받음 — 앱키·시크릿 확인', RC297_LIVE_NEEDS_SHEET_INDEPENDENCE: '앱에서 만든 계좌는 아직 모의만 (원본 시트 없이 주문하는 단계 뒤 실전)',
+  RC297_TOO_MANY_ACCOUNTS: '계좌는 최대 10개', RC297_CIPHER_OLD_KEY: '서버 공개키가 바뀜 — 앱을 새로 고친 뒤 다시', RC297_CRYPTO_LIBRARY_MISSING: '서버 암호 모듈 없음 — 서버 설치 다시' };
+function parseAcctRes(rows) {     // '계좌결과' 탭: 1행 [계좌결과, 공개키, 키ID, 시각], '상태' 줄, 결과 줄
+  if (!rows || !rows.length || rows[0][0] !== '계좌결과') return null;
+  const o = { pub: rows[0][1], kid: rows[0][2], at: rows[0][3], status: {}, made: {}, res: [] };
+  rows.slice(2).forEach((r) => {
+    if (r[0] === '상태') { o.status[r[1]] = r[2]; if (r[3]) o.made[r[1]] = true; }
+    else if (r[0]) o.res.push({ ref: r[0], act: r[1], id: r[2], code: r[3], note: r[4], when: r[5] });
+  });
+  return o;
+}
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function lockKeys(pubB64, kid, appKey, secret) {
+  const der = Uint8Array.from(atob(pubB64), (c) => c.charCodeAt(0));
+  const pub = await crypto.subtle.importKey('spki', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+  const aes = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aes, new TextEncoder().encode(JSON.stringify({ app_key: appKey, app_secret: secret })));
+  const wk = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, pub, await crypto.subtle.exportKey('raw', aes));
+  return ['v1', kid, b64(wk), b64(iv), b64(ct)].join('.');
+}
+let acctReqs = JSON.parse(ls('soxl_acct_reqs') || '{}');   // {ref: {id, act, at}} — 서버 결과가 보이면 지움
+function acctPend(ref, id, act) { acctReqs[ref] = { id, act, at: Date.now() }; ls('soxl_acct_reqs', JSON.stringify(acctReqs)); }
+function acctList(st) {
+  const R = parseAcctRes(data.tabs['계좌결과']) || { status: {}, made: {}, res: [] };
+  Object.keys(acctReqs).forEach((ref) => { if (R.res.some((x) => x.ref === ref) || Date.now() - acctReqs[ref].at > 6 * 3600e3) delete acctReqs[ref]; });
+  ls('soxl_acct_reqs', JSON.stringify(acctReqs));
+  const seed = (a) => { if (String(a.use).trim() === '꺼짐') return 0; const bal = num(String(a.bal || '').replace(/[$,\s]/g, '')); const pct = num(String(a.rate || '0').replace('%', '')) || 0;
+    return bal == null ? null : Math.ceil(bal * (1 + pct / 100) - 1e-9); };
+  const rows = st.acct.slice().sort(byCode((a) => a.code)).map((a) => {
+    const id = String(a.code), stt = R.status[id] || (R.pub ? '설정만' : ''), name = String(a.name || '').trim() || id;
+    const tag = stt === '실전' ? '<span class="tag live">실전</span>' : stt === '모의' ? '<span class="tag">모의</span>' : stt === '앱키 없음' ? '<span class="tag">앱키 없음</span>' : stt ? `<span class="tag">${esc(stt)}</span>` : '';
+    const pend = Object.values(acctReqs).some((q) => q.id === id) ? '<span class="tag ref">처리 중</span>' : '';
+    const sd = seed(a);
+    return `<div class="acc" data-act="ac-edit" data-id="${esc(id)}"><div><div class="nm">${esc(name)} ${tag}${pend}</div>
+      <div class="id">ID ${esc(id)} · ${esc(a.kind || '?')} · ${String(a.use).trim() === '꺼짐' ? '꺼짐' : '켜짐'}</div></div>
+      <div class="meta">${sd == null ? '' : '시작 시드 ' + (sd ? USD0(sd) : '0')}<br><span class="edit">바꾸기 ›</span></div></div>`;
+  }).join('');
+  const recent = R.res.slice(0, 3).map((x) => `<div class="tiny ${/^RC297_(REGISTERED|NO_KEY|KEY_ADDED|KEY_REPLACED|LIVE_SET|SIM_SET)/.test(x.code) ? 'dim' : 't-warn'}">${esc(x.when)} ${esc(x.id)} · ${esc(ACCT_RES_KO[x.code] || x.note || x.code)}</div>`).join('');
+  const waiting = Object.keys(acctReqs).length ? '<div class="tiny dim mt8">요청은 서버가 1~2분 안에 처리해요 (장 시간 앞뒤에는 그 뒤에)</div>' : '';
+  const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤 새 계좌·앱키 등록을 쓸 수 있어요</div>';
+  return `<div class="sec">계좌 <span class="dim">이름 · ID · 전략</span></div><div class="card">${rows}
+    <button class="newbtn" data-act="ac-new">＋ 새 계좌 시작</button>${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
+}
+function acctDlg() {
+  let d = $('acctDlg');
+  if (!d) { d = document.createElement('dialog'); d.id = 'acctDlg'; d.className = 'acctdlg'; document.body.appendChild(d); }
+  return d;
+}
+function acctField(id, label, val, attr) { return `<label>${label}<input id="${id}" value="${esc(val || '')}" ${attr || ''}></label>`; }
+function acctOpenNew() {
+  const S = parseSummary(data.tabs['요약']);
+  const first = nsMinFirst(S);
+  const d = acctDlg();
+  d.innerHTML = `<form method="dialog" id="acForm"><h2>새 계좌 시작</h2><p class="muted tiny">처음엔 모의로 시작해요 · 앱키는 이 화면에서 잠가서 보냄</p>
+    <div class="acgrid"><div>
+    ${acctField('acId', '계좌 ID <span class="dim">(등록 뒤 못 바꿈 · 비우면 자동)</span>', '', 'autocomplete="off" autocapitalize="characters" maxlength="12"')}
+    ${acctField('acName', '이름 <span class="dim">(언제든 바꿀 수 있음)</span>', '', 'maxlength="24"')}
+    ${acctField('acKey', '메리츠 앱키 <span class="dim">(비우면 모의 계산만)</span>', '', 'type="password" autocomplete="off"')}
+    ${acctField('acSec', '메리츠 시크릿', '', 'type="password" autocomplete="off"')}
+    ${acctField('acExp', '앱키 만료일', '', 'type="date"')}
+    </div><div>
+    <label>전략</label><div class="seg2" id="acKind"><span data-v="IBS3" class="on">IBS3</span><span data-v="TAIL">TAIL</span></div>
+    <div class="two">${acctField('acBal', '계좌잔액 (USD)', '', 'inputmode="decimal"')}${acctField('acRate', '가상증률 (%)', '0', 'inputmode="decimal"')}</div>
+    <div class="seedbox" id="acSeed">시드 –</div>
+    ${acctField('acStart', '첫 매매일', first, `type="date" min="${first}"`)}
+    <label>사용</label><div class="seg2" id="acUse"><span data-v="켜짐" class="on">켜짐</span><span data-v="꺼짐">꺼짐</span></div>
+    <div class="safe">🔒 새 계좌는 <b>모의</b>로 시작합니다. 주문 계산·기록만 하고 보내지 않아요. 실전은 며칠 본 뒤 따로 올립니다.</div>
+    </div></div><p id="acMsg" class="tiny t-warn"></p>
+    <div class="row"><button type="button" class="ghost" data-ac="x">닫기</button><button type="button" class="primary" data-ac="new">등록</button></div></form>`;
+  acctWire(d);
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+}
+function acctOpenEdit(id) {
+  const st = parseSet(data.tabs['설정']); const a = st && st.acct.find((x) => String(x.code) === id); if (!a) return;
+  const R = parseAcctRes(data.tabs['계좌결과']) || { status: {}, made: {} };
+  const stt = R.status[id] || '', A = parseAcct(data.tabs['계좌현황']);
+  const held = A ? (A.accts.find((x) => String(x.code).slice(0, 6) === id.slice(0, 6)) || {}).qty : '';
+  const heldN = num(String(held || '').replace(/[^0-9.]/g, '')) || 0;
+  const d = acctDlg();
+  const liveBox = stt === '모의' ? (R.made[id] ? '<div class="tiny dim mt8">앱에서 만든 계좌는 원본 시트 없이 주문하는 단계 뒤에 실전으로 올릴 수 있어요</div>'
+      : `<label>실전으로 올리기 <span class="dim">(확인 칸에 '실전' 입력)</span><input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">실전으로 올리기</button></div>`)
+    : stt === '실전' ? '<div class="row"><button type="button" class="ghost2" data-ac="sim">모의로 내리기</button></div>' : '';
+  d.innerHTML = `<form method="dialog" id="acForm"><h2>${esc(String(a.name || '').trim() || id)}</h2><p class="muted tiny">ID ${esc(id)} (고정) · ${esc(stt || '')}</p>
+    ${acctField('acName', '이름 <span class="dim">(바꿔도 기록은 ID로 이어짐)</span>', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}
+    <label>전략</label><div class="seg2" id="acKind"><span data-v="IBS3" class="${a.kind === 'IBS3' ? 'on' : ''}">IBS3</span><span data-v="TAIL" class="${a.kind === 'TAIL' ? 'on' : ''}">TAIL</span></div>
+    ${heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 보유 중엔 전략을 못 바꿔요</div>` : ''}
+    <div class="row"><button type="button" class="primary" data-ac="edit">이름·전략 저장</button></div>
+    ${acctField('acKey', '앱키 등록·교체 <span class="dim">(만료 때)</span>', '', 'type="password" autocomplete="off"')}
+    ${acctField('acSec', '시크릿', '', 'type="password" autocomplete="off"')}
+    ${acctField('acExp', '새 만료일', '', 'type="date"')}
+    <div class="row"><button type="button" data-ac="key">🔒 잠가서 보내기</button></div>
+    ${liveBox}<p id="acMsg" class="tiny t-warn"></p>
+    <div class="row"><button type="button" class="ghost" data-ac="x">닫기</button></div></form>`;
+  d.dataset.id = id; d.dataset.kind = a.kind || ''; d.dataset.held = String(heldN);
+  acctWire(d);
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+}
+function acctSeedShow() {
+  const b = num(($('acBal') || {}).value), r = num(($('acRate') || {}).value) || 0, el = $('acSeed'); if (!el) return;
+  el.innerHTML = b == null ? '시드 –' : `시드 <b>${USD0(Math.ceil(b * (1 + r / 100) - 1e-9))}</b> <span class="muted">= ROUNDUP(${b.toLocaleString('en-US')} × ${(1 + r / 100).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}, 0)</span>`;
+}
+function acctWire(d) {
+  d.querySelectorAll('.seg2').forEach((g) => g.addEventListener('click', (ev) => { const s = ev.target.closest('span[data-v]'); if (!s) return; g.querySelectorAll('span').forEach((x) => x.classList.toggle('on', x === s)); }));
+  ['acBal', 'acRate'].forEach((i) => { const e = $(i); if (e) e.addEventListener('input', acctSeedShow); });
+  d.querySelectorAll('[data-ac]').forEach((b) => b.addEventListener('click', () => acctAct(b.dataset.ac, d)));
+}
+const segVal = (id) => { const s = document.querySelector('#' + id + ' span.on'); return s ? s.dataset.v : ''; };
+function acctMsg(t) { const m = $('acMsg'); if (m) m.textContent = t; }
+async function acctAct(what, d) {
+  if (what === 'x') { d.close(); return; }
+  const R = parseAcctRes(data.tabs['계좌결과']);
+  const keyIn = (($('acKey') || {}).value || '').trim(), secIn = (($('acSec') || {}).value || '').trim();
+  let cipher = '';
+  if ((what === 'new' && (keyIn || secIn)) || what === 'key') {
+    if (keyIn.length < 8 || secIn.length < 8) return acctMsg('앱키와 시크릿을 모두 넣으세요');
+    if (!R || !R.pub) return acctMsg('서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤');
+    if (!window.crypto || !crypto.subtle) return acctMsg('이 브라우저는 잠금을 못 해요');
+    try { cipher = await lockKeys(R.pub, R.kid, keyIn, secIn); } catch (e) { return acctMsg('잠그기 실패 — 다시'); }
+  }
+  let body;
+  if (what === 'new') {
+    let id = (($('acId') || {}).value || '').trim().toUpperCase();
+    if (!id) { const st = parseSet(data.tabs['설정']); let n = 1; const have = new Set(st.acct.map((a) => String(a.code))); while (have.has('A' + String(n).padStart(2, '0'))) n += 1; id = 'A' + String(n).padStart(2, '0'); }
+    if (!/^[A-Z][A-Z0-9_]{2,11}$/.test(id) || /\d{4}/.test(id)) return acctMsg(ACCT_ERR.ID);
+    const start = ($('acStart') || {}).value || '';
+    if (!isTD(start)) return acctMsg('첫 매매일은 미국 거래일로 (휴장·주말 안 됨)');
+    const bal = (($('acBal') || {}).value || '').trim(), rate = (($('acRate') || {}).value || '0').trim();
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(bal)) return acctMsg(ACCT_ERR.BAL);
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(rate) || +rate > 100) return acctMsg(ACCT_ERR.RATE);
+    body = { op: 'acct_new', id, name: (($('acName') || {}).value || '').trim(), kind: segVal('acKind'), use: segVal('acUse'), start, bal, rate: rate + '%', expiry: ($('acExp') || {}).value || '', cipher };
+  } else if (what === 'edit') {
+    const kind = segVal('acKind');
+    if (kind !== d.dataset.kind && +d.dataset.held > 0) return acctMsg(ACCT_ERR.HOLDING);
+    if (kind !== d.dataset.kind && !confirm(d.dataset.id + ' 전략을 ' + kind + '(으)로 바꿉니다.\n다음 사전점검부터 새 전략으로 계산해요. 계속할까요?')) return;
+    body = { op: 'acct_edit', id: d.dataset.id, name: (($('acName') || {}).value || '').trim(), kind };
+  } else if (what === 'key') body = { op: 'acct_req', action: 'KEY', id: d.dataset.id, cipher, expiry: ($('acExp') || {}).value || '' };
+  else if (what === 'live') {
+    if ((($('acLive') || {}).value || '').trim() !== '실전') return acctMsg(ACCT_ERR.CONFIRM);
+    if (!confirm(d.dataset.id + '를 실전으로 올립니다.\n다음 사전점검부터 실제 주문이 나가요. 계속할까요?')) return;
+    body = { op: 'acct_req', action: 'LIVE', id: d.dataset.id, confirm: '실전' };
+  } else if (what === 'sim') {
+    if (!confirm(d.dataset.id + '를 모의로 내립니다.\n바로 실제 주문이 멈추고 계산·기록만 해요. 계속할까요?')) return;
+    body = { op: 'acct_req', action: 'SIM', id: d.dataset.id };
+  }
+  acctMsg('보내는 중…');
+  try {
+    const j = await v1Post(body);
+    if (!j || !j.ok) return acctMsg(ACCT_ERR[(j && j.error) || ''] || ('저장 못 함 (' + ((j && j.error) || '?') + ') — Apps Script 새 버전 배포가 필요할 수 있어요'));
+    if (j.ref) acctPend(j.ref, j.id || body.id, body.action || 'NEW');
+    d.close(); render(); setTimeout(() => { try { load(false); } catch (x) {} }, 1500);
+    if (j.ref) [60, 120, 180].forEach((s) => setTimeout(() => { try { load(false); } catch (x) {} }, s * 1000));
+  } catch (e) { acctMsg('연결이 안 됩니다 — 잠시 뒤 다시'); }
+}
+// 앱 연결 링크(#pair=<데이터 주소>&t=<1회용>) → 비밀키 받아 저장
+async function pairFromHash() {
+  const h = location.hash || ''; if (!/^#pair=/.test(h)) return false;
+  const p = new URLSearchParams(h.slice(1)); const url = p.get('pair') || '', t = p.get('t') || '';
+  history.replaceState(null, '', location.pathname);
+  if (!ALLOWED.test(url) || !/^[0-9a-f]{40,80}$/.test(t)) { banner('연결 링크가 맞지 않아요', true); return true; }
+  try {
+    const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'pair', t }) });
+    const j = await r.json();
+    if (!j.ok || !j.k) { banner('연결 링크가 지났거나 이미 쓰였어요 — 새 링크를 만드세요', true); return true; }
+    ls(LS.url, url); ls(LS.key, j.k); banner('연결됐어요 ✓'); setTimeout(() => banner(''), 3000);
+  } catch (e) { banner('연결이 안 됩니다', true); }
+  return true;
 }
 // RC196: ⚙ 전략 = [설정 | 백테스트] — 백테스트 = 대시보드 '백테스트' 탭 (백테스트파일 조건 vs '설정' 탭 조건, 같은 엔진·같은 기간)
 let stratSub = ls('soxl_strat_sub') || 'set';
@@ -1668,6 +1843,8 @@ document.addEventListener('click', (ev) => {
   if (b.dataset.act === 'bl-k') { btLogKind = b.dataset.k; btLogYear = null; render(); return; }
   if (b.dataset.act === 'bl-y') { btLogYear = b.dataset.y; render(); return; }
   if (b.dataset.act === 'bl-row') { if (window.matchMedia && window.matchMedia('(min-width:680px)').matches) return; btRowOpen[b.dataset.k] = !btRowOpen[b.dataset.k]; render(); return; }
+  if (b.dataset.act === 'ac-new') { acctOpenNew(); return; }
+  if (b.dataset.act === 'ac-edit') { acctOpenEdit(b.dataset.id); return; }
   if (b.dataset.act === 'ns-open') { nsOpen = b.dataset.code; render(); setTimeout(nsPreview, 50); }
   if (b.dataset.act === 'v1-open') { v1Open = b.dataset.code; render(); }
   if (b.dataset.act === 'v1-x') { v1Open = null; render(); }
@@ -1812,7 +1989,7 @@ async function load(ask = true) {
   try {
     const r = await fetch(url, {
       method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(ask ? { k: key, op: 'req_live' } : { k: key }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(ask ? { k: key, op: 'req_live', u: url } : { k: key, u: url }),
     });
     const j = await r.json();
     if (!j.ok) { banner(j.error === 'KEY' ? '비밀키가 맞지 않습니다 — ⚙에서 다시 입력하세요' : '대시보드를 읽지 못했습니다 — 잠시 뒤 ↻를 눌러 보세요', true); return; }
@@ -1859,6 +2036,7 @@ window.addEventListener('pageshow', (ev) => { if (ev.persisted) { view = 'home';
 view = 'home';   // v12.23m: 앱을 처음 띄우면 늘 오늘 탭부터(운용자 12-23 15:51), 띄운 뒤 바꾸는 건 그대로
 try { const c = JSON.parse(ls(LS.cache) || 'null'); if (c && c.tabs) { data = clean(c); sub('마지막 받은 화면'); } } catch (e) {}
 render();
+pairFromHash().then(() => load(true));
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js').then((reg) => {
@@ -1866,4 +2044,3 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
 }
-load(true);

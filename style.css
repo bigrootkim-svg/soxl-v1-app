@@ -690,3 +690,21 @@ table.mt td.rl{display:table-cell}
 @media(max-width:420px){.ot-big{font-size:23px}.ot-3 b{font-size:13px}.ot-row{flex-wrap:wrap}.ot-r{text-align:left}}
 .tiles.t3{grid-template-columns:repeat(3,1fr)}@media(max-width:420px){.tiles.t3{grid-template-columns:repeat(3,1fr);gap:6px}.tiles.t3 .tile{padding:9px 8px}.tiles.t3 .tile b{font-size:16px}}
 .btwarn.info{color:var(--muted);border-color:var(--line);background:rgba(255,255,255,.03)}
+/* v12.25a (RC297): 계좌 목록 · 새 계좌 시작 · 계좌 바꾸기 */
+.acc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid rgba(36,48,82,.6);cursor:pointer}
+.acc:first-child{border-top:none}
+.acc .nm{font-weight:700;font-size:15px;word-break:keep-all}
+.acc .id{font-size:11.5px;color:var(--dim);margin-top:1px}
+.acc .meta{font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.acc .edit{font-size:12px;color:var(--accent)}
+.newbtn{display:block;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1px dashed rgba(96,165,250,.55);background:rgba(96,165,250,.08);color:var(--accent);font-weight:700;font-size:14.5px}
+dialog.acctdlg{width:min(94vw,560px);max-height:90vh;overflow:auto}
+@media (min-width:800px){dialog.acctdlg{width:min(92vw,860px)}.acgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}}
+.seg2{display:flex;gap:6px;margin-top:6px}
+.seg2 span{flex:1;text-align:center;padding:9px 0;border-radius:10px;border:1px solid var(--line);font-weight:650;font-size:14px;color:var(--muted);cursor:pointer}
+.seg2 span.on{background:rgba(96,165,250,.16);border-color:var(--accent);color:var(--fg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seedbox{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--okbg);border:1px solid rgba(52,211,153,.3);font-size:13.5px}
+.seedbox b{font-size:17px;color:var(--ok)}
+.safe{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--lockbg);color:#c4b5fd;font-size:12.5px;line-height:1.55}
+.row .ghost2{color:var(--warn);border-color:rgba(251,191,36,.4)}
