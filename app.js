@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25h';
+const APP_VER = 'v12.25i';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -431,10 +431,10 @@ function viewHome() {
   // 소유자 선택(계좌 탭과 같은 선택)
   const SETH = parseSet(data.tabs['설정']);
   const all = [...new Set([...Object.keys(s.accounts), ...(o ? o.orders.map((x) => x.acct) : []), ...(SETH ? SETH.acct.map((x) => x.code) : [])])].filter(Boolean);
-  const owners = OWN_ORDER.filter((k) => all.some((a) => String(a)[0] === k)).concat([...new Set(all.map((a) => String(a)[0]))].filter((k) => !OWN_ORDER.includes(k)).sort());
+  const owners = OWN_ORDER.filter((k) => all.some((a) => OWN(a) === k)).concat([...new Set(all.map((a) => OWN(a)))].filter((k) => !OWN_ORDER.includes(k)).sort());
   if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
   const ko = { IBS3: 0, TAIL: 1 };
-  const names = all.filter((a) => String(a)[0] === ownerTab).sort((x, y) => ((ko[String(x).slice(2, 6)] ?? 9) - (ko[String(y).slice(2, 6)] ?? 9)) || String(x).localeCompare(String(y)));
+  const names = all.filter((a) => OWN(a) === ownerTab).sort((x, y) => ((ko[KIND(x)] ?? 9) - (ko[KIND(y)] ?? 9)) || String(x).localeCompare(String(y)));
   const otabs = owners.length > 1 ? `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}</button>`).join('')}</div>` : '';
   const ordsOf = (a) => o ? o.orders.filter((x) => String(x.acct).slice(0, 6) === String(a).slice(0, 6)) : [];
   // 2. 할 일 (있을 때만) — 이체(지금 잔액 기준 여유 회차·예상 부족) + 단계·계좌 주의/차단 이유
@@ -466,7 +466,7 @@ function viewHome() {
   const money = (v) => v == null ? '-' : (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rc = rzOf();
   const t2 = `<div class="tile"><small>실현 손익 (V1 누적)</small><b class="${SGN(rc)}">${esc(money(rc))}</b><em>IBS3 ${esc(money(rzOf('IBS3')))} · TAIL ${esc(money(rzOf('TAIL')))}</em></div>`;
-  const mineO = o ? o.orders.filter((x) => String(x.acct)[0] === ow) : [];
+  const mineO = o ? o.orders.filter((x) => OWN(x.acct) === ow) : [];
   const v1 = mineO.filter((x) => x.kind !== '수동'), man = mineO.filter((x) => x.kind === '수동');
   const v1f = v1.filter((x) => num(x.fqty) > 0).length, manf = man.filter((x) => num(x.fqty) > 0).length;
   const ownW = names.map((a) => (s.accounts[a] || []).map((r) => r.kind)).flat().filter((k) => k === 'bad' || k === 'warn');
@@ -479,7 +479,7 @@ function viewHome() {
   // 4. 계좌 카드 = 주문만 (오늘 예상 주문 · 오늘/지난 거래일 주문). 보유·분할·시드·잔액은 계좌 탭에만.
   const oline = (x, tail) => { const k = ST_KIND(x.st);
     return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</span><span class="t-${k}">${num(x.fqty) > 0 ? '체결 ' + esc(Q(x.fqty)) + ' @' + esc(P(x.fpx)) : esc(x.st) + (tail || '')}</span></div>`; };
-  const pvOf = (a) => (L && S && ['프리장', '정규장'].includes(S.phase) ? L.prev.find((q) => q.owner === String(a)[0] && String(a).slice(2, 6).startsWith(String(q.kind).slice(0, 4))) : null);
+  const pvOf = (a) => (L && S && ['프리장', '정규장'].includes(S.phase) ? L.prev.find((q) => q.owner === OWN(a) && KIND(a).startsWith(String(q.kind).slice(0, 4))) : null);
   const closeTxt = (() => { const A = parseAcct(data.tabs['계좌현황']); return A && A.close && String(A.day) === String(s.day) ? ` (종가 ${P(A.close)})` : ''; })();
   const acards = names.map((a) => {
     const w = (s.accounts[a] || []).map((r) => r.kind).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
@@ -500,7 +500,7 @@ function viewHome() {
         ? `<div class="dim small pad">${q.bq > 0 ? '매수 ' + esc(Q(q.bq)) + ' @' + esc(P(q.bpx)) : '매수 없음'} · ${q.sq > 0 ? '매도 ' + esc(Q(q.sq)) + ' @' + esc(P(q.spx)) : '매도 없음'}${q.note ? ` · <span class="t-bad">${esc(q.note)}</span>` : ''}</div>`
         : '<div class="dim small pad">아직 계산 전 — 정규장 시작 5분 뒤 지금 가격으로 보여 드려요</div>'}<div class="ol-h">지난 거래일 ${esc(lastD)}</div>`;
     } else today = '<div class="ol-h first">오늘 주문</div>';
-    return `<div class="card acard"><div class="acct-h"><b>${esc(a)}</b><span class="chips">${ws}</span></div>${today}${past}</div>`;
+    return `<div class="card acard"><div class="acct-h"><b>${esc(NAME(a))}</b>${NAME(a) !== String(a) ? ` <span class="dim tiny">${esc(a)}</span>` : ''}<span class="chips">${ws}</span></div>${today}${past}</div>`;
   }).join('');
   // 5. 단계(접힘) — 애프터 단계 빼고, 아직 안 한 단계는 '대기'
   const st = s.stages.filter((x) => !STAGE_HIDE.test(x.name));
@@ -864,18 +864,18 @@ function viewAccounts() {
   const mine = (code, list) => list.filter((x) => String(x.acct || '').slice(0, 6) === code.slice(0, 6));
   if (!a) return '<div class="card empty">계좌 현황이 아직 없습니다<br><span class="dim">서버 RC187 설치 뒤 대시보드 게시 때 나옵니다</span></div>';
   const tt = parseTotal(data.tabs['총현황']);
-  const seen = new Set(a.accts.map((x) => String(x.code)[0]).concat(tt ? tt.owners.map((x) => x.name) : []));
+  const seen = new Set(a.accts.map((x) => OWN(x.code)).concat(tt ? tt.owners.map((x) => x.name) : []));
   const owners = OWN_ORDER.filter((k) => seen.has(k)).concat([...seen].filter((k) => !OWN_ORDER.includes(k)).sort());
   if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
-  const live = (k) => a.accts.some((x) => String(x.code)[0] === k && x.real);
+  const live = (k) => a.accts.some((x) => OWN(x.code) === k && x.real);
   const otabs = `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
-  const pick = (x) => ownerTab === '전체' || String(x.code)[0] === ownerTab;
+  const pick = (x) => ownerTab === '전체' || OWN(x.code) === ownerTab;
   const real = a.accts.filter((x) => x.real && pick(x)), sim = a.accts.filter((x) => !x.real && pick(x));
   const L = parseLive(data.tabs['현재']), S = L && L.sess;
   const liveNow = !!(S && ['프리장', '정규장'].includes(S.phase));
   const newDay = !!(S && S.day && S.day !== a.day && ['프리장', '정규장', '애프터장'].includes(S.phase));   // RC220: 프리장부터 새 거래일
   const ordLabel = newDay ? `지난 거래일(${String(a.day).slice(5)}) 주문` : '오늘 주문';
-  const pvOf = (code) => (liveNow && L ? L.prev.find((p) => p.owner === String(code)[0] && String(code).slice(2, 6).startsWith(p.kind.slice(0, 4))) : null);
+  const pvOf = (code) => (liveNow && L ? L.prev.find((p) => p.owner === OWN(code) && KIND(code).startsWith(p.kind.slice(0, 4))) : null);
   const SET = parseSet(data.tabs['설정']);
   const PYO = parsePy(data.tabs['파이썬대조']);
   const seedOf = (code) => {
@@ -896,9 +896,9 @@ function viewAccounts() {
       }
     }
     const v1o = ords.filter((y) => y.kind !== '수동'), oth = ords.filter((y) => y.kind === '수동');   // v12.23c: V1 주문 / 그 밖(암살자·수동)
-    const lr = L && L.runway.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(r.kind.slice(0, 4)));
+    const lr = L && L.runway.find((r) => r.owner === OWN(x.code) && KIND(x.code).startsWith(r.kind.slice(0, 4)));
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
-    const lv = L && L.accts.find((r) => r.owner === String(x.code)[0] && String(x.code).slice(2, 6).startsWith(String(r.kind).slice(0, 4)));
+    const lv = L && L.accts.find((r) => r.owner === OWN(x.code) && KIND(x.code).startsWith(String(r.kind).slice(0, 4)));
     const ps = num(String(x.pseed || '').replace(/[$,\s]/g, ''));
     const seed = ps != null ? ps : seedOf(x.code);   // v12.18x: 파이썬 엔진 복리 시드(매도 뒤 예수금) 우선, 없으면 v12.18w: 시드 = 계좌잔액 × (1+가상증률) ('설정' 탭, 파이썬 계산과 같은 식), 잔액 = 앱 열 때 메리츠 조회값
     // v12.18z (RC225): 잔액이 몇 회분인지 = 서버가 회차별 배수를 차례로 빼서 센 값(지금 잔액 기준)
@@ -917,7 +917,7 @@ function viewAccounts() {
     const kQ = own ? (Q(oQ) || oQ + '주') : (x.qty || '-'), kA = own ? (oQ > 0 && oA ? P(oA) : '-') : (x.avg || '-');
     const kPct = own ? (oPct == null ? '-' : (oPct >= 0 ? '+' : '') + oPct.toFixed(2) + '%') : (x.pct || '-');
     const kUsd = own ? (oUsd == null ? '' : (oUsd >= 0 ? '+$' : '-$') + Math.abs(oUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : usd;
-    return `<div class="card${isSim ? ' simc' : ''}"><div class="acct-h"><span class="acct-hl"><b>${esc(x.code)}</b>${isSim ? ' <span class="chip s-skip">모의</span>' : ''}<span class="acct-hc">${mini}${isSim ? '<span class="tiny dim blk">앱키 없음 · 파이썬 장부 · 실제 주문 없음</span>' : since}</span></span></div>
+    return `<div class="card${isSim ? ' simc' : ''}"><div class="acct-h"><span class="acct-hl"><b>${esc(NAME(x.code))}</b>${NAME(x.code) !== String(x.code) ? ` <span class="dim tiny">${esc(x.code)}</span>` : ""}${isSim ? ' <span class="chip s-skip">모의</span>' : ''}<span class="acct-hc">${mini}${isSim ? '<span class="tiny dim blk">앱키 없음 · 파이썬 장부 · 실제 주문 없음</span>' : since}</span></span></div>
       <div class="kpis acct-k"><div class="kpi"><small>${isSim ? '엔진 보유' : '보유'}</small><b>${esc(kQ)}</b>${othTxt}</div>
         <div class="kpi"><small>${isSim ? '엔진 평단' : '평단'}</small><b>${esc(kA)}</b></div>
         <div class="kpi"><small>평가손익</small><b class="${plCls(kPct)}">${esc(kPct)}</b><span class="dim tiny ${plCls(kUsd)}">${esc(kUsd)}</span></div>
@@ -1337,6 +1337,19 @@ function calendar(h) {
     return `<div class="cal-m">${y}년 ${m}월</div><div class="cal"><b>월</b><b>화</b><b>수</b><b>목</b><b>금</b>${cells}</div>`;
   }).join('');
 }
+// v12.25i (RC300): 계좌 → 소유자·전략·이름은 '설정' 탭에서 (ID 모양으로 추측하지 않음, 없을 때만 옛 방식)
+var _setMemo = { src: null, st: null };   // var: render() can run before this line
+function setAcct(code) {
+  const rows = data && data.tabs ? data.tabs['설정'] : null;
+  if (_setMemo.src !== rows) _setMemo = { src: rows, st: parseSet(rows) };
+  const st = _setMemo.st, c = String(code || '').trim().toUpperCase();
+  if (!st || !c) return null;
+  return st.acct.find((a) => String(a.code).toUpperCase() === c) || st.acct.find((a) => c.startsWith(String(a.code).toUpperCase() + '_'))
+    || st.acct.find((a) => String(a.code).toUpperCase().slice(0, 6) === c.slice(0, 6)) || null;
+}
+function OWN(code) { const a = setAcct(code); return (a && a.owner) || String(code || '').trim().slice(0, 1).toUpperCase() || '?'; }
+function KIND(code) { const a = setAcct(code); const k = a && String(a.kind || '').trim().toUpperCase(); return k === 'IBS3' || k === 'TAIL' ? k : String(code || '').slice(2, 6); }
+function NAME(code) { const a = setAcct(code); return (a && String(a.name || '').trim()) || String(code || ''); }
 // RC181: ⚙ 화면 = 대시보드 '설정' 탭(입력, 금액 칸은 Apps Script가 비워서 보냄) + '전략설정' 탭의 원본 대조 결과
 function parseSet(rows) {
   if (!rows || !rows.length || !/^SOXL V1 설정/.test(String((rows[0] || [])[0] || ''))) return null;
@@ -1349,7 +1362,7 @@ function parseSet(rows) {
     if (!cur) return;
     if (!head) { head = true; return; }
     if (blank(r)) { if (cur !== 'exc') cur = null; return; }
-    if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], bal: r[4], rate: r[5], init: r[6], name: r[7] || '' });
+    if (cur === 'acct' && a) o.acct.push({ code: a, kind: r[1], use: r[2], start: r[3], bal: r[4], rate: r[5], init: r[6], name: r[7] || '', owner: String(r[8] || '').trim() });   // RC300: I = 소유자
     if (cur === 'cond') o.items.push({ g: r[0], label: r[1], cell: r[2], ib: r[3], ta: r[4] });
     if (cur === 'mult') o.mult.push({ n: r[0], ib: r[1], ta: r[2] });
     if (cur === 'exc' && (a || r[1])) o.exc.push({ code: a, cell: r[1], v: r[2], memo: r[3] });
@@ -1486,13 +1499,13 @@ function viewSet(part) {
   const probs = ck.probs.length ? `<div class="sec t-bad">입력 오류 — 그날 파이썬 계산을 하지 않음</div><div class="card rows">${ck.probs.map((p) =>
     `<div class="r"><span>${esc(p.where)} <span class="dim">${esc(p.label || p.what)}</span></span><span class="t-bad">${esc(p.code)}</span></div>`).join('')}</div>` : '';
   // v12.23e: 한 줄로 위→아래, 카드마다 가로 표 (맨 위 줄 = 항목, 아래 IBS3 줄 · TAIL 줄)
-  const OWN = OWN_ORDER.filter((k) => st.acct.some((a) => String(a.code)[0] === k)).concat([...new Set(st.acct.map((a) => String(a.code)[0]))].filter((k) => !OWN_ORDER.includes(k)).sort());
-  const acctCell = (k, kind) => { const a = st.acct.find((x) => String(x.code)[0] === k && String(x.kind) === kind) || st.acct.find((x) => String(x.code)[0] === k && String(x.code).slice(2, 6) === kind.slice(0, 4));
+  const OWNS = OWN_ORDER.filter((k) => st.acct.some((a) => OWN(a.code) === k)).concat([...new Set(st.acct.map((a) => OWN(a.code)))].filter((k) => !OWN_ORDER.includes(k)).sort());
+  const acctCell = (k, kind) => { const a = st.acct.find((x) => OWN(x.code) === k && String(x.kind) === kind) || st.acct.find((x) => OWN(x.code) === k && KIND(x.code) === kind.slice(0, 4));
     if (!a) return '<td class="dim">–</td>';
     const seed = diffAt(a.code, '시드'), start = diffAt(a.code, '시작일'), kd = diffAt(a.code, '전략'), live = SRCM[a.code] === 'PYTHON';
     return `<td><span class="udot ${a.use === '켜짐' ? 'on' : 'off'}"></span>${esc(String(a.start || '-').slice(5) || '-')}${mark(kd || start || seed)}${live ? '<span class="tiny"> 🐍</span>' : ''}</td>`; };
-  const acct = `<div class="sec">① 계좌 설정 <span class="dim">시작일 · ● 켜짐 · 🐍 파이썬 실주문</span></div><div class="card"><div class="tw"><table class="mt"><tr><th></th>${OWN.map((k) => `<th>${esc(k)}</th>`).join('')}</tr>
-    ${['IBS3', 'TAIL'].map((kind) => `<tr><td class="rl">${kind}</td>${OWN.map((k) => acctCell(k, kind)).join('')}</tr>`).join('')}</table></div></div>`;
+  const acct = `<div class="sec">① 계좌 설정 <span class="dim">시작일 · ● 켜짐 · 🐍 파이썬 실주문</span></div><div class="card"><div class="tw"><table class="mt"><tr><th></th>${OWNS.map((k) => `<th>${esc(k)}</th>`).join('')}</tr>
+    ${['IBS3', 'TAIL'].map((kind) => `<tr><td class="rl">${kind}</td>${OWNS.map((k) => acctCell(k, kind)).join('')}</tr>`).join('')}</table></div></div>`;
   const SHORTL = { X3: '시가①', X4: '시가②', X5: '시가③', AB3: '율①', AB4: '율②', AB5: '율③', Y3: 'RSI 하한', Y4: 'RSI 상한', AC3: '분할수', I5: '볼밴', S5: '위꼬리', T5: '체결', V5: '변동폭',
     AD3: '매도①', AD4: '매도②', AD5: '매도③', AE3: '익절①', AE4: '익절②', AF3: '올인 손절', J5: '양/정 기간', M5: '정배열 이평' };
   const tcell = (x, kind, v) => { const d = kindDiff(kind, x.cell)[0];
@@ -1589,7 +1602,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
   const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤 새 계좌·앱키 등록을 쓸 수 있어요</div>';
   return `<div class="sec">계좌목록 <span class="dim">● 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div><div class="card">
     <div class="acc1 hd"><span></span><span>이름</span><span>ID</span><span></span><span>전략</span><span>시작일</span><span class="r">시작 시드</span></div>${rows}
-    <button class="newbtn" data-act="ac-new">＋ 새 계좌 시작</button>${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
+    <button class="newbtn" data-act="ac-new">＋ 계좌 등록</button>${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
 }
 function acctDlg() {
   let d = $('acctDlg');
@@ -1608,10 +1621,12 @@ function acctOpenNew() {
   const S = parseSummary(data.tabs['요약']);
   const first = nsMinFirst(S);
   const d = acctDlg();
-  d.innerHTML = `<form method="dialog" id="acForm"><h2>새 계좌 시작</h2><p class="muted tiny">계좌 ID는 자동(<b>${esc(acctNextId())}</b>, 등록 뒤 고정) · 사용은 켜짐으로 등록(바꾸기는 계좌목록에서)</p>
+  d.innerHTML = `<form method="dialog" id="acForm"><h2>계좌 등록</h2><p class="muted tiny">계좌 ID는 자동(<b>${esc(acctNextId())}</b>, 등록 뒤 고정) · 사용은 켜짐으로 등록(바꾸기는 계좌목록에서)</p>
     <div class="acgrid"><div>
     ${acctField('acName', '이름 <span class="dim">(언제든 바꿀 수 있음)</span>', '', 'maxlength="24"')}
-    </div><div></div></div>
+    </div><div>
+    ${acctField('acOwner', '소유자 <span class="dim">(묶어 볼 이름 · 비우면 ID 첫 글자)</span>', '', 'maxlength="6" placeholder="예: 김"')}
+    </div></div>
     <div class="acgrid"><div>
     <div class="two">${acctField('acBal', '시드 (USD)', '', 'inputmode="decimal"')}${acctField('acStart', '첫 매매일', first, `type="date" min="${first}"`)}</div>
     </div><div>
@@ -1646,7 +1661,7 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     <p class="muted tiny">ID ${esc(id)} (고정 · 기록은 ID로 이어짐)${heldN > 0 ? ' · 보유 ' + esc(held) : ' · 보유 0주'}</p>
     <div class="acgrid"><div>
     <div class="acsec">① 기본</div>
-    ${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}
+    <div class="two">${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}${acctField('acOwner', '소유자', String(a.owner || '').trim(), `maxlength="6" placeholder="${esc(String(id).slice(0, 1))}"`)}</div>
     <label>사용 <span class="dim">(꺼짐 = 매수 안 함, 매도는 그대로)</span></label><div class="seg2" id="acUse"><span data-v="켜짐" class="${on ? 'on' : ''}">켜짐</span><span data-v="꺼짐" class="${on ? '' : 'on'}">꺼짐</span></div>
     <label>전략</label><div class="seg2${heldN > 0 ? ' dis' : ''}" id="acKind"><span data-v="IBS3" class="${a.kind === 'IBS3' ? 'on' : ''}">IBS3</span><span data-v="TAIL" class="${a.kind === 'TAIL' ? 'on' : ''}">TAIL</span></div>${lock}
     <div class="row"><button type="button" class="primary" data-ac="edit">기본 저장</button></div>
@@ -1662,8 +1677,12 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     <div class="row"><button type="button" data-ac="key">🔒 잠가서 보내기</button></div>
     <div class="acsec">④ 실전 · 모의</div>
     ${live ? `<div class="tiny dim">지금 실전 · 모의로 내리면 바로 실제 주문이 멈춰요</div><div class="row"><button type="button" class="ghost2" data-ac="sim">모의로 내리기</button></div>`
-      : R.made[id] || !R.status[id] ? '<div class="tiny dim">지금 모의 · 앱에서 만든 계좌·앱키 없는 계좌는 원본 시트 없이 주문하는 단계 뒤에 실전으로 올릴 수 있어요</div>'
-      : `<div class="tiny dim">지금 모의 · 며칠 본 뒤 올리세요</div><label>확인 칸에 '실전' 입력<input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">실전으로 올리기</button></div>`}
+      : stt === '해지' ? '<div class="tiny dim">해지된 계좌 · 주문 안 함 (기록은 남음)</div>'
+      : !R.status[id] || stt === '앱키 없음' ? '<div class="tiny dim">지금 모의 · ③에서 앱키를 먼저 등록하면 실전으로 올릴 수 있어요</div>'
+      : `<div class="tiny dim">지금 모의 · 올리면 다음 사전점검부터 파이썬 계산 값으로 실제 주문</div><label>확인 칸에 '실전' 입력<input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">실전으로 올리기</button></div>`}
+    <div class="acsec">⑤ 계좌 해지</div>
+    ${stt === '해지' ? '<div class="tiny dim">이미 해지됨</div>' : heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 0주가 된 뒤 해지할 수 있어요</div>`
+      : `<div class="tiny dim">주문을 멈추고 목록에서 뺍니다 · 지난 기록은 남아요 · 되돌릴 수 없어요</div><label>확인 칸에 '해지' 입력<input id="acClose" autocomplete="off" placeholder="해지"></label><div class="row"><button type="button" class="ghost2" data-ac="close">계좌 해지</button></div>`}
     </div></div><p id="acMsg" class="tiny t-warn"></p>
     <div class="row"><button type="button" class="ghost" data-ac="x">닫기</button></div></form>`;
   d.dataset.id = id; d.dataset.kind = a.kind || ''; d.dataset.held = String(heldN); d.dataset.use = on ? '켜짐' : '꺼짐';
@@ -1710,12 +1729,12 @@ async function acctAct(what, d) {
     const bal = (($('acBal') || {}).value || '').trim(), rate = (($('acRate') || {}).value || '0').trim();
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(bal)) return acctMsg(ACCT_ERR.BAL);
     if (!/^\d{1,3}(\.\d{1,2})?$/.test(rate) || +rate > 100) return acctMsg(ACCT_ERR.RATE);
-    body = { op: 'acct_new', id, name: (($('acName') || {}).value || '').trim(), kind: segVal('acKind'), use: '켜짐', start, bal, rate: rate + '%', expiry: expIn, cipher, live: !!(cipher && expIn) };
+    body = { op: 'acct_new', id, name: (($('acName') || {}).value || '').trim(), kind: segVal('acKind'), use: '켜짐', start, bal, rate: rate + '%', expiry: expIn, cipher, live: !!(cipher && expIn), owner: (($('acOwner') || {}).value || '').trim() };
   } else if (what === 'edit') {
     const kind = segVal('acKind');
     if (kind !== d.dataset.kind && +d.dataset.held > 0) return acctMsg(ACCT_ERR.HOLDING);
     if (kind !== d.dataset.kind && !confirm(d.dataset.id + ' 전략을 ' + kind + '(으)로 바꿉니다.\n다음 사전점검부터 새 전략으로 계산해요. 계속할까요?')) return;
-    body = { op: 'acct_edit', id: d.dataset.id, name: (($('acName') || {}).value || '').trim(), kind, use: segVal('acUse') };
+    body = { op: 'acct_edit', id: d.dataset.id, name: (($('acName') || {}).value || '').trim(), kind, use: segVal('acUse'), owner: (($('acOwner') || {}).value || '').trim() };
   } else if (what === 'restart') {
     if (+d.dataset.held > 0) return acctMsg('보유 중이라 새로 시작할 수 없어요');
     const sd = (($('acSeedIn') || {}).value || '').replace(/[$,\s]/g, ''), start = ($('acStart') || {}).value || '';
@@ -1728,6 +1747,11 @@ async function acctAct(what, d) {
     if ((($('acLive') || {}).value || '').trim() !== '실전') return acctMsg(ACCT_ERR.CONFIRM);
     if (!confirm(d.dataset.id + '를 실전으로 올립니다.\n다음 사전점검부터 실제 주문이 나가요. 계속할까요?')) return;
     body = { op: 'acct_req', action: 'LIVE', id: d.dataset.id, confirm: '실전' };
+  } else if (what === 'close') {   // v12.25i (RC300): 해지 = 보유 0주일 때만, 확인 낱말
+    if (+d.dataset.held > 0) return acctMsg('보유 중이라 해지할 수 없어요');
+    if ((($('acClose') || {}).value || '').trim() !== '해지') return acctMsg("확인 칸에 '해지'를 입력하세요");
+    if (!confirm(d.dataset.id + ' 계좌를 해지합니다.\n주문을 멈추고 목록에서 빼요(기록은 남음). 계속할까요?')) return;
+    body = { op: 'acct_req', action: 'CLOSE', id: d.dataset.id, confirm: '해지' };
   } else if (what === 'sim') {
     if (!confirm(d.dataset.id + '를 모의로 내립니다.\n바로 실제 주문이 멈추고 계산·기록만 해요. 계속할까요?')) return;
     body = { op: 'acct_req', action: 'SIM', id: d.dataset.id };
