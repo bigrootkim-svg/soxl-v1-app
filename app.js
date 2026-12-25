@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25i';
+const APP_VER = 'v12.25j';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1593,7 +1593,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
     const pend = Object.values(acctReqs).some((q) => q.id === id) ? '<span class="tag ref">처리 중</span>' : '';
     const sd = seed(a);
     return `<div class="acc1" data-act="ac-edit" data-id="${esc(id)}" title="ID ${esc(id)}"><span class="udot ${on ? 'on' : 'off'}"></span>
-      <span class="nm">${esc(name)}</span><span class="aid">${esc(id)}</span><span class="tg">${tag}${pend}</span>
+      <span class="nm2"><span class="nm">${esc(name)}</span><span class="aid">${esc(id)}</span></span><span class="aid2">${esc(id)}</span><span class="ow">${esc(OWN(id))}</span><span class="tg">${tag}${pend}</span>
       <span class="kd">${esc(a.kind || '?')}</span><span class="dt">${esc(String(a.start || '-').slice(5) || '-')}${markOf ? markOf(a) : ''}</span>
       <span class="sd">${sd == null ? '–' : sd ? USD0(sd) : '$0'}</span></div>`;
   }).join('');
@@ -1601,7 +1601,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
   const waiting = Object.keys(acctReqs).length ? '<div class="tiny dim mt8">요청은 서버가 1~2분 안에 처리해요 (장 시간 앞뒤에는 그 뒤에)</div>' : '';
   const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤 새 계좌·앱키 등록을 쓸 수 있어요</div>';
   return `<div class="sec">계좌목록 <span class="dim">● 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div><div class="card">
-    <div class="acc1 hd"><span></span><span>이름</span><span>ID</span><span></span><span>전략</span><span>시작일</span><span class="r">시작 시드</span></div>${rows}
+    <div class="acc1 hd"><span></span><span><span class="nmh1">이름 · ID</span><span class="nmh2">이름</span></span><span class="aid2">ID</span><span>소유자</span><span></span><span>전략</span><span>시작일</span><span class="r">시작 시드</span></div>${rows}
     <button class="newbtn" data-act="ac-new">＋ 계좌 등록</button>${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
 }
 function acctDlg() {
@@ -1625,7 +1625,7 @@ function acctOpenNew() {
     <div class="acgrid"><div>
     ${acctField('acName', '이름 <span class="dim">(언제든 바꿀 수 있음)</span>', '', 'maxlength="24"')}
     </div><div>
-    ${acctField('acOwner', '소유자 <span class="dim">(묶어 볼 이름 · 비우면 ID 첫 글자)</span>', '', 'maxlength="6" placeholder="예: 김"')}
+    ${acctField('acOwner', '소유자 <span class="dim">(같은 소유자끼리 묶어 봄 · 비우면 이름)</span>', '', 'maxlength="12" placeholder="비우면 이름으로"')}
     </div></div>
     <div class="acgrid"><div>
     <div class="two">${acctField('acBal', '시드 (USD)', '', 'inputmode="decimal"')}${acctField('acStart', '첫 매매일', first, `type="date" min="${first}"`)}</div>
@@ -1661,7 +1661,7 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     <p class="muted tiny">ID ${esc(id)} (고정 · 기록은 ID로 이어짐)${heldN > 0 ? ' · 보유 ' + esc(held) : ' · 보유 0주'}</p>
     <div class="acgrid"><div>
     <div class="acsec">① 기본</div>
-    <div class="two">${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}${acctField('acOwner', '소유자', String(a.owner || '').trim(), `maxlength="6" placeholder="${esc(String(id).slice(0, 1))}"`)}</div>
+    <div class="two">${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}${acctField('acOwner', '소유자', String(a.owner || '').trim(), `maxlength="12" placeholder="${esc(OWN(id))}"`)}</div>
     <label>사용 <span class="dim">(꺼짐 = 매수 안 함, 매도는 그대로)</span></label><div class="seg2" id="acUse"><span data-v="켜짐" class="${on ? 'on' : ''}">켜짐</span><span data-v="꺼짐" class="${on ? '' : 'on'}">꺼짐</span></div>
     <label>전략</label><div class="seg2${heldN > 0 ? ' dis' : ''}" id="acKind"><span data-v="IBS3" class="${a.kind === 'IBS3' ? 'on' : ''}">IBS3</span><span data-v="TAIL" class="${a.kind === 'TAIL' ? 'on' : ''}">TAIL</span></div>${lock}
     <div class="row"><button type="button" class="primary" data-ac="edit">기본 저장</button></div>
@@ -1729,7 +1729,7 @@ async function acctAct(what, d) {
     const bal = (($('acBal') || {}).value || '').trim(), rate = (($('acRate') || {}).value || '0').trim();
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(bal)) return acctMsg(ACCT_ERR.BAL);
     if (!/^\d{1,3}(\.\d{1,2})?$/.test(rate) || +rate > 100) return acctMsg(ACCT_ERR.RATE);
-    body = { op: 'acct_new', id, name: (($('acName') || {}).value || '').trim(), kind: segVal('acKind'), use: '켜짐', start, bal, rate: rate + '%', expiry: expIn, cipher, live: !!(cipher && expIn), owner: (($('acOwner') || {}).value || '').trim() };
+    body = { op: 'acct_new', id, name: (($('acName') || {}).value || '').trim(), kind: segVal('acKind'), use: '켜짐', start, bal, rate: rate + '%', expiry: expIn, cipher, live: !!(cipher && expIn), owner: ((($('acOwner') || {}).value || '').trim() || (($('acName') || {}).value || '').trim()).replace(/\s+/g, '').slice(0, 12) };   // v12.25j: 소유자 비우면 이름
   } else if (what === 'edit') {
     const kind = segVal('acKind');
     if (kind !== d.dataset.kind && +d.dataset.held > 0) return acctMsg(ACCT_ERR.HOLDING);

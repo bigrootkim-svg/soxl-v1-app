@@ -709,7 +709,7 @@ dialog.acctdlg{width:min(94vw,560px);max-height:90vh;overflow:auto}
 .safe{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--lockbg);color:#c4b5fd;font-size:12.5px;line-height:1.55}
 .row .ghost2{color:var(--warn);border-color:rgba(251,191,36,.4)}
 /* v12.25c: 계좌목록 한 줄 */
-.acc1{display:grid;grid-template-columns:7px minmax(0,1fr) 54px 34px 32px 50px 60px;gap:6px;align-items:center;padding:10px 0;border-top:1px solid rgba(36,48,82,.6);cursor:pointer;font-size:13.5px;white-space:nowrap}
+.acc1{display:grid;grid-template-columns:7px minmax(0,1fr) 44px 34px 34px 46px 62px;gap:6px;align-items:center;padding:10px 0;border-top:1px solid rgba(36,48,82,.6);cursor:pointer;font-size:13.5px;white-space:nowrap}
 .acc1.hd{cursor:default;border-top:none;padding:0 0 4px;font-size:11px;color:var(--dim)}
 .acc1.hd + .acc1{border-top:1px solid rgba(36,48,82,.6)}
 .acc1 .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis}
@@ -733,3 +733,10 @@ input:disabled{opacity:.45}
 .ackey{margin-top:16px;padding:4px 14px 14px;border:1px solid var(--line,#26304a);border-radius:14px;background:rgba(255,255,255,.02)}
 .ackey .acsec{margin-top:10px}
 button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a1300}
+.acc1 .ow{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.acc1 .nm2{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.acc1 .nm2 .nm{overflow:hidden;text-overflow:ellipsis}
+.acc1 .nm2 .aid{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.acc1 .aid2,.acc1 .nmh2{display:none}
+@media (min-width:700px){.acc1{grid-template-columns:7px minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) 56px 64px 84px 96px;gap:10px}.acc1 .aid2{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}.acc1 .nm2 .aid,.acc1 .nmh1{display:none}.acc1 .nmh2{display:inline}}
+@media (min-width:700px){.acc1.hd .aid2{font-size:11px;color:var(--dim)}}
