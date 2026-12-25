@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25a';
+const APP_VER = 'v12.25f';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -883,10 +883,7 @@ function viewAccounts() {
     if (!r) return null;
     if (String(r.use).trim() === '꺼짐') return 0;
     const bal = num(String(r.bal || '').replace(/[$,\s]/g, '')); if (bal == null) return null;
-    const rt = String(r.rate || '').trim(); const pct = rt === '' ? 0 : num(rt.replace('%', ''));
-    if (pct == null) return null;
-    const v = bal * (1 + (/%$/.test(rt) || Math.abs(pct) > 1 ? pct / 100 : pct));
-    return Math.ceil(Math.round(v * 1e6) / 1e6);   // v12.18y: ROUNDUP(잔액+잔액×증률, 0) = 원본 Main G10
+    return Math.ceil(Math.round(bal * 1e6) / 1e6);   // v12.25f (RC299): 시드 = 입력 금액 그대로 (가상증률 없음)
   };
   const card = (x, isSim) => {
     const sp = num(x.split), of = num(x.of), w = sp != null && of ? Math.min(100, Math.round(sp / of * 20) * 5) : 0;
@@ -975,8 +972,7 @@ function nsMinFirst(S) {   // 가장 이른 첫 매매일: 프리장·정규장�
 function nsCalc(code, first, amt, SET) {
   const r = SET && SET.acct.find((y) => String(y.code).slice(0, 6) === code);
   if (!r) return { err: "'설정' 탭에서 이 계좌 줄을 찾지 못했어요" };
-  const rt = String(r.rate || '').trim(), pct = rt === '' ? 0 : num(rt.replace('%', ''));
-  const rate = pct == null ? 0 : (/%$/.test(rt) || Math.abs(pct) > 1 ? pct / 100 : pct);
+  const rt = '0%', rate = 0;   // RC299: 가상증률 없음 — 새로 시작 시드 = 입력 금액
   const seed = Math.ceil(Math.round(amt * (1 + rate) * 1e6) / 1e6);
   const kind = String(r.kind || '').trim(), it = SET.items.find((x) => x.label === '분할수');
   const of = it ? num(kind === 'IBS3' ? it.ib : it.ta) : null;
@@ -1109,7 +1105,7 @@ function nsPreview() {
   if (err) { out.innerHTML = '<span class="t-warn">⚠ ' + esc(err) + '</span>'; if (sv) sv.disabled = true; return null; }
   const c = nsCalc(nsOpen, first, amt, SET);
   if (c.err) { out.innerHTML = '<span class="t-bad">' + esc(c.err) + '</span>'; if (sv) sv.disabled = true; return null; }
-  out.innerHTML = `첫 매매일 <b>${esc(dLab(first))}</b> · 앞 3거래일(${esc(c.warm.map(dLab).join('·'))})은 준비 줄<br>시드 <b>${esc(USD0(c.seed))}</b> (가상증률 ${esc(c.rate)})` +
+  out.innerHTML = `첫 매매일 <b>${esc(dLab(first))}</b> · 앞 3거래일(${esc(c.warm.map(dLab).join('·'))})은 준비 줄<br>시드 <b>${esc(USD0(c.seed))}</b>` +
     (c.buy1 != null ? ` · 1회차 매수 예정 약 <b>${esc(USD0(c.buy1))}</b> (${esc(c.of)}분할 × ${esc(c.m1)}배)` : '');
   if (sv) sv.disabled = false;
   return { start: c.base, amount: String(+amt.toFixed(2)) };
@@ -1462,7 +1458,7 @@ async function srcSet(code, src) {
   } catch (x) { srcMsg[code] = { ok: false, text: '연결이 안 됩니다' }; }
   render(); setTimeout(() => { try { load(); } catch (x) {} }, 90000);
 }
-function viewSet() {
+function viewSet(part) {
   const st = parseSet(data.tabs['설정']);
   const ck = parseCheck(data.tabs['전략설정']);
   if (!st) return `<div class="empty">'설정' 탭을 아직 받지 못했습니다<br><br><span class="dim">대시보드 Apps Script를 새 판으로 다시 배포하면 나옵니다</span></div>`;
@@ -1538,7 +1534,9 @@ function viewSet() {
   st.mult.forEach((m) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'm:' + k + ':' + m.n; if (setPending[pk] != null && String(k === 'IBS3' ? m.ib : m.ta) === setPending[pk]) delete setPending[pk]; }));
   const tip = anyLive ? `<div class="card edtip">값을 누르면 바꿀 수 있어요 · 바꾸면 <b class="t-ok">다음 사전점검부터 실주문에 적용</b> · 원본도 같은 값으로 맞춰 주세요</div>`
     : `<div class="card edtip">값을 누르면 바꿀 수 있어요 · <b>파이썬 계산·백테스트</b>에만 쓰임 (실제 주문은 원본 시트 그대로) · 원본과 다르게 바꾸면 파이썬 대조가 '다름'으로 나와요</div>`;
-  return `${setEditor()}${roles}${hero}${acctList(st)}${tip}${probs}${acct}${mult}${grp}${etcC}${exc}${tabs}${drift}`;   // v12.23f: ① 계좌 ② 분할 배수 ③ 매수 ④ 매도 ⑤ 기타
+  if (part === 'acct') return acctList(st, (a) => { const d = diffAt(a.code, '시드') || diffAt(a.code, '시작일') || diffAt(a.code, '전략');   // v12.25c: ① 계좌 설정을 계좌목록 한 줄에 합침
+    return mark(d) + (SRCM[a.code] === 'PYTHON' ? '<span class="tiny"> 🐍</span>' : ''); });
+  return `${setEditor()}${roles}${hero}${tip}${probs}${mult}${grp}${etcC}${exc}${tabs}${drift}`;   // v12.23f: ① 계좌 ② 분할 배수 ③ 매수 ④ 매도 ⑤ 기타
 }
 // ───────── v12.25a (RC297): 계좌 ID·이름·전략 + 새 계좌 시작 + 계좌 바꾸기 + 앱키 잠금(서버 공개키) ─────────
 // 앱키·시크릿은 이 화면에서 서버 공개키로 잠가서 보냄(RSA-OAEP-SHA256 + AES-256-GCM). 대시보드에는 잠긴 글자만 지나감.
@@ -1570,25 +1568,27 @@ async function lockKeys(pubB64, kid, appKey, secret) {
 }
 let acctReqs = JSON.parse(ls('soxl_acct_reqs') || '{}');   // {ref: {id, act, at}} — 서버 결과가 보이면 지움
 function acctPend(ref, id, act) { acctReqs[ref] = { id, act, at: Date.now() }; ls('soxl_acct_reqs', JSON.stringify(acctReqs)); }
-function acctList(st) {
+function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 한 줄 (● 켜짐 · 이름 · 실전/모의 · 전략 · 시작일 · 시작 시드 · ›)
   const R = parseAcctRes(data.tabs['계좌결과']) || { status: {}, made: {}, res: [] };
   Object.keys(acctReqs).forEach((ref) => { if (R.res.some((x) => x.ref === ref) || Date.now() - acctReqs[ref].at > 6 * 3600e3) delete acctReqs[ref]; });
   ls('soxl_acct_reqs', JSON.stringify(acctReqs));
-  const seed = (a) => { if (String(a.use).trim() === '꺼짐') return 0; const bal = num(String(a.bal || '').replace(/[$,\s]/g, '')); const pct = num(String(a.rate || '0').replace('%', '')) || 0;
-    return bal == null ? null : Math.ceil(bal * (1 + pct / 100) - 1e-9); };
+  const seed = (a) => { if (String(a.use).trim() === '꺼짐') return 0; const bal = num(String(a.bal || '').replace(/[$,\s]/g, ''));   // RC299: 증률 없음
+    return bal == null ? null : Math.ceil(bal - 1e-9); };
   const rows = st.acct.slice().sort(byCode((a) => a.code)).map((a) => {
-    const id = String(a.code), stt = R.status[id] || (R.pub ? '설정만' : ''), name = String(a.name || '').trim() || id;
-    const tag = stt === '실전' ? '<span class="tag live">실전</span>' : stt === '모의' ? '<span class="tag">모의</span>' : stt === '앱키 없음' ? '<span class="tag">앱키 없음</span>' : stt ? `<span class="tag">${esc(stt)}</span>` : '';
+    const id = String(a.code), stt = R.status[id] || '', name = String(a.name || '').trim() || id, on = String(a.use).trim() !== '꺼짐';
+    const tag = stt === '실전' ? '<span class="tag live">실전</span>' : '<span class="tag">모의</span>';
     const pend = Object.values(acctReqs).some((q) => q.id === id) ? '<span class="tag ref">처리 중</span>' : '';
     const sd = seed(a);
-    return `<div class="acc" data-act="ac-edit" data-id="${esc(id)}"><div><div class="nm">${esc(name)} ${tag}${pend}</div>
-      <div class="id">ID ${esc(id)} · ${esc(a.kind || '?')} · ${String(a.use).trim() === '꺼짐' ? '꺼짐' : '켜짐'}</div></div>
-      <div class="meta">${sd == null ? '' : '시작 시드 ' + (sd ? USD0(sd) : '0')}<br><span class="edit">바꾸기 ›</span></div></div>`;
+    return `<div class="acc1" data-act="ac-edit" data-id="${esc(id)}" title="ID ${esc(id)}"><span class="udot ${on ? 'on' : 'off'}"></span>
+      <span class="nm">${esc(name)}</span><span class="aid">${esc(id)}</span><span class="tg">${tag}${pend}</span>
+      <span class="kd">${esc(a.kind || '?')}</span><span class="dt">${esc(String(a.start || '-').slice(5) || '-')}${markOf ? markOf(a) : ''}</span>
+      <span class="sd">${sd == null ? '–' : sd ? USD0(sd) : '$0'}</span></div>`;
   }).join('');
   const recent = R.res.slice(0, 3).map((x) => `<div class="tiny ${/^RC297_(REGISTERED|NO_KEY|KEY_ADDED|KEY_REPLACED|LIVE_SET|SIM_SET)/.test(x.code) ? 'dim' : 't-warn'}">${esc(x.when)} ${esc(x.id)} · ${esc(ACCT_RES_KO[x.code] || x.note || x.code)}</div>`).join('');
   const waiting = Object.keys(acctReqs).length ? '<div class="tiny dim mt8">요청은 서버가 1~2분 안에 처리해요 (장 시간 앞뒤에는 그 뒤에)</div>' : '';
   const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤 새 계좌·앱키 등록을 쓸 수 있어요</div>';
-  return `<div class="sec">계좌 <span class="dim">이름 · ID · 전략</span></div><div class="card">${rows}
+  return `<div class="sec">계좌목록 <span class="dim">● 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div><div class="card">
+    <div class="acc1 hd"><span></span><span>이름</span><span>ID</span><span></span><span>전략</span><span>시작일</span><span class="r">시작 시드</span></div>${rows}
     <button class="newbtn" data-act="ac-new">＋ 새 계좌 시작</button>${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
 }
 function acctDlg() {
@@ -1610,9 +1610,7 @@ function acctOpenNew() {
     ${acctField('acExp', '앱키 만료일', '', 'type="date"')}
     </div><div>
     <label>전략</label><div class="seg2" id="acKind"><span data-v="IBS3" class="on">IBS3</span><span data-v="TAIL">TAIL</span></div>
-    <div class="two">${acctField('acBal', '계좌잔액 (USD)', '', 'inputmode="decimal"')}${acctField('acRate', '가상증률 (%)', '0', 'inputmode="decimal"')}</div>
-    <div class="seedbox" id="acSeed">시드 –</div>
-    ${acctField('acStart', '첫 매매일', first, `type="date" min="${first}"`)}
+    <div class="two">${acctField('acBal', '시드 (USD)', '', 'inputmode="decimal"')}${acctField('acStart', '첫 매매일', first, `type="date" min="${first}"`)}</div>
     <label>사용</label><div class="seg2" id="acUse"><span data-v="켜짐" class="on">켜짐</span><span data-v="꺼짐">꺼짐</span></div>
     <div class="safe">🔒 새 계좌는 <b>모의</b>로 시작합니다. 주문 계산·기록만 하고 보내지 않아요. 실전은 며칠 본 뒤 따로 올립니다.</div>
     </div></div><p id="acMsg" class="tiny t-warn"></p>
@@ -1620,28 +1618,43 @@ function acctOpenNew() {
   acctWire(d);
   if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
 }
-function acctOpenEdit(id) {
+function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창에서 (ID만 고정)
   const st = parseSet(data.tabs['설정']); const a = st && st.acct.find((x) => String(x.code) === id); if (!a) return;
   const R = parseAcctRes(data.tabs['계좌결과']) || { status: {}, made: {} };
   const stt = R.status[id] || '', A = parseAcct(data.tabs['계좌현황']);
   const held = A ? (A.accts.find((x) => String(x.code).slice(0, 6) === id.slice(0, 6)) || {}).qty : '';
   const heldN = num(String(held || '').replace(/[^0-9.]/g, '')) || 0;
+  const live = stt === '실전', on = String(a.use).trim() !== '꺼짐';
+  const S = parseSummary(data.tabs['요약']), first = nsMinFirst(S);
+  const curSeed = (() => { const bal = num(String(a.bal || '').replace(/[$,\s]/g, ''));   // RC299: 시드 = 입력 금액 그대로
+    return bal == null ? null : Math.ceil(bal - 1e-9); })();
+  const lock = heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 보유 중엔 바꿀 수 없어요 (0주가 된 날 바꾸고 같은 날 새로 시작)</div>` : '';
   const d = acctDlg();
-  const liveBox = stt === '모의' ? (R.made[id] ? '<div class="tiny dim mt8">앱에서 만든 계좌는 원본 시트 없이 주문하는 단계 뒤에 실전으로 올릴 수 있어요</div>'
-      : `<label>실전으로 올리기 <span class="dim">(확인 칸에 '실전' 입력)</span><input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">실전으로 올리기</button></div>`)
-    : stt === '실전' ? '<div class="row"><button type="button" class="ghost2" data-ac="sim">모의로 내리기</button></div>' : '';
-  d.innerHTML = `<form method="dialog" id="acForm"><h2>${esc(String(a.name || '').trim() || id)}</h2><p class="muted tiny">ID ${esc(id)} (고정) · ${esc(stt || '')}</p>
-    ${acctField('acName', '이름 <span class="dim">(바꿔도 기록은 ID로 이어짐)</span>', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}
-    <label>전략</label><div class="seg2" id="acKind"><span data-v="IBS3" class="${a.kind === 'IBS3' ? 'on' : ''}">IBS3</span><span data-v="TAIL" class="${a.kind === 'TAIL' ? 'on' : ''}">TAIL</span></div>
-    ${heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 보유 중엔 전략을 못 바꿔요</div>` : ''}
-    <div class="row"><button type="button" class="primary" data-ac="edit">이름·전략 저장</button></div>
-    ${acctField('acKey', '앱키 등록·교체 <span class="dim">(만료 때)</span>', '', 'type="password" autocomplete="off"')}
+  d.innerHTML = `<form method="dialog" id="acForm"><h2>${esc(String(a.name || '').trim() || id)} ${live ? '<span class="tag live">실전</span>' : '<span class="tag">모의</span>'}</h2>
+    <p class="muted tiny">ID ${esc(id)} (고정 · 기록은 ID로 이어짐)${heldN > 0 ? ' · 보유 ' + esc(held) : ' · 보유 0주'}</p>
+    <div class="acgrid"><div>
+    <div class="acsec">① 기본</div>
+    ${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}
+    <label>사용 <span class="dim">(꺼짐 = 매수 안 함, 매도는 그대로)</span></label><div class="seg2" id="acUse"><span data-v="켜짐" class="${on ? 'on' : ''}">켜짐</span><span data-v="꺼짐" class="${on ? '' : 'on'}">꺼짐</span></div>
+    <label>전략</label><div class="seg2${heldN > 0 ? ' dis' : ''}" id="acKind"><span data-v="IBS3" class="${a.kind === 'IBS3' ? 'on' : ''}">IBS3</span><span data-v="TAIL" class="${a.kind === 'TAIL' ? 'on' : ''}">TAIL</span></div>${lock}
+    <div class="row"><button type="button" class="primary" data-ac="edit">기본 저장</button></div>
+    <div class="acsec">② 시드 · 새로 시작</div>
+    <div class="two">${acctField('acSeedIn', '시드 (USD)', curSeed == null ? '' : String(curSeed), 'inputmode="decimal"' + (heldN > 0 ? ' disabled' : ''))}${acctField('acStart', '첫 매매일', String(a.start || ''), `type="date" min="${first}"` + (heldN > 0 ? ' disabled' : ''))}</div>
+    <div class="tiny dim">지금 시드 ${curSeed == null ? '-' : USD0(curSeed)} · 시작일 ${esc(a.start || '-')} · 바꾸면 그날부터 이 시드로 장부를 새로 계산(새로 시작) · 6시간 안 되돌리기</div>${lock}
+    <div class="row"><button type="button" data-ac="restart"${heldN > 0 ? ' disabled' : ''}>새로 시작으로 저장</button></div>
+    </div><div>
+    <div class="acsec">③ 메리츠 앱키</div>
+    ${acctField('acKey', '앱키 <span class="dim">(등록·교체)</span>', '', 'type="password" autocomplete="off"')}
     ${acctField('acSec', '시크릿', '', 'type="password" autocomplete="off"')}
-    ${acctField('acExp', '새 만료일', '', 'type="date"')}
+    ${acctField('acExp', '만료일', '', 'type="date"')}
     <div class="row"><button type="button" data-ac="key">🔒 잠가서 보내기</button></div>
-    ${liveBox}<p id="acMsg" class="tiny t-warn"></p>
+    <div class="acsec">④ 실전 · 모의</div>
+    ${live ? `<div class="tiny dim">지금 실전 · 모의로 내리면 바로 실제 주문이 멈춰요</div><div class="row"><button type="button" class="ghost2" data-ac="sim">모의로 내리기</button></div>`
+      : R.made[id] || !R.status[id] ? '<div class="tiny dim">지금 모의 · 앱에서 만든 계좌·앱키 없는 계좌는 원본 시트 없이 주문하는 단계 뒤에 실전으로 올릴 수 있어요</div>'
+      : `<div class="tiny dim">지금 모의 · 며칠 본 뒤 올리세요</div><label>확인 칸에 '실전' 입력<input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">실전으로 올리기</button></div>`}
+    </div></div><p id="acMsg" class="tiny t-warn"></p>
     <div class="row"><button type="button" class="ghost" data-ac="x">닫기</button></div></form>`;
-  d.dataset.id = id; d.dataset.kind = a.kind || ''; d.dataset.held = String(heldN);
+  d.dataset.id = id; d.dataset.kind = a.kind || ''; d.dataset.held = String(heldN); d.dataset.use = on ? '켜짐' : '꺼짐';
   acctWire(d);
   if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
 }
@@ -1682,7 +1695,14 @@ async function acctAct(what, d) {
     const kind = segVal('acKind');
     if (kind !== d.dataset.kind && +d.dataset.held > 0) return acctMsg(ACCT_ERR.HOLDING);
     if (kind !== d.dataset.kind && !confirm(d.dataset.id + ' 전략을 ' + kind + '(으)로 바꿉니다.\n다음 사전점검부터 새 전략으로 계산해요. 계속할까요?')) return;
-    body = { op: 'acct_edit', id: d.dataset.id, name: (($('acName') || {}).value || '').trim(), kind };
+    body = { op: 'acct_edit', id: d.dataset.id, name: (($('acName') || {}).value || '').trim(), kind, use: segVal('acUse') };
+  } else if (what === 'restart') {
+    if (+d.dataset.held > 0) return acctMsg('보유 중이라 새로 시작할 수 없어요');
+    const sd = (($('acSeedIn') || {}).value || '').replace(/[$,\s]/g, ''), start = ($('acStart') || {}).value || '';
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(sd) || +sd <= 0) return acctMsg('시드는 숫자로');
+    if (!isTD(start)) return acctMsg('첫 매매일은 미국 거래일로 (휴장·주말 안 됨)');
+    if (!confirm(d.dataset.id + ' 새로 시작: 첫 매매일 ' + start + ' · 시드 $' + Number(sd).toLocaleString('en-US') + '\n그날부터 장부를 새로 계산해요. 계속할까요?')) return;
+    body = { op: 'acct_restart', id: d.dataset.id, start, seed: sd };
   } else if (what === 'key') body = { op: 'acct_req', action: 'KEY', id: d.dataset.id, cipher, expiry: ($('acExp') || {}).value || '' };
   else if (what === 'live') {
     if ((($('acLive') || {}).value || '').trim() !== '실전') return acctMsg(ACCT_ERR.CONFIRM);
@@ -1697,6 +1717,7 @@ async function acctAct(what, d) {
     const j = await v1Post(body);
     if (!j || !j.ok) return acctMsg(ACCT_ERR[(j && j.error) || ''] || ('저장 못 함 (' + ((j && j.error) || '?') + ') — Apps Script 새 버전 배포가 필요할 수 있어요'));
     if (j.ref) acctPend(j.ref, j.id || body.id, body.action || 'NEW');
+    if (body.op === 'acct_restart' && j.before) ls('soxl_ns_undo_' + body.id, JSON.stringify({ before: j.before, t: Date.now() }));
     d.close(); render(); setTimeout(() => { try { load(false); } catch (x) {} }, 1500);
     if (j.ref) [60, 120, 180].forEach((s) => setTimeout(() => { try { load(false); } catch (x) {} }, s * 1000));
   } catch (e) { acctMsg('연결이 안 됩니다 — 잠시 뒤 다시'); }
@@ -1718,8 +1739,9 @@ async function pairFromHash() {
 // RC196: ⚙ 전략 = [설정 | 백테스트] — 백테스트 = 대시보드 '백테스트' 탭 (백테스트파일 조건 vs '설정' 탭 조건, 같은 엔진·같은 기간)
 let stratSub = ls('soxl_strat_sub') || 'set';
 function viewStrat() {
-  const seg = `<div class="subseg"><button data-sv="set" class="${stratSub === 'set' ? 'on' : ''}">설정</button><button data-sv="bt" class="${stratSub === 'bt' ? 'on' : ''}">백테스트</button></div>`;
-  return seg + (stratSub === 'bt' ? viewBt() : viewSet());
+  const B = (v, t) => `<button data-sv="${v}" class="${stratSub === v ? 'on' : ''}">${t}</button>`;   // v12.25b: 계좌설정 · 전략설정 · 백테스트
+  const seg = `<div class="subseg">${B('acct', '계좌설정')}${B('set', '전략설정')}${B('bt', '백테스트')}</div>`;
+  return seg + (stratSub === 'bt' ? viewBt() : stratSub === 'acct' ? viewSet('acct') : viewSet());
 }
 function parseBt(rows) {
   if (!rows || !rows.length || !/^백테스트/.test(String(rows[0][0] || ''))) return null;
