@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25u';
+const APP_VER = 'v12.25v';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -901,7 +901,6 @@ function viewAccounts() {
   const seedOf = (code) => {
     const r = SET && SET.acct.find((y) => String(y.code).slice(0, 6) === String(code).slice(0, 6));
     if (!r) return null;
-    if (String(r.use).trim() === '꺼짐') return 0;
     const bal = num(String(r.bal || '').replace(/[$,\s]/g, '')); if (bal == null) return null;
     return Math.ceil(Math.round(bal * 1e6) / 1e6);   // v12.25f (RC299): 시드 = 입력 금액 그대로 (가상증률 없음)
   };
@@ -1621,7 +1620,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
   const R = parseAcctRes(data.tabs['계좌결과']) || { status: {}, made: {}, res: [] };
   Object.keys(acctReqs).forEach((ref) => { if (R.res.some((x) => x.ref === ref) || Date.now() - acctReqs[ref].at > 6 * 3600e3) delete acctReqs[ref]; });
   ls('soxl_acct_reqs', JSON.stringify(acctReqs));
-  const seed = (a) => { if (String(a.use).trim() === '꺼짐') return 0; const bal = num(String(a.bal || '').replace(/[$,\s]/g, ''));   // RC299: 증률 없음
+  const seed = (a) => { const bal = num(String(a.bal || '').replace(/[$,\s]/g, ''));   // RC299: 증률 없음
     return bal == null ? null : Math.ceil(bal - 1e-9); };
   const rows = st.acct.slice().sort(byCode((a) => a.code)).map((a) => {
     const id = String(a.code), stt = R.status[id] || '', name = String(a.name || '').trim() || id, on = String(a.use).trim() !== '꺼짐';
