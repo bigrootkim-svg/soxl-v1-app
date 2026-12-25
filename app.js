@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25j';
+const APP_VER = 'v12.25k';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1600,7 +1600,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
   const recent = R.res.slice(0, 3).map((x) => `<div class="tiny ${/^RC297_(REGISTERED|NO_KEY|KEY_ADDED|KEY_REPLACED|LIVE_SET|SIM_SET)/.test(x.code) ? 'dim' : 't-warn'}">${esc(x.when)} ${esc(x.id)} · ${esc(ACCT_RES_KO[x.code] || x.note || x.code)}</div>`).join('');
   const waiting = Object.keys(acctReqs).length ? '<div class="tiny dim mt8">요청은 서버가 1~2분 안에 처리해요 (장 시간 앞뒤에는 그 뒤에)</div>' : '';
   const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤 새 계좌·앱키 등록을 쓸 수 있어요</div>';
-  return `<div class="sec">계좌목록 <span class="dim">● 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div><div class="card">
+  return `<div class="sec">계좌목록 <span class="dim">● 운용 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div><div class="card">
     <div class="acc1 hd"><span></span><span><span class="nmh1">이름 · ID</span><span class="nmh2">이름</span></span><span class="aid2">ID</span><span>소유자</span><span></span><span>전략</span><span>시작일</span><span class="r">시작 시드</span></div>${rows}
     <button class="newbtn" data-act="ac-new">＋ 계좌 등록</button>${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
 }
@@ -1621,7 +1621,7 @@ function acctOpenNew() {
   const S = parseSummary(data.tabs['요약']);
   const first = nsMinFirst(S);
   const d = acctDlg();
-  d.innerHTML = `<form method="dialog" id="acForm"><h2>계좌 등록</h2><p class="muted tiny">계좌 ID는 자동(<b>${esc(acctNextId())}</b>, 등록 뒤 고정) · 사용은 켜짐으로 등록(바꾸기는 계좌목록에서)</p>
+  d.innerHTML = `<form method="dialog" id="acForm"><h2>계좌 등록</h2><p class="muted tiny">계좌 ID는 자동(<b>${esc(acctNextId())}</b>, 등록 뒤 고정) · 운용은 켜짐으로 등록(바꾸기는 계좌목록에서)</p>
     <div class="acgrid"><div>
     ${acctField('acName', '이름 <span class="dim">(언제든 바꿀 수 있음)</span>', '', 'maxlength="24"')}
     </div><div>
@@ -1662,7 +1662,7 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     <div class="acgrid"><div>
     <div class="acsec">① 기본</div>
     <div class="two">${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}${acctField('acOwner', '소유자', String(a.owner || '').trim(), `maxlength="12" placeholder="${esc(OWN(id))}"`)}</div>
-    <label>사용 <span class="dim">(꺼짐 = 매수 안 함, 매도는 그대로)</span></label><div class="seg2" id="acUse"><span data-v="켜짐" class="${on ? 'on' : ''}">켜짐</span><span data-v="꺼짐" class="${on ? '' : 'on'}">꺼짐</span></div>
+    <label>운용 <span class="dim">(꺼짐 = 매수·매도 모두 안 함)</span></label><div class="seg2" id="acUse"><span data-v="켜짐" class="${on ? 'on' : ''}">켜짐</span><span data-v="꺼짐" class="${on ? '' : 'on'}">꺼짐</span></div>
     <label>전략</label><div class="seg2${heldN > 0 ? ' dis' : ''}" id="acKind"><span data-v="IBS3" class="${a.kind === 'IBS3' ? 'on' : ''}">IBS3</span><span data-v="TAIL" class="${a.kind === 'TAIL' ? 'on' : ''}">TAIL</span></div>${lock}
     <div class="row"><button type="button" class="primary" data-ac="edit">기본 저장</button></div>
     <div class="acsec">② 시드 · 새로 시작</div>
@@ -1734,7 +1734,10 @@ async function acctAct(what, d) {
     const kind = segVal('acKind');
     if (kind !== d.dataset.kind && +d.dataset.held > 0) return acctMsg(ACCT_ERR.HOLDING);
     if (kind !== d.dataset.kind && !confirm(d.dataset.id + ' 전략을 ' + kind + '(으)로 바꿉니다.\n다음 사전점검부터 새 전략으로 계산해요. 계속할까요?')) return;
-    body = { op: 'acct_edit', id: d.dataset.id, name: (($('acName') || {}).value || '').trim(), kind, use: segVal('acUse'), owner: (($('acOwner') || {}).value || '').trim() };
+    const runTo = segVal('acUse');   // v12.25k (RC302): 운용 켜짐·꺼짐
+    if (runTo === '꺼짐' && d.dataset.use !== '꺼짐' && !confirm(d.dataset.id + ' 운용을 끕니다.\n다음 사전점검부터 매수·매도 모두 안 해요.' + (+d.dataset.held > 0 ? '\n보유 ' + d.dataset.held + '주는 팔지 않고 그대로 둡니다.' : '') + '\n계속할까요?')) return;
+    if (runTo === '켜짐' && d.dataset.use === '꺼짐' && !confirm(d.dataset.id + ' 운용을 다시 켭니다.\n꺼져 있는 동안 파이썬 장부는 계속 계산돼서, 장부 보유와 실제 보유가 다르면 주문을 막아요.\n보유 0주라면 \'새로 시작\'을 권해요. 계속할까요?')) return;
+    body = { op: 'acct_edit', id: d.dataset.id, name: (($('acName') || {}).value || '').trim(), kind, use: runTo, owner: (($('acOwner') || {}).value || '').trim() };
   } else if (what === 'restart') {
     if (+d.dataset.held > 0) return acctMsg('보유 중이라 새로 시작할 수 없어요');
     const sd = (($('acSeedIn') || {}).value || '').replace(/[$,\s]/g, ''), start = ($('acStart') || {}).value || '';
