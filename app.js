@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25l';
+const APP_VER = 'v12.25m';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1665,7 +1665,8 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     <div class="acgrid"><div>
     <div class="acsec">① 기본</div>
     <div class="two">${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}${acctField('acOwner', '소유자', String(a.owner || '').trim(), `maxlength="12" placeholder="${esc(OWN(id))}"`)}</div>
-    <label>운용 <span class="dim">(꺼짐 = 매수·매도 모두 안 함)</span></label><div class="seg2" id="acUse"><span data-v="켜짐" class="${on ? 'on' : ''}">켜짐</span><span data-v="꺼짐" class="${on ? '' : 'on'}">꺼짐</span></div>
+    <label>운용 <span class="dim">(꺼짐 = 매수·매도 모두 안 함)</span></label><div class="seg2" id="acUse"><span data-v="켜짐" class="${on ? 'on' : ''}">켜짐</span><span data-v="꺼짐" class="${on ? '' : 'on'}">꺼짐</span></div>${!on && heldN === 0 ? `<div class="acon"><div class="tiny dim">다시 켜면 <b>장부를 새로 시작</b>해요 (보유 0주)</div>
+    <div class="two">${acctField('acOnSeed', '시드 (USD)', lvSeed == null ? '' : String(lvSeed), 'inputmode="decimal"')}${acctField('acOnStart', '첫 매매일', first, `type="date" min="${first}"`)}</div></div>` : ''}
     <label>전략</label><div class="seg2${heldN > 0 ? ' dis' : ''}" id="acKind"><span data-v="IBS3" class="${a.kind === 'IBS3' ? 'on' : ''}">IBS3</span><span data-v="TAIL" class="${a.kind === 'TAIL' ? 'on' : ''}">TAIL</span></div>${lock}
     <div class="row"><button type="button" class="primary" data-ac="edit">기본 저장</button></div>
     <div class="acsec">② 시드 · 새로 시작</div>
@@ -1745,7 +1746,23 @@ async function acctAct(what, d) {
     if (kind !== d.dataset.kind && !confirm(d.dataset.id + ' 전략을 ' + kind + '(으)로 바꿉니다.\n다음 사전점검부터 새 전략으로 계산해요. 계속할까요?')) return;
     const runTo = segVal('acUse');   // v12.25k (RC302): 운용 켜짐·꺼짐
     if (runTo === '꺼짐' && d.dataset.use !== '꺼짐' && !confirm(d.dataset.id + ' 운용을 끕니다.\n다음 사전점검부터 매수·매도 모두 안 해요.' + (+d.dataset.held > 0 ? '\n보유 ' + d.dataset.held + '주는 팔지 않고 그대로 둡니다.' : '') + '\n계속할까요?')) return;
-    if (runTo === '켜짐' && d.dataset.use === '꺼짐' && !confirm(d.dataset.id + ' 운용을 다시 켭니다.\n꺼져 있는 동안 파이썬 장부는 계속 계산돼서, 장부 보유와 실제 보유가 다르면 주문을 막아요.\n보유 0주라면 \'새로 시작\'을 권해요. 계속할까요?')) return;
+    let onRestart = null;   // v12.25m (RC304): 다시 켤 때 보유 0주 = 항상 새로 시작
+    if (runTo === '켜짐' && d.dataset.use === '꺼짐') {
+      if (+d.dataset.held === 0) {
+        const sd = (($('acOnSeed') || {}).value || '').replace(/[$,\s]/g, ''), st = ($('acOnStart') || {}).value || '', mn = ($('acOnStart') || {}).min || '';
+        if (!/^\d{1,8}(\.\d{1,2})?$/.test(sd) || +sd <= 0) return acctMsg('다시 켤 때 시드는 숫자로');
+        if (!isTD(st) || (mn && st < mn)) return acctMsg('첫 매매일은 ' + (mn || '오늘') + ' 이후 미국 거래일로');
+        if (!confirm(d.dataset.id + ' 운용을 다시 켭니다.\n장부를 새로 시작: 첫 매매일 ' + st + ' · 시드 $' + Number(sd).toLocaleString('en-US') + '\n계속할까요?')) return;
+        onRestart = { op: 'acct_restart', id: d.dataset.id, start: st, seed: sd };
+      } else if (!confirm(d.dataset.id + ' 운용을 다시 켭니다 (보유 ' + d.dataset.held + '주).\n장부 보유와 실제 보유가 같으면 그대로 이어가고, 다르면 주문을 막아요. 계속할까요?')) return;
+    }
+    if (onRestart) {
+      acctMsg('새로 시작 저장 중…');
+      try {
+        const r1 = await v1Post(onRestart);
+        if (!r1 || !r1.ok) return acctMsg(ACCT_ERR[(r1 && r1.error) || ''] || ('새로 시작 저장 못 함 (' + ((r1 && r1.error) || '?') + ') — 운용은 꺼짐 그대로'));
+      } catch (e) { return acctMsg('연결이 안 됩니다 — 운용은 꺼짐 그대로'); }
+    }
     body = { op: 'acct_edit', id: d.dataset.id, name: (($('acName') || {}).value || '').trim(), kind, use: runTo, owner: (($('acOwner') || {}).value || '').trim() };
   } else if (what === 'restart') {
     if (+d.dataset.held > 0) return acctMsg('보유 중이라 새로 시작할 수 없어요');

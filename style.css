@@ -740,3 +740,4 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .acc1 .aid2,.acc1 .nmh2{display:none}
 @media (min-width:700px){.acc1{grid-template-columns:7px minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) 56px 64px 84px 96px;gap:10px}.acc1 .aid2{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}.acc1 .nm2 .aid,.acc1 .nmh1{display:none}.acc1 .nmh2{display:inline}}
 @media (min-width:700px){.acc1.hd .aid2{font-size:11px;color:var(--dim)}}
+.acon{margin:8px 0 2px;padding:8px 10px 2px;border:1px dashed var(--line,#26304a);border-radius:12px}
