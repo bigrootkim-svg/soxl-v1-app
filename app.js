@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25v';
+const APP_VER = 'v12.25w';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1484,6 +1484,7 @@ async function setSave(value) {
 // v12.19k (RC253): 계좌별 주문값 출처(시트/파이썬) 보기 + 바꾸기. 요청은 Apps Script → '주문출처' 탭 → 서버가 2분 안에 적용(다음 사전점검부터).
 const srcMsg = {};
 function orderSourceCard() {
+  return '';   // v12.25w (RC306, 운용자 12-25 22:55): 주문값은 항상 파이썬 — '시트로' 바꾸는 카드 없앰
   const L = data && parseLive(data.tabs['현재']);
   const rows = (L && L.src) || [];
   if (!rows.length) return '';
