@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.25s';
+const APP_VER = 'v12.25t';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -432,6 +432,8 @@ function viewHome() {
   const SETH = parseSet(data.tabs['설정']);
   const all = [...new Set([...Object.keys(s.accounts), ...(o ? o.orders.map((x) => x.acct) : []), ...(SETH ? SETH.acct.map((x) => x.code) : [])])].filter(Boolean);
   const owners = OWN_ORDER.filter((k) => all.some((a) => OWN(a) === k)).concat([...new Set(all.map((a) => OWN(a)))].filter((k) => !OWN_ORDER.includes(k)).sort());
+  { const A0 = parseAcct(data.tabs['계좌현황']), lv = (k) => !!(A0 && A0.accts.some((x) => OWN(x.code) === k && x.real));
+    owners.sort((x, y) => (lv(y) ? 1 : 0) - (lv(x) ? 1 : 0)); }   // v12.25t: 실계좌가 있는 소유자 먼저
   if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
   const ko = { IBS3: 0, TAIL: 1 };
   const setIx = (c) => { const i = SETH ? SETH.acct.findIndex((z) => String(z.code).slice(0, 6) === String(c).slice(0, 6)) : -1; return i < 0 ? 99 : i; };   // v12.25n: '설정' 탭 순서(등록 순)
@@ -446,10 +448,10 @@ function viewHome() {
     Object.keys(byOwner).sort((x, y) => OWN_ORDER.indexOf(x) - OWN_ORDER.indexOf(y)).forEach((ow) => {
       const rs = byOwner[ow], bad = rs.some((r) => r.st === '부족'), n = Math.min(...rs.map((r) => num(r.n)).filter((v) => v != null));
       const bal = L.accts.filter((a) => a.owner === ow);
-      const det = bal.filter((a) => a.kind !== 'FUND').map((a) => `${a.kind} 잔액 ${USD0(a.tot)}`).join(' · ');   // v12.24c: FUND(암살자 2호기)는 앱에서 뺌
+      const det = bal.filter((a) => a.kind !== 'FUND').map((a) => `${a.id && bal.length > 2 ? NAME(a.id) : a.kind} 잔액 ${USD0(a.tot)}`).join(' · ');   // v12.24c: FUND(암살자 2호기)는 앱에서 뺌
       todo.push({ k: bad ? 'bad' : 'warn', tag: '이체', t: `${ow} 예수금 ${isFinite(n) ? n + '회분' : ''} — 23:50 전에 이체 ${bad ? '필요' : '권장'}`, d: det });
     });
-    L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', tag: '부족', t: `${c.owner}_${String(c.kind).slice(0, 1)} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` }));
+    L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', tag: '부족', t: `${c.id ? NAME(c.id) : c.owner + '_' + String(c.kind).slice(0, 1)} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` }));
   }
   const pre = newDay ? `지난 거래일(${lastD}) ` : '';
   problems.forEach((b) => todo.push({ k: b.kind, tag: b.kind === 'bad' ? '차단' : '확인', t: `${pre}${stageName(b)}`, d: koWhy(b.reason, b.code) }));
@@ -480,7 +482,7 @@ function viewHome() {
   // 4. 계좌 카드 = 주문만 (오늘 예상 주문 · 오늘/지난 거래일 주문). 보유·분할·시드·잔액은 계좌 탭에만.
   const oline = (x, tail) => { const k = ST_KIND(x.st);
     return `<div class="oline"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span><span class="num">${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</span><span class="t-${k}">${num(x.fqty) > 0 ? '체결 ' + esc(Q(x.fqty)) + ' @' + esc(P(x.fpx)) : esc(x.st) + (tail || '')}</span></div>`; };
-  const pvOf = (a) => (L && S && ['프리장', '정규장'].includes(S.phase) ? L.prev.find((q) => q.owner === OWN(a) && KIND(a).startsWith(String(q.kind).slice(0, 4))) : null);
+  const pvOf = (a) => (L && S && ['프리장', '정규장'].includes(S.phase) ? L.prev.find((q) => ROWIS(q, a)) : null);
   const closeTxt = (() => { const A = parseAcct(data.tabs['계좌현황']); return A && A.close && String(A.day) === String(s.day) ? ` (종가 ${P(A.close)})` : ''; })();
   const acards = names.map((a) => {
     const w = (s.accounts[a] || []).map((r) => r.kind).sort((x, y) => rank(y) - rank(x))[0] || 'skip';
@@ -664,11 +666,12 @@ function parseTotal(rows) {
     if (r[0] === '' && r[1] === '읽지 못함') o.err = r[2] || '읽지 못함';
     if (r[0] === '' && /꺼져/.test(String(r[1] || ''))) o.err = r[1];
     if (r[0] === '전체' && r[1] !== '날짜') o.whole = { day: r[1], tot: num(r[2]), seed: num(r[3]), diff: num(r[4]), pct: num(r[5]), chg: num(r[6]), chgPct: num(r[7]) };
-    if (r[0] === '소유자' && r[1] !== '이름') o.owners.push({ name: r[1], tot: num(r[2]), seed: num(r[3]), diff: num(r[4]), pct: num(r[5]), chg: num(r[6]), n: num(r[7]) || 0 });
-    if (r[0] === '계좌' && r[1] !== '이름') o.accts.push({ owner: r[1], kind: r[2], v: num(r[3]) });
-    if (r[0] === '날짜' && r[1] === '합계') { histHead = true; o.names = r.slice(3).map((x) => String(x || '').replace(/ 계$/, '')).filter(Boolean); return; }
-    if (r[0] === '현금') { histHead = false; if (r[1] && r[1] !== '이름') { o.cash.push({ owner: r[1], kind: r[2], frcr: num(r[3]), estm: num(r[4]), entm: num(r[5]), at: r[6] || '' }); o.cashAt = r[6] || o.cashAt; } return; }
-    if (r[0] === '날짜별 계좌') { histHead = false; if (r[1] !== '날짜') (o.byDay[r[1]] = o.byDay[r[1]] || []).push({ owner: r[2], ib: num(r[3]), ta: num(r[4]), fu: num(r[5]), tot: num(r[6]), diff: num(r[7]) }); return; }
+    if (r[0] === '소유자' && r[1] !== '이름') o.owners.push({ name: FIXOWN(r[1]), tot: num(r[2]), seed: num(r[3]), diff: num(r[4]), pct: num(r[5]), chg: num(r[6]), n: num(r[7]) || 0 });
+    if (r[0] === '계좌' && r[1] !== '이름') o.accts.push({ owner: FIXOWN(r[1]), kind: r[2], v: num(r[3]) });
+    if (r[0] === '날짜' && r[1] === '합계') { histHead = true; o.names = r.slice(3).map((x) => String(x || '').replace(/ 계$/, '')).filter(Boolean).map((x) => FIXOWN(x)); return; }
+    if (r[0] === '현금') { histHead = false; if (r[1] && r[1] !== '이름') { o.cash.push({ id: RID(r), owner: FIXOWN(r[1], RID(r)), kind: r[2], frcr: num(r[3]), estm: num(r[4]), entm: num(r[5]), at: r[6] || '' }); o.cashAt = r[6] || o.cashAt; } return; }
+    if (r[0] === '계좌별') { histHead = false; if (r[1] !== '날짜') (o.perAcct = o.perAcct || []).push({ day: r[1], owner: FIXOWN(r[2], RID(r)), kind: r[3], v: num(r[4]), id: RID(r) }); return; }
+    if (r[0] === '날짜별 계좌') { histHead = false; if (r[1] !== '날짜') (o.byDay[r[1]] = o.byDay[r[1]] || []).push({ owner: FIXOWN(r[2]), ib: num(r[3]), ta: num(r[4]), fu: num(r[5]), tot: num(r[6]), diff: num(r[7]) }); return; }
     if (histHead && /^\d{4}-\d{2}-\d{2}$/.test(String(r[0] || ''))) o.hist.push({ day: r[0], tot: num(r[1]), diff: num(r[2]), per: r.slice(3, 3 + o.names.length).map(num) });
     else if (histHead && blank(r)) histHead = false;
   });
@@ -684,13 +687,14 @@ function parseLive(rows) {     // RC218: '현재' 탭 = 앱을 열 때 서버가
   const h = rows[0];
   const o = { done: h[1] || '', at: h[2] || '', handled: String(h[3] || ''), code: h[4] || '', accts: [], sess: null, quote: null, prev: [], cash: [], runway: [] };
   rows.slice(2).forEach((r) => {
-    if (r[0] === '계좌') o.accts.push({ owner: r[1], kind: r[2], tot: num(r[3]), frcr: num(r[4]), estm: num(r[5]), qty: num(r[6]), avg: num(r[7]) });
+    const id = RID(r), ow = ['계좌', '예상', '여유', '출처', '예수금'].includes(r[0]) ? FIXOWN(r[1], id) : r[1];
+    if (r[0] === '계좌') o.accts.push({ id, owner: ow, kind: r[2], tot: num(r[3]), frcr: num(r[4]), estm: num(r[5]), qty: num(r[6]), avg: num(r[7]) });
     if (r[0] === '세션') o.sess = { day: r[1], phase: r[2], close: r[3], pre: r[4], next: r[5], npre: r[6], at: r[7] };    // RC220
     if (r[0] === '시세') o.quote = { o: num(r[1]), h: num(r[2]), l: num(r[3]), c: num(r[4]), at: r[5] };
-    if (r[0] === '예상') o.prev.push({ owner: r[1], kind: r[2], bpx: num(r[3]), bq: num(r[4]), spx: num(r[5]), sq: num(r[6]), note: r[7] || '' });
-    if (r[0] === '여유') o.runway.push({ owner: r[1], kind: r[2], n: r[3] === '' ? '' : num(r[3]), st: r[4] || '', target: r[5] || '', at: r[6] || '' });   // RC221
-    if (r[0] === '출처') (o.src = o.src || []).push({ owner: r[1], kind: r[2], src: r[3], ok: r[4] === '승인', when: r[5] || '' });   // RC253
-    if (r[0] === '예수금') o.cash.push({ owner: r[1], kind: r[2], need: num(r[3]), able: num(r[4]), short: num(r[5]) });
+    if (r[0] === '예상') o.prev.push({ id, owner: ow, kind: r[2], bpx: num(r[3]), bq: num(r[4]), spx: num(r[5]), sq: num(r[6]), note: r[7] || '' });
+    if (r[0] === '여유') o.runway.push({ id, owner: ow, kind: r[2], n: r[3] === '' ? '' : num(r[3]), st: r[4] || '', target: r[5] || '', at: r[6] || '' });   // RC221
+    if (r[0] === '출처') (o.src = o.src || []).push({ id, owner: ow, kind: r[2], src: r[3], ok: r[4] === '승인', when: r[5] || '' });   // RC253
+    if (r[0] === '예수금') o.cash.push({ id, owner: ow, kind: r[2], need: num(r[3]), able: num(r[4]), short: num(r[5]) });
   });
   return o;
 }
@@ -802,7 +806,7 @@ function totalSection(owner) {
 function parseV1Rz(rows) {
   if (!rows || !rows.length || String((rows[0] || [])[0]) !== 'V1실현손익') return null;
   return rows.slice(2).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r[0]))).map((r) => ({
-    day: String(r[0]), owner: String(r[1] || ''), kind: String(r[2] || ''),
+    day: String(r[0]), id: RID(r), owner: FIXOWN(String(r[1] || ''), RID(r)), kind: String(r[2] || ''),
     v1: r[3] === '' || r[3] == null ? null : num(r[3]), oth: r[4] === '' || r[4] == null ? null : num(r[4]) }));
 }
 function realizedSection(owner) {
@@ -813,7 +817,8 @@ function realizedSection(owner) {
   let cols = STz ? STz.acct.filter((a) => OWN(a.code) === owner).map((a) => String(a.code)).slice(0, 4) : [];
   if (!cols.length) cols = ['IBS3', 'TAIL'];
   const firstOf = {}; cols.forEach((c) => { const k = KIND(c); if (!(k in firstOf)) firstOf[k] = c; });
-  const colOf = (r) => cols.includes(r.kind) ? r.kind : (firstOf[r.kind] || null);
+  const colOf = (r) => r.id ? (cols.includes(r.id) ? r.id : null) : cols.includes(r.kind) ? r.kind : (firstOf[r.kind] || null);
+  const kinds = cols.map((c) => KIND(c)), uniq = new Set(kinds).size === kinds.length;   // v12.25t: 전략이 안 겹치면 머리글 = 전략 이름
   // v12.25s: 지금 목록에 없는 계좌(해지 등)의 실현 손익 = '그 외' 칸 (있을 때만)
   const ETC = '그 외';
   const mine = R.filter((r) => r.owner === owner && (colOf(r) || r.v1 != null)).map((r) => ({ ...r, kind: colOf(r) || ETC }));
@@ -848,7 +853,7 @@ function realizedSection(owner) {
     .filter((y) => hasV1(mine.filter((r) => r.day.slice(0, 4) === y)));
   if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
   return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b><span class="tiny dim">V1 매도분</span></div>
-    <div class="rz-r rz-h rz-n${cols.length}"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : cols.length > 2 || NAME(c) !== c ? NAME(c) : KIND(c))}</span>`).join('')}<span>합계</span></div>${h}
+    <div class="rz-r rz-h rz-n${cols.length}"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : uniq ? KIND(c) : NAME(c))}</span>`).join('')}<span>합계</span></div>${h}
     <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 − 수수료) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
 }
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터
@@ -878,10 +883,11 @@ function viewAccounts() {
   const mine = (code, list) => list.filter((x) => String(x.acct || '').slice(0, 6) === code.slice(0, 6));
   if (!a) return '<div class="card empty">계좌 현황이 아직 없습니다<br><span class="dim">서버 RC187 설치 뒤 대시보드 게시 때 나옵니다</span></div>';
   const tt = parseTotal(data.tabs['총현황']);
-  const seen = new Set(a.accts.map((x) => OWN(x.code)).concat(tt ? tt.owners.map((x) => x.name) : []));
+  const seen = new Set(a.accts.map((x) => OWN(x.code)));   // v12.25t: 계좌가 있는 소유자만 (총현황의 옛 소유자 이름은 탭으로 안 만듦)
   const owners = OWN_ORDER.filter((k) => seen.has(k)).concat([...seen].filter((k) => !OWN_ORDER.includes(k)).sort());
-  if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
   const live = (k) => a.accts.some((x) => OWN(x.code) === k && x.real);
+  owners.sort((x, y) => (live(y) ? 1 : 0) - (live(x) ? 1 : 0));   // v12.25t: 실계좌가 있는 소유자 먼저
+  if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
   const otabs = `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
   const pick = (x) => ownerTab === '전체' || OWN(x.code) === ownerTab;
   const real = a.accts.filter((x) => x.real && pick(x)), sim = a.accts.filter((x) => !x.real && pick(x));
@@ -889,7 +895,7 @@ function viewAccounts() {
   const liveNow = !!(S && ['프리장', '정규장'].includes(S.phase));
   const newDay = !!(S && S.day && S.day !== a.day && ['프리장', '정규장', '애프터장'].includes(S.phase));   // RC220: 프리장부터 새 거래일
   const ordLabel = newDay ? `지난 거래일(${String(a.day).slice(5)}) 주문` : '오늘 주문';
-  const pvOf = (code) => (liveNow && L ? L.prev.find((p) => p.owner === OWN(code) && KIND(code).startsWith(p.kind.slice(0, 4))) : null);
+  const pvOf = (code) => (liveNow && L ? L.prev.find((p) => ROWIS(p, code)) : null);
   const SET = parseSet(data.tabs['설정']);
   const PYO = parsePy(data.tabs['파이썬대조']);
   const seedOf = (code) => {
@@ -910,9 +916,9 @@ function viewAccounts() {
       }
     }
     const v1o = ords.filter((y) => y.kind !== '수동'), oth = ords.filter((y) => y.kind === '수동');   // v12.23c: V1 주문 / 그 밖(암살자·수동)
-    const lr = L && L.runway.find((r) => r.owner === OWN(x.code) && KIND(x.code).startsWith(r.kind.slice(0, 4)));
+    const lr = L && L.runway.find((r) => ROWIS(r, x.code));
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
-    const lv = L && L.accts.find((r) => r.owner === OWN(x.code) && KIND(x.code).startsWith(String(r.kind).slice(0, 4)));
+    const lv = L && L.accts.find((r) => ROWIS(r, x.code));
     const ps = num(String(x.pseed || '').replace(/[$,\s]/g, ''));
     const seed = ps != null ? ps : seedOf(x.code);   // v12.18x: 파이썬 엔진 복리 시드(매도 뒤 예수금) 우선, 없으면 v12.18w: 시드 = 계좌잔액 × (1+가상증률) ('설정' 탭, 파이썬 계산과 같은 식), 잔액 = 앱 열 때 메리츠 조회값
     // v12.18z (RC225): 잔액이 몇 회분인지 = 서버가 회차별 배수를 차례로 빼서 센 값(지금 잔액 기준)
@@ -1363,6 +1369,22 @@ function setAcct(code) {
 }
 function OWN(code) { const a = setAcct(code); return (a && a.owner) || String(code || '').trim().slice(0, 1).toUpperCase() || '?'; }
 function KIND(code) { const a = setAcct(code); const k = a && String(a.kind || '').trim().toUpperCase(); return k === 'IBS3' || k === 'TAIL' ? k : String(code || '').slice(2, 6); }
+// v12.25t: 서버 줄의 소유자 맞추기 — 줄 끝 'id:<계좌 ID>'(RC305)가 있으면 그 계좌의 지금 소유자,
+// 없으면 옛 소유자(ID 첫 글자)를 그 글자로 시작하는 계좌들의 지금 소유자로 (앱에서 소유자를 바꾼 직후에도 계좌가 보이게)
+function RID(r) { const x = (r || []).find((c) => typeof c === 'string' && c.startsWith('id:')); return x ? x.slice(3) : ''; }
+function FIXOWN(owner, id) {
+  const o = String(owner || ''), rows = data && data.tabs ? data.tabs['설정'] : null;
+  if (_setMemo.src !== rows) _setMemo = { src: rows, st: parseSet(rows) };
+  const st = _setMemo.st; if (!st) return o;
+  if (id) { const a = st.acct.find((x) => String(x.code) === id); if (a) return OWN(a.code); }
+  if (st.acct.some((x) => OWN(x.code) === o)) return o;
+  const set = [...new Set(st.acct.filter((x) => String(x.code).slice(0, 1).toUpperCase() === o).map((x) => OWN(x.code)))];
+  return set.length === 1 ? set[0] : o;
+}
+function ROWIS(r, code) {   // 서버 줄 r({owner, kind, id})이 이 계좌 것인가
+  const c = String(code || ''), a = setAcct(c), id = a ? String(a.code) : c;
+  return r.id ? r.id === id : (r.owner === OWN(c) && KIND(c).startsWith(String(r.kind).slice(0, 4)));
+}
 function NAME(code) { const a = setAcct(code); return (a && String(a.name || '').trim()) || String(code || ''); }
 // RC181: ⚙ 화면 = 대시보드 '설정' 탭(입력, 금액 칸은 Apps Script가 비워서 보냄) + '전략설정' 탭의 원본 대조 결과
 function parseSet(rows) {
@@ -1670,7 +1692,7 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
   const curSeed = (() => { const bal = num(String(a.bal || '').replace(/[$,\s]/g, ''));   // RC299: 시드 = 입력 금액 그대로
     return bal == null ? null : Math.ceil(bal - 1e-9); })();
   const LV = parseLive(data.tabs['현재']);   // v12.25l (RC303): 실전 전환 시드 기본값 = 메리츠 추정예수금(있으면)
-  const lvRow = LV && LV.accts.find((r) => r.owner === OWN(id) && KIND(id).startsWith(String(r.kind).slice(0, 4)));
+  const lvRow = LV && LV.accts.find((r) => ROWIS(r, id));
   const lvCash = lvRow && lvRow.estm != null ? Math.floor(lvRow.estm) : null, lvSeed = lvCash != null ? lvCash : curSeed;
   const lock = heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 보유 중엔 바꿀 수 없어요 (0주가 된 날 바꾸고 같은 날 새로 시작)</div>` : '';
   const d = acctDlg();
