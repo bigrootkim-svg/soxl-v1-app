@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.26f';
+const APP_VER = 'v12.26g';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -925,7 +925,12 @@ function viewAccounts() {
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
     const lv = L && L.accts.find((r) => ROWIS(r, x.code));
     const ps = num(String(x.pseed || '').replace(/[$,\s]/g, ''));
-    const seed = ps != null ? ps : seedOf(x.code);   // v12.18x: 파이썬 엔진 복리 시드(매도 뒤 예수금) 우선, 없으면 v12.18w: 시드 = 계좌잔액 × (1+가상증률) ('설정' 탭, 파이썬 계산과 같은 식), 잔액 = 앱 열 때 메리츠 조회값
+    // v12.26g: '계좌현황'은 장 뒤에만 게시 → 아직 매도 없는 시작 시드이거나 '설정' 시작일이 그 기록보다 뒤면 '설정' 탭 시드를 씀
+    const sr = SET && SET.acct.find((y) => String(y.code).slice(0, 6) === String(x.code).slice(0, 6));
+    const sSeed = seedOf(x.code), sStart = sr ? String(sr.start || '').slice(0, 10) : '';
+    const stale = sSeed != null && (String(x.since || '') === '시작 시드' || (sStart && a.day && sStart > String(a.day)));
+    if (stale && sStart && a.day && sStart > String(a.day)) x.since = '시작 시드';
+    const seed = stale ? sSeed : (ps != null ? ps : sSeed);   // v12.18x: 파이썬 엔진 복리 시드(매도 뒤 예수금) 우선, 없으면 v12.18w: 시드 = 계좌잔액 × (1+가상증률) ('설정' 탭, 파이썬 계산과 같은 식), 잔액 = 앱 열 때 메리츠 조회값
     // v12.18z (RC225): 잔액이 몇 회분인지 = 서버가 회차별 배수를 차례로 빼서 센 값(지금 잔액 기준)
     const hasN = !!lr && lr.n != null && lr.n !== '';
     const rcls = hasN ? (lr.st === '부족' ? 't-bad' : lr.st === '충분' ? 't-ok' : 't-warn') : '';
