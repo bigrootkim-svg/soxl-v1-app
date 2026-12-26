@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.26h';
+const APP_VER = 'v12.26i';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2149,6 +2149,21 @@ function sub(t) { $('sub').textContent = t; }
 // RC218: 앱을 열거나(다시 보이거나) ↻를 누르면 '조회 요청'을 함께 보냄 → 서버가 1분 안에 메리츠 조회 → '현재' 탭
 // 그동안 20초마다 다시 읽어, 서버가 이 요청에 답하면(현재 탭 D1 = 요청 시각) 멈춤.
 const LIVE_POLLS = 8, LIVE_EVERY_MS = 20000;
+// v12.26i (RC311): 요청 직후 'wait_live' — Apps Script가 서버 답('현재' D1 = 이 요청)을 0.7초마다 보다가 바로 돌려줌(최대 25초).
+// 서버는 2초마다 요청을 확인. 답이 오면 '현재' 탭만 바꿔 다시 그림. 안 오면 예전처럼 20초마다 다시 읽음.
+async function waitLive(url, key, req) {
+  try {
+    const r = await fetch(url, {
+      method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, op: 'wait_live', req, u: url }),
+    });
+    const j = await r.json();
+    if (!j || !j.ok || !j.tabs || !Array.isArray(j.tabs['현재']) || !data || !data.tabs || req !== liveReq) return false;
+    data.tabs['현재'] = clean({ tabs: { '현재': j.tabs['현재'] } }).tabs['현재'];
+    ls(LS.cache, JSON.stringify(data)); render();
+    return !!j.done;
+  } catch (e) { return false; }
+}
 async function load(ask = true) {
   const url = ls(LS.url), key = ls(LS.key);
   if (!url || !key) { openSetup(); return; }
@@ -2165,6 +2180,7 @@ async function load(ask = true) {
     sub('대시보드');
     render();
     clearTimeout(liveTimer);
+    if (ask && livePending()) { const myReq = liveReq; const done = await waitLive(url, key, myReq); if (done || liveReq !== myReq) return; }   // v12.26i (RC311): 서버 답 즉시 받기
     if (livePending()) liveTimer = setTimeout(() => { liveTries += 1; load(false); }, LIVE_EVERY_MS);
     else if (liveReq && liveTries >= LIVE_POLLS) { liveReq = ''; render(); }
   } catch (e) {
