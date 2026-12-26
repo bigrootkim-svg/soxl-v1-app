@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.26g';
+const APP_VER = 'v12.26h';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1198,6 +1198,9 @@ function srcMap() {
   const L = data && parseLive(data.tabs['현재']);
   const m = {};
   ((L && L.src) || []).forEach((r) => { m[r.id || (r.owner + '_' + r.kind)] = r.ok && r.src === 'PYTHON' ? 'PYTHON' : 'SHEET'; });
+  // v12.26h: 출처가 파이썬이어도 '계좌결과' 상태가 모의인 계좌는 실주문 표시(🐍) 안 함 — 주문 계산 출처일 뿐, 실제 전송은 실전 계좌만
+  const RS = (data && parseAcctRes(data.tabs['계좌결과']) || {}).status || {};
+  Object.keys(m).forEach((c) => { if (RS[c] === '모의') m[c] = 'SIM'; });
   return m;
 }
 function liveKinds() {           // {IBS3: ['K_IBS3'], TAIL: []} — 파이썬 실주문 계좌가 있는 전략
@@ -1269,10 +1272,10 @@ function viewPy() {
   const worst = p.v2 ? (W[p.word] || 'wait') : kind(p.code);
   const hero = `<div class="card hero c-${worst}"><div class="state"><span class="dot"></span>${esc(S.day ? MD(S.day) + ' · ' : '')}실주문 ${nSent}건${p.v2 ? ' · 대조 ' + esc(p.word) : ''}</div>
     <div class="when">${esc(p.text || '')}</div>
-    <div class="chips mt8">${Object.keys(src).sort(byCode((c) => c)).map((c) => src[c] === 'PYTHON' ? chip('ok', '🐍 ' + c + ' 파이썬 실전') : chip('run', '📄 ' + c + ' 시트 실전')).join('')}${simTabs.length ? chip('skip', simTabs.length + '개 모의') : ''}</div></div>`;
+    <div class="chips mt8">${Object.keys(src).filter((c) => src[c] !== 'SIM').sort(byCode((c) => c)).map((c) => src[c] === 'PYTHON' ? chip('ok', '🐍 ' + c + ' 파이썬 실전') : chip('run', '📄 ' + c + ' 시트 실전')).join('')}${simTabs.length ? chip('skip', simTabs.length + '개 모의') : ''}</div></div>`;
   const pyAccts = realTabs.map(code6).filter((c) => src[c] === 'PYTHON');
-  const shAccts = realTabs.map(code6).filter((c) => src[c] !== 'PYTHON');
-  Object.keys(src).forEach((c) => { if (!realTabs.some((t) => code6(t) === c)) (src[c] === 'PYTHON' ? pyAccts : shAccts).push(c); });
+  const shAccts = realTabs.map(code6).filter((c) => src[c] !== 'PYTHON' && src[c] !== 'SIM');
+  Object.keys(src).forEach((c) => { if (src[c] !== 'SIM' && !realTabs.some((t) => code6(t) === c)) (src[c] === 'PYTHON' ? pyAccts : shAccts).push(c); });
   pyAccts.sort(byCode((c) => c)); shAccts.sort(byCode((c) => c));
   const CK = { '①': '시트 계산', '②': '시세', '③': '파이썬 단독' };
   const common = `<div class="sec">공통 점검</div><div class="card pc"><div class="chips">${p.checks.map((c) => chip(W[c.word] || 'wait', (CK[String(c.name).slice(0, 1)] || c.name) + ' ' + (c.word === '정상' ? '✓' : c.word))).join('')}${bt ? chip(/같음/.test(bt.word) ? 'ok' : /다름|실패/.test(bt.word) ? 'warn' : 'skip', '원본 ' + bt.word) : ''}</div>
