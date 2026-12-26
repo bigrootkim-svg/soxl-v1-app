@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.26i';
+const APP_VER = 'v12.26j';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1863,7 +1863,21 @@ async function acctAct(what, d) {
     if (body.op === 'acct_restart' && j.before) ls('soxl_ns_undo_' + body.id, JSON.stringify({ before: j.before, t: Date.now() }));
     d.close(); render(); setTimeout(() => { try { load(false); } catch (x) {} }, 1500);
     if (j.ref) [60, 120, 180].forEach((s) => setTimeout(() => { try { load(false); } catch (x) {} }, s * 1000));
+    if (j.ref) waitAcct(j.ref);   // v12.26j (RC313): 서버가 10초마다 계좌 요청을 보고, 결과가 생기면 바로 보여 줌
   } catch (e) { acctMsg('연결이 안 됩니다 — 잠시 뒤 다시'); }
+}
+async function waitAcct(ref) {   // 'wait_acct' 최대 3번(약 75초). 옛 Apps Script면 결과 없이 끝(예전 60·120·180초 다시 읽기가 대신)
+  const url = ls(LS.url), key = ls(LS.key); if (!url || !key) return;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, op: 'wait_acct', ref, u: url }) });
+      const j = await r.json();
+      if (!j || !j.ok || !j.tabs || !Array.isArray(j.tabs['계좌결과'])) return;
+      if (data && data.tabs) { data.tabs['계좌결과'] = clean({ tabs: { '계좌결과': j.tabs['계좌결과'] } }).tabs['계좌결과']; ls(LS.cache, JSON.stringify(data)); render(); }
+      if (j.done) { setTimeout(() => { try { load(false); } catch (x) {} }, 500); return; }
+    } catch (e) { return; }
+  }
 }
 // 앱 연결 링크(#pair=<데이터 주소>&t=<1회용>) → 비밀키 받아 저장
 async function pairFromHash() {
