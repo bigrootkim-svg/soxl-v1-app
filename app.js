@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.26b';
+const APP_VER = 'v12.26c';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -403,6 +403,8 @@ function dayFlow(S) {   // 프리장 → 정규장 → 사전점검 → LOC 주�
   return `<div class="flow" id="dayflow">${inner}</div>`;
 }
 setInterval(() => { const el = document.getElementById('dayflow'); if (el && FLOW_S) el.innerHTML = flowInner(FLOW_S); }, 30000);
+// v12.26c (preview): 원본을 쓰지 않는 설치 — 서버가 '요약'에 ['원본 사용', '안 함']을 쓰면 원본 관련 표시를 모두 숨김
+function NOORIG() { const t = data && data.tabs && data.tabs['요약']; return !!(t && t.some((r) => r && r[0] === '원본 사용' && /안 함/.test(String(r[1] || '')))); }
 function viewHome() {
   const s = parseSummary(data.tabs['요약']); const p = parsePy(data.tabs['파이썬대조']); const o = parseOrders(data.tabs['주문']);
   if (!s) return raw('요약');
@@ -411,7 +413,7 @@ function viewHome() {
   const L = parseLive(data.tabs['현재']); const S = L && L.sess;
   const problems = s.stages.filter((x) => x.kind === 'bad' || x.kind === 'warn');
   const streak = s.streak != null ? s.streak : (p ? (+p.streak || 0) : 0), target = s.target || 28;
-  const syncTxt = s.ph ? `원본 사후 대조 <b class="t-ok">${esc(s.phStreak)}일째 일치</b>` : `파이썬 전환까지 <b>${esc(streak)} / ${esc(target)}일</b>`;
+  const syncTxt = NOORIG() ? `주문 계산 <b class="t-ok">파이썬 단독</b>` : s.ph ? `원본 사후 대조 <b class="t-ok">${esc(s.phStreak)}일째 일치</b>` : `파이썬 전환까지 <b>${esc(streak)} / ${esc(target)}일</b>`;
   const prog = s.phases.length ? `<div class="prog">${s.phases.map((x) => `<div class="seg s-${x.kind}"><i></i><span>${esc(x.label)}</span><small>${esc(x.word)}</small></div>`).join('')}</div>` : '';
   const sc = sessionCard(L, s.day);
   const newDay = !!sc.newDay;
@@ -1522,6 +1524,7 @@ function viewSet(part) {
   const btDiff = (k) => B ? B.changes.filter((c) => c.kind === k && !(/^배수 /.test(c.key) && /^\(?빈칸\)?$/.test(c.a.trim()) && /^1(\.0+)?$/.test(c.b.trim()))).length : null;
   const origDiff = (k) => ck.diffs.filter((d) => (kindOf[d.where] === k || d.where === k) && COND_FMT[d.what]).length;
   const kindChip = (k) => { const live = !!LK[k];
+    if (live && NOORIG()) return chip('ok', `🐍 ${k} · 실주문 적용`);
     if (live) { const n = btDiff(k); return chip(n ? 'warn' : n === 0 ? 'ok' : 'skip', `🐍 ${k} · 실주문 적용 · 원본${n ? ' ' + n + '곳 다름' : n === 0 ? '과 같음 ✓' : ' ?'}`); }
     const n = ck.state ? origDiff(k) : null; return chip(n ? 'warn' : n === 0 ? 'run' : 'skip', `📄 ${k} · 참고(시트 주문) · 원본${n ? ' ' + n + '곳 다름' : n === 0 ? '과 같음 ✓' : ' ?'}`); };
   const S0 = parseSummary(data.tabs['요약']);
@@ -1568,20 +1571,20 @@ function viewSet(part) {
     <tr><td class="rl">IBS3</td>${multRows.map((m) => multCell('IBS3', m, m.ib, sIb)).join('')}</tr><tr><td class="rl">TAIL</td>${multRows.map((m) => multCell('TAIL', m, m.ta, sTa)).join('')}</tr></table></div></div>` : '';
   const etcC = etc.length ? `<div class="sec">⑤ 기타</div><div class="card">${table(etc)}</div>` : '';
   const roles = `<div class="sec">운용 구조</div><div class="card roles4">
-    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송</span><span class="dim tiny">06:10 원본과 사후 대조</span></div>
+    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송</span>${NOORIG() ? '' : '<span class="dim tiny">06:10 원본과 사후 대조</span>'}</div>
     <div><span class="dim tiny">알림·조작</span><b>텔레그램</b><span class="dim tiny">경보 + 하루 두 줄 요약 (소리 없이)</span></div>
     <div><span class="dim tiny">상세 보기</span><b>앱 · 대시보드</b><span class="dim tiny">장마감 직후 · 10:17쯤 갱신</span></div>
     <div><span class="dim tiny">수수료</span><b>${esc(feeText(fee))}</b></div></div>`;
   const exc = st.exc.length ? `<div class="sec">④ 계좌별 예외</div><div class="card rows">${st.exc.map((e) =>
     `<div class="r"><span>${esc(e.code)} <span class="c">${esc(e.cell)}</span></span><span>${esc(e.v)}${mark(diffAt(e.code, e.cell))}</span></div>`).join('')}</div>` : '';
-  const tabs = ck.tabs.length ? `<div class="sec">계좌별 탭 <span class="dim">원본</span></div><div class="card rows">${ck.tabs.map((t) =>
+  const tabs = ck.tabs.length && !NOORIG() ? `<div class="sec">계좌별 탭 <span class="dim">원본</span></div><div class="card rows">${ck.tabs.map((t) =>
     `<div class="r"><span>${esc(t.name)}<div class="dim tiny">시작 ${esc(t.start || '-')}</div></span><span>${chip(t.diff === '같음' ? 'ok' : 'warn', t.diff === '같음' ? '전날과 같음' : t.diff + ' 바뀜')}</span></div>`).join('')}</div>` : '';
-  const drift = ck.drift.length || ck.hidden ? `<div class="sec">전날과 바뀐 곳</div><div class="card"><div class="sg"><div class="h">탭·칸</div><div class="h v">전날</div><div class="h v">오늘</div>${ck.drift.map((d) =>
+  const drift = (ck.drift.length || ck.hidden) && !NOORIG() ? `<div class="sec">전날과 바뀐 곳</div><div class="card"><div class="sg"><div class="h">탭·칸</div><div class="h v">전날</div><div class="h v">오늘</div>${ck.drift.map((d) =>
     `<div>${esc(d.tab)} <span class="c">${esc(d.cell)}</span></div><div class="v">${esc(d.before)}</div><div class="v t-warn">${esc(d.after)}</div>`).join('')}${ck.hidden ? `<div class="n">${esc(ck.hidden)}</div>` : ''}</div></div>` : '';
   // 받은 값이 저장한 값과 같아지면 '저장됨' 표시 지움
   st.items.forEach((x) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'c:' + k + ':' + x.cell; if (setPending[pk] != null && String(k === 'IBS3' ? x.ib : x.ta) === setPending[pk]) delete setPending[pk]; }));
   st.mult.forEach((m) => ['IBS3', 'TAIL'].forEach((k) => { const pk = 'm:' + k + ':' + m.n; if (setPending[pk] != null && String(k === 'IBS3' ? m.ib : m.ta) === setPending[pk]) delete setPending[pk]; }));
-  const tip = anyLive ? `<div class="card edtip">값을 누르면 바꿀 수 있어요 · 바꾸면 <b class="t-ok">다음 사전점검부터 실주문에 적용</b> · 원본도 같은 값으로 맞춰 주세요</div>`
+  const tip = anyLive ? `<div class="card edtip">값을 누르면 바꿀 수 있어요 · 바꾸면 <b class="t-ok">다음 사전점검부터 실주문에 적용</b>${NOORIG() ? '' : ' · 원본도 같은 값으로 맞춰 주세요'}</div>`
     : `<div class="card edtip">값을 누르면 바꿀 수 있어요 · <b>파이썬 계산·백테스트</b>에만 쓰임 (실제 주문은 원본 시트 그대로) · 원본과 다르게 바꾸면 파이썬 대조가 '다름'으로 나와요</div>`;
   if (part === 'acct') return acctList(st, (a) => { const d = diffAt(a.code, '시드') || diffAt(a.code, '시작일') || diffAt(a.code, '전략');   // v12.25c: ① 계좌 설정을 계좌목록 한 줄에 합침
     return mark(d) + (SRCM[a.code] === 'PYTHON' ? '<span class="tiny"> 🐍</span>' : ''); });
@@ -1889,7 +1892,7 @@ function parseBt(rows) {
   return o;
 }
 let eqScale = ls('soxl_eq_scale') === 'lin' ? 'lin' : 'log';
-function eqChart(mo, iF, iS) {
+function eqChart(mo, iF, iS, pyOnly) {
   const pts = mo.filter((m) => m.v[iF] != null && m.v[iF] > 0);
   if (pts.length < 2) return '';
   const lin = eqScale === 'lin';
@@ -1912,16 +1915,16 @@ function eqChart(mo, iF, iS) {
   const yh = lin && hmax > 0 ? (v) => T + (hmax - v) / hmax * (H - T - B) * 0.85 + (H - T - B) * 0.15 : y;
   const path = (i, f = y) => pts.map((m, k) => m.v[i] > 0 ? `${k && pts[k - 1].v[i] > 0 ? 'L' : 'M'}${x(k).toFixed(1)},${f(m.v[i]).toFixed(1)}` : '').join('');
   const last = pts[pts.length - 1], ends = [];
-  [[iF, 'end-file'], [iS, 'end-set'], [4, 'end-hold']].forEach(([i, c]) => { if (i != null && last.v[i] > 0) ends.push({ yy: (i === 4 ? yh : y)(last.v[i]), t: money(last.v[i]), c }); });
+  [[iF, pyOnly ? 'end-set' : 'end-file'], [iS, 'end-set'], [4, 'end-hold']].forEach(([i, c]) => { if (i != null && last.v[i] > 0) ends.push({ yy: (i === 4 ? yh : y)(last.v[i]), t: money(last.v[i]), c }); });
   ends.sort((a, b) => a.yy - b.yy); for (let k = 1; k < ends.length; k++) if (ends[k].yy - ends[k - 1].yy < 10) ends[k].yy = ends[k - 1].yy + 10;
   const endLbl = ends.map((e) => `<text x="${W - R + 3}" y="${(e.yy + 3).toFixed(1)}" class="lbl ${e.c}">${e.t}</text>`).join('');
   const yrs = []; pts.forEach((m, k) => { if (m.m.endsWith('-01') && +m.m.slice(0, 4) % 2 === 0) yrs.push(`<text x="${x(k).toFixed(1)}" y="${H - 3}" class="lbl" text-anchor="middle">${m.m.slice(2, 4)}</text>`); });
   const top = last.v[iS != null && last.v[iS] > 0 ? iS : iF], hold = last.v[4];
-  const vs = top > 0 && hold > 0 ? `<div class="eqvs"><span>${iS != null && last.v[iS] > 0 ? '파이썬' : '원본'} <b>${money(top)}</b></span><span>SOXL 존버 <b>${money(hold)}</b></span><span class="x">존버의 <b>${top / hold >= 10 ? Math.round(top / hold).toLocaleString() : (top / hold).toFixed(1)}배</b></span></div>` : '';
+  const vs = top > 0 && hold > 0 ? `<div class="eqvs"><span>${pyOnly || (iS != null && last.v[iS] > 0) ? '파이썬' : '원본'} <b>${money(top)}</b></span><span>SOXL 존버 <b>${money(hold)}</b></span><span class="x">존버의 <b>${top / hold >= 10 ? Math.round(top / hold).toLocaleString() : (top / hold).toFixed(1)}배</b></span></div>` : '';
   const tog = `<div class="eqtog"><button class="${lin ? '' : 'on'}" data-act="eq-log">로그</button><button class="${lin ? 'on' : ''}" data-act="eq-lin">보통</button></div>`;
   return `${tog}<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="월말 자산 (${lin ? '보통' : '로그'} 눈금)">${grid.join('')}${yrs.join('')}
-    <path d="${path(4, yh)}" class="ln-hold"/><path d="${path(iF)}" class="ln-file"/>${iS != null ? `<path d="${path(iS)}" class="ln-set"/>` : ''}${endLbl}</svg>
-    <div class="lg"><span class="k-file"><i></i>원본</span><span class="k-set"><i></i>파이썬</span><span class="k-hold"><i></i>SOXL 존버${lin ? ' (따로 눈금)' : ''}</span><span class="dim">${lin ? '보통 눈금' : '로그 눈금'} · 시드 $10,000</span></div>${vs}`;
+    <path d="${path(4, yh)}" class="ln-hold"/><path d="${path(iF)}" class="${pyOnly ? 'ln-set' : 'ln-file'}"/>${iS != null ? `<path d="${path(iS)}" class="ln-set"/>` : ''}${endLbl}</svg>
+    <div class="lg">${pyOnly ? '' : '<span class="k-file"><i></i>원본</span>'}<span class="k-set"><i></i>파이썬</span><span class="k-hold"><i></i>SOXL 존버${lin ? ' (따로 눈금)' : ''}</span><span class="dim">${lin ? '보통 눈금' : '로그 눈금'} · 시드 $10,000</span></div>${vs}`;
 }
 // RC202: 백테스트 시작일 — 앱에서 입력 (대시보드 직접 수정 없음). 저장 = Apps Script가 '설정' 탭 한 칸에 씀, 서버가 2분 안에 다시 계산.
 let btPending = ls('soxl_bt_pending');
@@ -1943,7 +1946,7 @@ function btStartBox(st) {
   return `${esc(st.used)}${st.used === st.dflt ? ' <span class="dim tiny">(기본)</span>' : ''}
     <div class="btedit"><input type="date" id="btDate" min="${lo}" max="${hi}" value="${esc(btPending && btPending !== '-' ? btPending : btPending === '-' ? st.dflt : st.used)}">
     <button class="mini" data-act="bt-save">저장</button><button class="mini ghost" data-act="bt-reset">기본값</button></div>
-    <div class="dim tiny">기본값 = 원본 첫 매매일 · 휴장일을 고르면 그 뒤 첫 거래일로 저장</div>
+    <div class="dim tiny">${NOORIG() ? '기본값 = 2020-01-02' : '기본값 = 원본 첫 매매일'} · 휴장일을 고르면 그 뒤 첫 거래일로 저장</div>
     <div id="btWarn" class="btwarn" hidden></div>${wait}<div id="btMsg" class="dim tiny">${esc(/^앱에서 바꿀 수 있음/.test(st.note) ? '' : st.note)}</div>`;
 }
 async function btSave(date) {
@@ -2008,15 +2011,17 @@ function viewBt() {
   // v12.17i: 분할 배수 11회~ '파일 (빈칸)' vs '설정 1' = 둘 다 1배 → 차이 아님 (서버 RC203에서 바로잡음)
   const fake = (c) => /^배수 /.test(c.key) && /^\(?빈칸\)?$/.test(c.a.trim()) && /^1(\.0+)?$/.test(c.b.trim());
   b.changes = b.changes.filter((c) => !fake(c));
+  const no = NOORIG(); if (no) { b.tabErr = false; b.changes = []; }
   const n = b.changes.length;
   const hero = `<div class="card hero c-${b.tabErr ? 'warn' : 'ok'}">
-    <div class="state bt-st"><span class="dot"></span><span>${b.tabErr ? '설정 탭을 읽지 못해 원본 결과만' : n ? '파이썬 ' + n + '곳이 <span class="nw">원본<small>(구글시트)</small></span>과 다름' : '파이썬 = <span class="nw">원본<small>(구글시트)</small></span>'}</span></div>
+    <div class="state bt-st"><span class="dot"></span><span>${no ? '파이썬 백테스트 <small class="dim">(원본 비교 없음)</small>' : b.tabErr ? '설정 탭을 읽지 못해 원본 결과만' : n ? '파이썬 ' + n + '곳이 <span class="nw">원본<small>(구글시트)</small></span>과 다름' : '파이썬 = <span class="nw">원본<small>(구글시트)</small></span>'}</span></div>
     <div class="note2 mt8"><span>기간</span><b>${esc(b.period)} (${esc(b.years)})</b>${b.start ? `<span>시작일</span><b>${btStartBox(b.start)}</b>` : ''}<span>시드</span><b>${esc(String(b.seedNote || '$10,000').replace(/^가상\s*시드\s*/, ''))}</b><span>엔진</span><b>파이썬</b></div>
     ${b.changes.length ? `<div class="chips mt8">${b.changes.map((c) => chip('warn', `${c.kind} ${c.key} ${c.a}→${c.b}`)).join('')}</div>` : ''}
     <div class="when lg-when"><span>${esc(ago(b.updated))} · 설정 탭을 고치면 다음 게시 때 다시 계산</span><button class="mini${btLogOpen ? '' : ' ghost'}" data-act="bl-open">일자별 기록</button></div>${btLogOpen ? btLog() : ''}</div>`;
   const KP = ['최종 자산', '총수익률', '연평균 수익률', '최대 낙폭(MDD)', '매수 횟수', '올인 횟수', '올인 일수', '매도 횟수', '승률(매도 기준)', '매도당 평균 손익', '평균 보유일', '최장 보유일'];
   const SUB = { '올인 횟수': '(올인 횟수)', '올인 일수': '(올인 일수)' };   // v12.19l (RC257): 작은 글씨 괄호 두 줄 (서버가 안 주면 생략)
   const one = (kind, iF, iS) => {
+    if (no) iF = iS;   // v12.26c: 원본 열 없음 — 파이썬 값만 (표는 CSS로 한 칸)
     const v = (lab, i) => (b.kpi[lab] || [])[i] || '-';
     // v12.17s: 괄호 = 세후(양도세를 다음 해 5월 그 전략 계좌에서 냈다면). 값이 같으면 괄호 없음
     const tx = (lab, i) => { const t = b.kpiTax && (b.kpiTax[lab] || [])[i]; return t && t !== '-' ? t : ''; };
@@ -2048,10 +2053,10 @@ function viewBt() {
     const tile = (lab, short, cls) => { const sv = b.tabErr ? v(lab, iF) : v(lab, iS), fv = v(lab, iF);
       return `<div class="kpi ${cls || plCls(sv)}"><small>${esc(short)}</small><b>${esc(sv)}</b><i>${!b.tabErr && fv !== sv ? '원본 ' + esc(fv) : '&nbsp;'}</i></div>`; };
     const tiles = `<div class="kpis btk">${tile('최종 자산', '최종 자산', 'k-n')}${tile('연평균 수익률', '연평균')}${tile('최대 낙폭(MDD)', '최대 낙폭')}${tile('승률(매도 기준)', '승률', 'k-n')}</div>`;
-    return `<div class="sec">${esc(kind)}</div><div class="card">${tiles}<div class="chartbox">${eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
-      <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg"><div class="h">항목</div><div class="h v">원본</div><div class="h v">파이썬</div>${rows}</div>
-      ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg"><div class="h">연도</div><div class="h v">원본</div><div class="h v">파이썬</div>${pnl}</div>` : ''}
-      <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg"><div class="h">구분</div><div class="h v">원본</div><div class="h v">파이썬</div>${sl}</div></div>`;
+    return `<div class="sec">${esc(kind)}</div><div class="card">${tiles}<div class="chartbox">${no ? eqChart(b.mo, iS, null, true) : eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
+      <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg${no ? ' one' : ''}"><div class="h">항목</div><div class="h v">원본</div><div class="h v">파이썬</div>${rows}</div>
+      ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg${no ? ' one' : ''}"><div class="h">연도</div><div class="h v">원본</div><div class="h v">파이썬</div>${pnl}</div>` : ''}
+      <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg${no ? ' one' : ''}"><div class="h">구분</div><div class="h v">원본</div><div class="h v">파이썬</div>${sl}</div></div>`;
   };
   const hold = b.kpi['총수익률'] ? `<div class="dim small mt8">SOXL 존버(사서 들고만 있기): ${esc((b.kpi['최종 자산'] || [])[4] || '')} · 총 ${esc(b.kpi['총수익률'][4] || '-')} · 연 ${esc((b.kpi['연평균 수익률'] || [])[4] || '-')} · MDD ${esc((b.kpi['최대 낙폭(MDD)'] || [])[4] || '-')}</div>` : '';
   const foot = `<div class="dim tiny mt8">백테스트는 과거 일봉으로 시트 규칙을 그대로 돌린 결과입니다(번 돈을 다시 넣는 복리, LOC 체결 = 종가 기준, 수수료 포함). 자산이 커질수록 실제로는 체결가가 밀릴 수 있고, 예수금 부족·수동 매매는 반영되지 않습니다.</div>`;
