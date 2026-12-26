@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.26c';
+const APP_VER = 'v12.26d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -435,11 +435,11 @@ function viewHome() {
   const all = [...new Set([...Object.keys(s.accounts), ...(o ? o.orders.map((x) => x.acct) : []), ...(SETH ? SETH.acct.map((x) => x.code) : [])])].filter(Boolean);
   const owners = OWN_ORDER.filter((k) => all.some((a) => OWN(a) === k)).concat([...new Set(all.map((a) => OWN(a)))].filter((k) => !OWN_ORDER.includes(k)).sort());
   { const A0 = parseAcct(data.tabs['계좌현황']), lv = (k) => !!(A0 && A0.accts.some((x) => OWN(x.code) === k && x.real));
-    owners.sort((x, y) => (lv(y) ? 1 : 0) - (lv(x) ? 1 : 0)); }   // v12.25t: 실계좌가 있는 소유자 먼저
+    ownerSeqSort(owners); owners.sort((x, y) => (lv(y) ? 1 : 0) - (lv(x) ? 1 : 0)); }   // v12.26d: 실계좌 소유자 먼저, 그다음 계좌목록 순서
   if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
   const ko = { IBS3: 0, TAIL: 1 };
   const setIx = (c) => { const i = SETH ? SETH.acct.findIndex((z) => String(z.code).slice(0, 6) === String(c).slice(0, 6)) : -1; return i < 0 ? 99 : i; };   // v12.25n: '설정' 탭 순서(등록 순)
-  const names = all.filter((a) => OWN(a) === ownerTab).sort((x, y) => (setIx(x) - setIx(y)) || String(x).localeCompare(String(y)));
+  const names = all.filter((a) => OWN(a) === ownerTab).sort((x, y) => (acctIx(x) - acctIx(y)) || (setIx(x) - setIx(y)) || String(x).localeCompare(String(y)));
   const otabs = owners.length > 1 ? `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}</button>`).join('')}</div>` : '';
   const ordsOf = (a) => o ? o.orders.filter((x) => String(x.acct).slice(0, 6) === String(a).slice(0, 6)) : [];
   // 2. 할 일 (있을 때만) — 이체(지금 잔액 기준 여유 회차·예상 부족) + 단계·계좌 주의/차단 이유
@@ -888,11 +888,12 @@ function viewAccounts() {
   const seen = new Set(a.accts.map((x) => OWN(x.code)));   // v12.25t: 계좌가 있는 소유자만 (총현황의 옛 소유자 이름은 탭으로 안 만듦)
   const owners = OWN_ORDER.filter((k) => seen.has(k)).concat([...seen].filter((k) => !OWN_ORDER.includes(k)).sort());
   const live = (k) => a.accts.some((x) => OWN(x.code) === k && x.real);
-  owners.sort((x, y) => (live(y) ? 1 : 0) - (live(x) ? 1 : 0));   // v12.25t: 실계좌가 있는 소유자 먼저
+  ownerSeqSort(owners); owners.sort((x, y) => (live(y) ? 1 : 0) - (live(x) ? 1 : 0));   // v12.26d: 실계좌 소유자 먼저, 그다음 계좌목록 순서
   if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
   const otabs = `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
   const pick = (x) => ownerTab === '전체' || OWN(x.code) === ownerTab;
-  const real = a.accts.filter((x) => x.real && pick(x)), sim = a.accts.filter((x) => !x.real && pick(x));
+  const ixs = (L0) => L0.sort((x, y) => acctIx(x.code) - acctIx(y.code));   // v12.26d: 카드도 계좌목록 순서
+  const real = ixs(a.accts.filter((x) => x.real && pick(x))), sim = ixs(a.accts.filter((x) => !x.real && pick(x)));
   const L = parseLive(data.tabs['현재']), S = L && L.sess;
   const liveNow = !!(S && ['프리장', '정규장'].includes(S.phase));
   const newDay = !!(S && S.day && S.day !== a.day && ['프리장', '정규장', '애프터장'].includes(S.phase));   // RC220: 프리장부터 새 거래일
@@ -1618,7 +1619,16 @@ async function lockKeys(pubB64, kid, appKey, secret) {
   const wk = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, pub, await crypto.subtle.exportKey('raw', aes));
   return ['v1', kid, b64(wk), b64(iv), b64(ct)].join('.');
 }
-let acctReqs = JSON.parse(ls('soxl_acct_reqs') || '{}');   // {ref: {id, act, at}} — 서버 결과가 보이면 지움
+let acctReqs = JSON.parse(ls('soxl_acct_reqs') || '{}');
+// v12.26d (운용자 12-26 14:15): 계좌 탭·오늘 탭의 소유자 순서와 카드 순서 = 설정 > 계좌목록 순서
+function acctListOrder() { const st = parseSet(data.tabs['설정']); return st ? st.acct.slice().sort(byCode((a) => a.code)).map((a) => String(a.code)) : []; }
+function acctIx(code) { const ord = acctListOrder(); const i = ord.findIndex((id) => id === String(code) || ROWIS({ id }, code)); return i < 0 ? 1e9 : i; }
+function ownerSeqSort(owners) {   // 계좌목록에서 먼저 나오는 소유자부터
+  const ord = acctListOrder(); if (!ord.length) return false;
+  const seq = []; ord.forEach((c) => { const o = OWN(c); if (!seq.includes(o)) seq.push(o); });
+  owners.sort((x, y) => (seq.indexOf(x) + 1 || 99) - (seq.indexOf(y) + 1 || 99) || x.localeCompare(y));
+  return true;
+}   // {ref: {id, act, at}} — 서버 결과가 보이면 지움
 function acctPend(ref, id, act) { acctReqs[ref] = { id, act, at: Date.now() }; ls('soxl_acct_reqs', JSON.stringify(acctReqs)); }
 function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 한 줄 (● 켜짐 · 이름 · 실전/모의 · 전략 · 시작일 · 시작 시드 · ›)
   const R = parseAcctRes(data.tabs['계좌결과']) || { status: {}, made: {}, res: [] };
