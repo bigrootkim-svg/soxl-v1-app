@@ -717,12 +717,14 @@ dialog.acctdlg{width:min(94vw,560px);max-height:90vh;overflow:auto}
 .safe{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--lockbg);color:#c4b5fd;font-size:12.5px;line-height:1.55}
 .row .ghost2{color:var(--warn);border-color:rgba(251,191,36,.4)}
 /* v12.25c: 계좌목록 한 줄 */
-.acc1{display:grid;grid-template-columns:7px minmax(0,1fr) 44px 34px 34px 46px 62px;gap:6px;align-items:center;padding:10px 0;border-top:1px solid rgba(36,48,82,.6);cursor:pointer;font-size:13.5px;white-space:nowrap}
+.acc1{display:grid;grid-template-columns:7px minmax(0,1fr) 30px 34px 50px 46px 62px;gap:6px;align-items:center;padding:10px 0;border-top:1px solid rgba(36,48,82,.6);cursor:pointer;font-size:13.5px;white-space:nowrap}
 .acc1.hd{cursor:default;border-top:none;padding:0 0 4px;font-size:11px;color:var(--dim)}
 .acc1.hd + .acc1{border-top:1px solid rgba(36,48,82,.6)}
 .acc1 .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .acc1 .nm small{font-weight:500;color:var(--dim);font-size:11px;margin-left:5px}
 .acc1 .kd{color:var(--muted);font-size:12.5px}
+.acc1 .kd .spn{font-style:normal;margin-left:1px;opacity:.75}.acc1 .kd .spn:before{content:"·"}
+@media (max-width:679px){.acc1 .kd{font-size:12px;letter-spacing:-.2px}}
 .acc1 .dt{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
 .acc1 .sd{text-align:right;font-variant-numeric:tabular-nums}
 .acc1 .go{color:var(--accent);text-align:right}
