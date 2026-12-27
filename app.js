@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.28d';
+const APP_VER = 'v12.28e';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -164,9 +164,7 @@ function acctLog(code) {
   if (/이전 회차/.test(String(h.st || ''))) {   // v12.19e(RC234): 새로 시작 뒤 첫 매수 전 = 마지막 실제 회차(운용일지)
     // v12.28b (운용자 12-28 02:13 "일자별 기록을 전략분만 표시"): 수동·다른 시스템 체결 줄은 빼고 전략(V1) 주문만
     const rl = list.filter((e) => !/수동/.test(String(e.note || ''))).map((e) => Object.assign({}, e, { note: '' }));
-    const nMan = list.length - rl.length;
-    const manTxt = nMan ? ' · 수동 ' + nMan + '건은 뺌' : '';
-    if (!rl.length) return `<div class="lg-box"><div class="dim small">이전 회차에 전략 주문 체결이 없어요${manTxt}</div><div class="tiny dim">새 회차 첫 매수부터 파이썬 장부로 나와요</div></div>`;
+    if (!rl.length) return `<div class="lg-box"><div class="dim small">이전 회차에 전략 주문 체결이 없어요</div><div class="tiny dim">새 회차 첫 매수부터 파이썬 장부로 나와요</div></div>`;
     // 손익·매수 금액도 전략 줄만으로 (서버 기록은 그대로 — 앱에서 보여 줄 때만 뺌)
     const cost = rl.filter((e) => e.side === '매수').reduce((t, e) => t + (num(e.qty) || 0) * (num(e.px) || 0), 0);
     const spn = rl.filter((e) => e.side !== '매수' && num(e.pnl) != null).reduce((t, e) => t + num(e.pnl), 0);
@@ -174,7 +172,7 @@ function acctLog(code) {
     const spct = cost > 0 ? Math.round(spn / cost * 1000) / 10 : null;
     return `<div class="lg-box"><div class="dim small">${esc(MD(rl[0].d))} ~ ${esc(MD(rl[rl.length - 1].d))} · <b>이전 회차</b> (새로 시작 전 마지막 회차) · 매수 금액 $${N0(cost)}</div>${logRows(rl)}
     ${hasPn ? `<div class="dim small mt8">회차 실현손익 <b class="${spn >= 0 ? 'pl-up' : 'pl-dn'}">${spn >= 0 ? '+' : '-'}$${N0(Math.abs(spn))}${spct != null ? ` (${spn >= 0 ? '+' : ''}${spct}%)` : ''}</b></div>` : ''}
-    <div class="tiny dim">전략 주문 체결만 (운용일지)${manTxt} · 새 회차 첫 매수부터는 파이썬 장부로 바뀜</div></div>`;
+    </div>`;   // v12.28e (운용자 12-28 02:41): 아래 안내 줄('전략 주문 체결만 · 수동 n건은 뺌 …') 없앰, 회차 실현손익은 그대로
   }
   // v12.28d (운용자 12-28 02:25 "일자별 기록은 V1 해당 부분만 표시"): 파이썬 장부 화면에서도 수동 체결 때문에 붙은 ⚠ 줄은 숨김 (서버 기록은 그대로)
   list.forEach((e) => { if (/수동/.test(String(e.note || ''))) e.note = ''; });
