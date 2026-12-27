@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.27e';
+const APP_VER = 'v12.28a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -404,6 +404,8 @@ function dayFlow(S) {   // 프리장 → 정규장 → 사전점검 → LOC 주�
 }
 setInterval(() => { const el = document.getElementById('dayflow'); if (el && FLOW_S) el.innerHTML = flowInner(FLOW_S); }, 30000);
 // v12.26c (preview): 원본을 쓰지 않는 설치 — 서버가 '요약'에 ['원본 사용', '안 함']을 쓰면 원본 관련 표시를 모두 숨김
+// v12.28a (서버 RC318): 원본 대조를 끈 설치 — '요약'에 ['원본 대조', '안 함'] → 사후 대조·원본 대조 문구만 숨김 (백테스트의 원본 열은 그대로)
+function NOCMP() { const t = data && data.tabs && data.tabs['요약']; return !!(t && t.some((r) => r && r[0] === '원본 대조' && /안 함/.test(String(r[1] || '')))); }
 function NOORIG() { const t = data && data.tabs && data.tabs['요약']; return !!(t && t.some((r) => r && r[0] === '원본 사용' && /안 함/.test(String(r[1] || '')))); }
 function viewHome() {
   const s = parseSummary(data.tabs['요약']); const p = parsePy(data.tabs['파이썬대조']); const o = parseOrders(data.tabs['주문']);
@@ -413,7 +415,7 @@ function viewHome() {
   const L = parseLive(data.tabs['현재']); const S = L && L.sess;
   const problems = s.stages.filter((x) => x.kind === 'bad' || x.kind === 'warn');
   const streak = s.streak != null ? s.streak : (p ? (+p.streak || 0) : 0), target = s.target || 28;
-  const syncTxt = NOORIG() ? `주문 계산 <b class="t-ok">파이썬 단독</b>` : s.ph ? `원본 사후 대조 <b class="t-ok">${esc(s.phStreak)}일째 일치</b>` : `파이썬 전환까지 <b>${esc(streak)} / ${esc(target)}일</b>`;
+  const syncTxt = NOORIG() || NOCMP() ? `주문 계산 <b class="t-ok">파이썬 단독</b>` : s.ph ? `원본 사후 대조 <b class="t-ok">${esc(s.phStreak)}일째 일치</b>` : `파이썬 전환까지 <b>${esc(streak)} / ${esc(target)}일</b>`;
   const prog = s.phases.length ? `<div class="prog">${s.phases.map((x) => `<div class="seg s-${x.kind}"><i></i><span>${esc(x.label)}</span><small>${esc(x.word)}</small></div>`).join('')}</div>` : '';
   const sc = sessionCard(L, s.day);
   const newDay = !!sc.newDay;
@@ -1583,7 +1585,7 @@ function viewSet(part) {
     <tr><td class="rl">IBS3</td>${multRows.map((m) => multCell('IBS3', m, m.ib, 0)).join('')}</tr><tr><td class="rl">TAIL</td>${multRows.map((m) => multCell('TAIL', m, m.ta, 0)).join('')}</tr></table></div></div>` : '';
   const etcC = etc.length ? `<div class="sec">⑤ 기타</div><div class="card">${table(etc)}</div>` : '';
   const roles = `<div class="sec">운용 구조</div><div class="card roles4">
-    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송</span>${NOORIG() ? '' : '<span class="dim tiny">06:10 원본과 사후 대조</span>'}</div>
+    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송</span>${NOORIG() || NOCMP() ? '' : '<span class="dim tiny">06:10 원본과 사후 대조</span>'}</div>
     <div><span class="dim tiny">알림·조작</span><b>텔레그램</b><span class="dim tiny">경보 + 하루 두 줄 요약 (소리 없이)</span></div>
     <div><span class="dim tiny">상세 보기</span><b>앱 · 대시보드</b><span class="dim tiny">장마감 직후 · 10:17쯤 갱신</span></div>
     <div><span class="dim tiny">수수료</span><b>${esc(feeText(fee))}</b></div></div>`;
