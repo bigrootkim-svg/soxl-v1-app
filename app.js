@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.27c';
+const APP_VER = 'v12.27d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1612,13 +1612,22 @@ const ACCT_RES_KO = { RC297_REGISTERED_SIM: '등록 완료 · 모의로 시작',
   RC297_TOKEN_FAILED: '앱키로 토큰을 못 받음 — 앱키·시크릿 확인', RC297_LIVE_NEEDS_SHEET_INDEPENDENCE: '앱에서 만든 계좌는 아직 모의만 (원본 시트 없이 주문하는 단계 뒤 실전)',
   RC297_TOO_MANY_ACCOUNTS: '계좌는 최대 10개', RC297_CIPHER_OLD_KEY: '서버 공개키가 바뀜 — 앱을 새로 고친 뒤 다시', RC297_CRYPTO_LIBRARY_MISSING: '서버 암호 모듈 없음 — 서버 설치 다시' };
 function parseAcctRes(rows) {     // '계좌결과' 탭: 1행 [계좌결과, 공개키, 키ID, 시각], '상태' 줄, 결과 줄
-  if (!rows || !rows.length || rows[0][0] !== '계좌결과') return null;
-  const o = { pub: rows[0][1], kid: rows[0][2], at: rows[0][3], status: {}, made: {}, res: [] };
-  rows.slice(2).forEach((r) => {
+  // v12.27d: 탭이 비었거나 상태 줄이 없으면(12-27 실제로 빈 채 발견 → 전부 모의로 보임) 마지막으로 알던 상태를 씀
+  const ok = rows && rows.length && rows[0][0] === '계좌결과';
+  const o = { pub: ok ? rows[0][1] : '', kid: ok ? rows[0][2] : '', at: ok ? rows[0][3] : '', status: {}, made: {}, res: [] };
+  if (ok) rows.slice(2).forEach((r) => {
     if (r[0] === '상태') { o.status[r[1]] = r[2]; if (r[3]) o.made[r[1]] = true; }
     else if (r[0]) o.res.push({ ref: r[0], act: r[1], id: r[2], code: r[3], note: r[4], when: r[5] });
   });
-  return o;
+  if (Object.keys(o.status).length) {
+    try { localStorage.setItem('soxl.acctst', JSON.stringify({ status: o.status, made: o.made })); } catch (e) {}
+    return o;
+  }
+  try {
+    const k = JSON.parse(localStorage.getItem('soxl.acctst') || 'null');
+    if (k && k.status && Object.keys(k.status).length) { o.status = k.status; o.made = k.made || {}; o.kept = true; return o; }
+  } catch (e) {}
+  return ok ? o : null;
 }
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 async function lockKeys(pubB64, kid, appKey, secret) {
