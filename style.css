@@ -98,6 +98,9 @@ details.more summary::-webkit-details-marker{display:none}
 .tabbar button+button::before{content:'';position:absolute;left:-3px;top:18%;bottom:18%;width:1px;background:rgba(148,163,184,.28)}
 .tabbar button.on{background:var(--accent);color:#0b1020;font-weight:700}
 .tabbar button.on span{color:#0b1020}
+/* v12.27b: 탭 가로 줄임 — 휴대폰 80% 가운데 떠 있는 모양, 넓은 화면 420px (운용자 12-27 '줄임 1') */
+.tabbar{left:50%;right:auto;transform:translateX(-50%);width:80%;bottom:calc(8px + var(--safe-b));border:1px solid var(--line);border-radius:18px;padding:5px}
+body{padding-bottom:calc(84px + var(--safe-b))}
 
 /* misc */
 .skeleton{height:120px;border-radius:var(--r);margin-top:12px;background:linear-gradient(90deg,var(--card) 0%,var(--card2) 50%,var(--card) 100%);background-size:200% 100%;animation:sh 1.2s infinite}
@@ -127,7 +130,7 @@ input:focus{outline:2px solid var(--accent);outline-offset:0}
   .acct-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .acct-grid .card{margin-top:0}
   .kpis{grid-template-columns:repeat(4,1fr)}
-  .tabbar{left:50%;right:auto;transform:translateX(-50%);width:min(600px,78vw);bottom:calc(10px + var(--safe-b));border:1px solid var(--line);border-radius:20px;padding:6px}
+  .tabbar{left:50%;right:auto;transform:translateX(-50%);width:min(420px,60vw);bottom:calc(10px + var(--safe-b));border:1px solid var(--line);border-radius:20px;padding:6px}
   body{padding-bottom:calc(90px + var(--safe-b))}
 }
 .c-ok{--c:var(--ok)}.c-bad{--c:var(--bad)}.c-warn{--c:var(--warn)}.c-lock{--c:var(--lock)}.c-skip{--c:var(--skip)}
