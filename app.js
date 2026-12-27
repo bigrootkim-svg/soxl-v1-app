@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.28c';
+const APP_VER = 'v12.28d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -176,6 +176,8 @@ function acctLog(code) {
     ${hasPn ? `<div class="dim small mt8">회차 실현손익 <b class="${spn >= 0 ? 'pl-up' : 'pl-dn'}">${spn >= 0 ? '+' : '-'}$${N0(Math.abs(spn))}${spct != null ? ` (${spn >= 0 ? '+' : ''}${spct}%)` : ''}</b></div>` : ''}
     <div class="tiny dim">전략 주문 체결만 (운용일지)${manTxt} · 새 회차 첫 매수부터는 파이썬 장부로 바뀜</div></div>`;
   }
+  // v12.28d (운용자 12-28 02:25 "일자별 기록은 V1 해당 부분만 표시"): 파이썬 장부 화면에서도 수동 체결 때문에 붙은 ⚠ 줄은 숨김 (서버 기록은 그대로)
+  list.forEach((e) => { if (/수동/.test(String(e.note || ''))) e.note = ''; });
   return `<div class="lg-box"><div class="dim small">${esc(MD(h.from))} ~ ${esc(MD(h.to))} 회차 · 시작 시드 $${N0(h.seed)} · ${esc(h.st || '')}</div>${logRows(list)}
     ${pn != null ? `<div class="dim small mt8">회차 손익 <b class="${pn >= 0 ? 'pl-up' : 'pl-dn'}">${pn >= 0 ? '+' : '-'}$${N0(Math.abs(pn))} (${pn >= 0 ? '+' : ''}${esc(h.pct)}%)</b>${list.some((e) => e.note && e.note !== '새 시드') ? ` · 실제와 다른 날 ${list.filter((e) => e.note && e.note !== '새 시드').length}` : ''}</div>` : ''}
     <div class="tiny dim">파이썬 엔진 장부 · ⚠ = 실제 체결(운용일지)과 다른 날</div></div>`;
