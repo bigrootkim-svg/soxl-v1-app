@@ -772,3 +772,5 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 /* v12.26c: 원본 없는 설치 — 백테스트 표 한 칸(파이썬) */
 .sg.one{grid-template-columns:minmax(0,1fr) auto}.sg.one>div:nth-child(3n+2){display:none}
 .bt .cols.eq .sg.one{grid-template-columns:minmax(0,1fr) 130px}
+
+.sec .spn2{font-weight:500;color:var(--dim);margin-left:2px}   /* v12.29c: 백테스트 분할수 */

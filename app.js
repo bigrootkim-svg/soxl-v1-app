@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.29b';
+const APP_VER = 'v12.29c';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2007,6 +2007,8 @@ function eqChart(mo, iF, iS, pyOnly) {
     <div class="lg">${pyOnly ? '' : '<span class="k-file"><i></i>백테스트</span>'}<span class="k-set"><i></i>파이썬</span><span class="k-hold"><i></i>SOXL 존버${lin ? ' (따로 눈금)' : ''}</span><span class="dim">${lin ? '보통 눈금' : '로그 눈금'} · 시드 $10,000</span></div>${vs}`;
 }
 // RC202: 백테스트 시작일 — 앱에서 입력 (대시보드 직접 수정 없음). 저장 = Apps Script가 '설정' 탭 한 칸에 씀, 서버가 2분 안에 다시 계산.
+// v12.29c: 백테스트 전략 이름 옆 분할수 = '설정' 탭 ② 전략 조건 '분할수'(AC3, 전략 기본값 — 백테스트가 쓰는 값)
+function btSplit(kind) { const st = parseSet(data.tabs['설정']); const it = st && st.items.find((x) => x.label === '분할수'); const v = it ? Number(kind === 'IBS3' ? it.ib : it.ta) : NaN; return isFinite(v) && v > 0 ? String(v) : ''; }
 let btPending = ls('soxl_bt_pending');
 // v12.24k: 수수료는 계좌 비율이 아니라 하나 — '0.00%' (IBS3·TAIL 값이 다를 때만 둘 다)
 function feeText(fee) {
@@ -2133,7 +2135,7 @@ function viewBt() {
     const tile = (lab, short, cls) => { const sv = b.tabErr ? v(lab, iF) : v(lab, iS), fv = v(lab, iF);
       return `<div class="kpi ${cls || plCls(sv)}"><small>${esc(short)}</small><b>${esc(sv)}</b><i>${!b.tabErr && fv !== sv ? '백테스트 ' + esc(fv) : '&nbsp;'}</i></div>`; };
     const tiles = `<div class="kpis btk">${tile('최종 자산', '최종 자산', 'k-n')}${tile('연평균 수익률', '연평균')}${tile('최대 낙폭(MDD)', '최대 낙폭')}${tile('승률(매도 기준)', '승률', 'k-n')}</div>`;
-    return `<div class="sec">${esc(kind)}</div><div class="card">${tiles}<div class="chartbox">${no ? eqChart(b.mo, iS, null, true) : eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
+    return `<div class="sec"><span>${esc(kind)}${btSplit(kind) ? ` <span class="spn2">· 분할 ${esc(btSplit(kind))}회</span>` : ''}</span></div><div class="card">${tiles}<div class="chartbox">${no ? eqChart(b.mo, iS, null, true) : eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
       <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg${no ? ' one' : ''}"><div class="h">항목</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${rows}</div>
       ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg${no ? ' one' : ''}"><div class="h">연도</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${pnl}</div>` : ''}
       <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg${no ? ' one' : ''}"><div class="h">구분</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${sl}</div></div>`;
