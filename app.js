@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.29c';
+const APP_VER = 'v12.29d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1951,6 +1951,7 @@ function parseBt(rows) {
   rows.slice(1).forEach((r) => {
     if (r[0] === '기간') { o.period = r[1]; o.years = r[2]; o.seedNote = String(r[4] || '').replace(/\s*\(실제 계좌 금액 아님\)/, ''); }
     if (r[0] === '설정 탭' || r[0] === '파이썬 설정') o.tabErr = r[1];
+    if (r[0] === '분할수') o.split = { IBS3: String(r[1] || ''), TAIL: String(r[2] || ''), lIBS3: String(r[3] || ''), lTAIL: String(r[4] || ''), note: r[5] || '' };   // RC328
     if (r[0] === '시작일') o.start = { used: r[1], dflt: r[2], note: r[3] || '', min: r[4] || '', max: r[5] || '' };
     if (r[0] === '설정 탭과 파일이 다른 조건' || /^파이썬과 (구글시트(\(백테스트\))?가|원본이|백테스트가) 다른 조건$/.test(r[0])) o.nChanged = r[1];
     if (r[0] === '' && (r[1] === 'IBS3' || r[1] === 'TAIL') && r[2]) o.changes.push({ kind: r[1], key: r[2], a: String(r[3] || '').replace(/^(파일|원본|백테스트|구글시트(\(백테스트\))?) /, ''), b: String(r[4] || '').replace(/^(설정|파이썬) /, '') });
@@ -2009,6 +2010,36 @@ function eqChart(mo, iF, iS, pyOnly) {
 // RC202: 백테스트 시작일 — 앱에서 입력 (대시보드 직접 수정 없음). 저장 = Apps Script가 '설정' 탭 한 칸에 씀, 서버가 2분 안에 다시 계산.
 // v12.29c: 백테스트 전략 이름 옆 분할수 = '설정' 탭 ② 전략 조건 '분할수'(AC3, 전략 기본값 — 백테스트가 쓰는 값)
 function btSplit(kind) { const st = parseSet(data.tabs['설정']); const it = st && st.items.find((x) => x.label === '분할수'); const v = it ? Number(kind === 'IBS3' ? it.ib : it.ta) : NaN; return isFinite(v) && v > 0 ? String(v) : ''; }
+// v12.29d (RC328): 백테스트 전용 분할수 — 전략 이름 옆 버튼. '설정' 탭 '백테스트 분할수' 줄에만 저장, 실전 주문·대조와 무관.
+const BTS_CHOICES = { IBS3: [9, 10, 12], TAIL: [8, 9, 10] };
+const btsErr = {};
+let btsPend = {}; try { btsPend = JSON.parse(ls('soxl_bts_pend') || '{}') || {}; } catch (e) { btsPend = {}; }
+function btSplitHead(b, kind) {
+  const sp = b.split, live = sp ? (sp['l' + kind] || btSplit(kind)) : btSplit(kind), used = sp ? (sp[kind] || live) : live;
+  const name = `<span>${esc(kind)}</span>`;
+  if (!sp) return `<span>${esc(kind)}${live ? ` <span class="spn2">· 분할 ${esc(live)}회</span>` : ''}</span>`;   // 서버 RC328 전
+  const pend = btsPend[kind];
+  if (pend && (Date.now() - pend.at > 30 * 60e3 || pend.v === used)) { delete btsPend[kind]; ls('soxl_bts_pend', JSON.stringify(btsPend)); }
+  const p = btsPend[kind], sel = p ? p.v : used;
+  const btns = BTS_CHOICES[kind].map((n) => `<button class="btsb${String(n) === String(sel) ? ' on' : ''}${String(n) === String(live) ? ' live' : ''}" data-act="bts" data-k="${kind}" data-n="${n}">${n}</button>`).join('');
+  const tag = btsErr[kind] ? `<span class="tag warn">${esc(btsErr[kind])}</span>` : p ? `<span class="tag ref">저장됨 · 다시 계산 중 (2분 안팎)</span>` : used !== live ? `<span class="tag warn">시험 · 실전 ${esc(live)}회</span>` : '';
+  return `<span class="bts-h">${name}<span class="spn2">분할</span><span class="btsg">${btns}</span><span class="spn2">회</span>${tag}</span>`;
+}
+async function btsSave(kind, n) {
+  const url = ls(LS.url), key = ls(LS.key);
+  if (!url || !key) { openSetup(); return; }
+  const live = String(btSplit(kind) || ''), b = parseBt(data.tabs['백테스트']) || {}, lv = b.split ? (b.split['l' + kind] || live) : live;
+  const value = String(n) === String(lv) ? '' : String(n);   // 실전 값 고르면 칸 비움 = 실전 값
+  delete btsErr[kind]; btsPend[kind] = { v: String(n), at: Date.now() }; ls('soxl_bts_pend', JSON.stringify(btsPend)); render();
+  try {
+    const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: key, op: 'set_bt_split', kind, value }) });
+    const j = await r.json();
+    if (!j.ok) { delete btsPend[kind]; ls('soxl_bts_pend', JSON.stringify(btsPend)); render();
+      btsErr[kind] = ({ OP: 'Apps Script 새 버전 배포가 필요해요', KIND: '전략 이름 오류', VALUE: '고를 수 없는 분할수', NO_ROW: "대시보드에 '백테스트 시작일' 줄이 없어요", KEY: '비밀키가 맞지 않습니다' }[j.error] || ('저장 못 함 (' + (j.error || '?') + ')')); render(); }
+  } catch (e) { delete btsPend[kind]; ls('soxl_bts_pend', JSON.stringify(btsPend)); btsErr[kind] = '연결이 안 됩니다 — 잠시 뒤 다시'; render(); }
+}
+document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-act="bts"]'); if (b) btsSave(b.dataset.k, b.dataset.n); });
 let btPending = ls('soxl_bt_pending');
 // v12.24k: 수수료는 계좌 비율이 아니라 하나 — '0.00%' (IBS3·TAIL 값이 다를 때만 둘 다)
 function feeText(fee) {
@@ -2135,7 +2166,7 @@ function viewBt() {
     const tile = (lab, short, cls) => { const sv = b.tabErr ? v(lab, iF) : v(lab, iS), fv = v(lab, iF);
       return `<div class="kpi ${cls || plCls(sv)}"><small>${esc(short)}</small><b>${esc(sv)}</b><i>${!b.tabErr && fv !== sv ? '백테스트 ' + esc(fv) : '&nbsp;'}</i></div>`; };
     const tiles = `<div class="kpis btk">${tile('최종 자산', '최종 자산', 'k-n')}${tile('연평균 수익률', '연평균')}${tile('최대 낙폭(MDD)', '최대 낙폭')}${tile('승률(매도 기준)', '승률', 'k-n')}</div>`;
-    return `<div class="sec"><span>${esc(kind)}${btSplit(kind) ? ` <span class="spn2">· 분할 ${esc(btSplit(kind))}회</span>` : ''}</span></div><div class="card">${tiles}<div class="chartbox">${no ? eqChart(b.mo, iS, null, true) : eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
+    return `<div class="sec bts-sec">${btSplitHead(b, kind)}</div><div class="card">${tiles}<div class="chartbox">${no ? eqChart(b.mo, iS, null, true) : eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
       <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg${no ? ' one' : ''}"><div class="h">항목</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${rows}</div>
       ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg${no ? ' one' : ''}"><div class="h">연도</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${pnl}</div>` : ''}
       <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg${no ? ' one' : ''}"><div class="h">구분</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${sl}</div></div>`;

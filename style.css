@@ -774,3 +774,12 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .bt .cols.eq .sg.one{grid-template-columns:minmax(0,1fr) 130px}
 
 .sec .spn2{font-weight:500;color:var(--dim);margin-left:2px}   /* v12.29c: 백테스트 분할수 */
+/* v12.29d (RC328): 백테스트 분할수 버튼 */
+.tag.warn{background:rgba(251,191,36,.14);color:var(--warn,#fbbf24)}
+.bts-sec{justify-content:flex-start}
+.bts-h{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.btsg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.btsb{background:transparent;border:0;color:var(--muted);font:inherit;font-size:12px;font-weight:600;padding:3px 9px;cursor:pointer;min-width:30px}
+.btsb+.btsb{border-left:1px solid var(--line)}
+.btsb.live{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--dim)}
+.btsb.on{background:var(--accent,#60a5fa);color:#0b1020}
