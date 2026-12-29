@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.29a';
+const APP_VER = 'v12.29b';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1676,7 +1676,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
     const tag = stt === '실전' ? '<span class="tag live">실전</span>' : '<span class="tag">모의</span>';
     const pend = Object.values(acctReqs).some((q) => q.id === id) ? '<span class="tag ref">처리 중</span>' : '';
     const sd = seed(a);
-    return `<div class="acc1" data-act="ac-edit" data-id="${esc(id)}" title="ID ${esc(id)}"><span class="udot ${on ? 'on' : 'off'}"></span>
+    return `<div class="acc1${stt === '실전' ? '' : ' sim'}" data-act="ac-edit" data-id="${esc(id)}" title="ID ${esc(id)}"><span class="udot ${on ? 'on' : 'off'}"></span>
       <span class="nm2"><span class="nm">${esc(name)}</span><span class="aid">${esc(id)}</span></span><span class="aid2">${esc(id)}</span><span class="ow">${esc(OWN(id))}</span><span class="tg">${tag}${pend}</span>
       <span class="kd">${esc(a.kind || '?')}<i class="spn">${esc(String(splitOfAcct(id, a.kind) || ''))}</i></span><span class="dt">${esc(String(a.start || '-').slice(5) || '-')}${markOf ? markOf(a) : ''}</span>
       <span class="sd">${sd == null ? '–' : sd ? USD0(sd) : '$0'}</span></div>`;

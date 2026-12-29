@@ -721,6 +721,7 @@ dialog.acctdlg{width:min(94vw,560px);max-height:90vh;overflow:auto}
 .acc1.hd{cursor:default;border-top:none;padding:0 0 4px;font-size:11px;color:var(--dim)}
 .acc1.hd + .acc1{border-top:1px solid rgba(36,48,82,.6)}
 .acc1 .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.acc1.sim .nm{font-weight:500;color:var(--muted)}.acc1.sim .aid,.acc1.sim .aid2,.acc1.sim .ow,.acc1.sim .sd{color:var(--dim)}.acc1.sim .sd{font-weight:500}   /* v12.29b: 모의 계좌 이름은 연하게 */
 .acc1 .nm small{font-weight:500;color:var(--dim);font-size:11px;margin-left:5px}
 .acc1 .kd{color:var(--muted);font-size:12.5px}
 .acc1 .kd .spn{font-style:normal;margin-left:1px;opacity:.75}.acc1 .kd .spn:before{content:"·"}
