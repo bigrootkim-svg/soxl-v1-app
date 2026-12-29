@@ -806,8 +806,11 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .rz-r.rz-x.rz-n1{grid-template-columns:clamp(50px,13vw,110px) repeat(2,minmax(0,1fr)) minmax(0,.9fr)}
 .rz-r.rz-x.rz-n3{grid-template-columns:clamp(46px,12vw,100px) repeat(4,minmax(0,1fr)) minmax(0,.9fr)}
 .rz-r.rz-x.rz-n4{grid-template-columns:clamp(46px,12vw,100px) repeat(5,minmax(0,1fr)) minmax(0,.9fr)}
-.rz-r .rz-ext{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;border-left:1px dashed var(--line);padding-left:4px}
+.rz-r .rz-ext{color:#a78bfa;font-variant-numeric:tabular-nums;white-space:nowrap;border-left:1px dashed var(--line);padding-left:4px}
 .rz-r.rz-h .rz-ext{color:var(--dim)}
 .rz-r.rz-x{grid-template-columns:clamp(46px,12vw,110px) repeat(3,minmax(0,1fr)) minmax(0,.7fr)}
 .rz-r.rz-h.rz-x>span.rz-ext{padding-right:0}
 @media (max-width:420px){.rz-r.rz-x{font-size:clamp(10.5px,3vw,14px);gap:2px}}
+.extb.ext-a{border-color:rgba(167,139,250,.45)}
+.extb.ext-a .ext-h{color:#c4b5fd}
+.rz-r .rz-asn{display:block;font-size:10.5px;color:#a78bfa;line-height:1.2}

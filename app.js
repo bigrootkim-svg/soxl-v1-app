@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.30c';
+const APP_VER = 'v12.30d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -417,8 +417,14 @@ setInterval(() => { const el = document.getElementById('dayflow'); if (el && FLO
 function NOCMP() { const t = data && data.tabs && data.tabs['요약']; return !!(t && t.some((r) => r && r[0] === '원본 대조' && /안 함/.test(String(r[1] || '')))); }
 function NOORIG() { const t = data && data.tabs && data.tabs['요약']; return !!(t && t.some((r) => r && r[0] === '원본 사용' && /안 함/.test(String(r[1] || '')))); }
 // v12.30c (운용자 12-30 06:30~06:32): V1 외 매매(수동·다른 시스템) = V1 주문 아래 연한 묶음, 같은 수량 사고판 건 한 줄(왕복 손익)
+const EXTK = (y) => !!y && (y.kind === '수동' || y.kind === '암살자');   // RC331: V1 외 = 수동 + 암살자
 function extHtml(list) {
-  const f = (list || []).filter((y) => y && y.kind === '수동');
+  const all = (list || []).filter((y) => EXTK(y));
+  if (!all.length) return '';
+  const asn = all.filter((y) => y.kind === '암살자');   // v12.30d (운용자 12-30 07:25 "모두 암살자만"): 그 밖·나누기 전 수동은 표시 안 함
+  return extBlock(asn, '🗡 암살자', 'ext-a');
+}
+function extBlock(f, title, cls) {
   if (!f.length) return '';
   const fill = (y) => num(y.fqty) > 0;
   const buys = f.filter((y) => y.side === '매수' && fill(y)), sells = f.filter((y) => y.side === '매도' && fill(y));
@@ -428,7 +434,7 @@ function extHtml(list) {
     lines.push({ t: `${Q(b.fqty)} ${P(b.fpx)} → ${P(s.fpx)}`, r: `${pnl >= 0 ? '+' : '−'}$${Math.abs(pnl).toLocaleString('en-US', { maximumFractionDigits: 0 })}`, pnl }); });
   f.filter((y) => !used.has(y)).forEach((y) => lines.push({ t: `${y.side} ${Q(fill(y) ? y.fqty : y.qty)}${fill(y) ? ' @' + P(y.fpx) : ' @' + (P(y.px) || '-')}`, r: fill(y) ? (y.side === '매수' ? '보유 중' : '매도') : (y.st || '미체결') }));
   const tot = lines.filter((x) => x.pnl != null).reduce((a, x) => a + x.pnl, 0), hasPair = lines.some((x) => x.pnl != null);
-  return `<div class="extb"><div class="ext-h">✋ V1 외 매매 <span>${f.length}건${hasPair ? ` · 왕복 ${tot >= 0 ? '+' : '−'}$${Math.abs(tot).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : ''}</span></div>${lines.map((x) => `<div class="ext-l"><span>${esc(x.t)}</span><span>${esc(x.r)}</span></div>`).join('')}</div>`;
+  return `<div class="extb ${cls}"><div class="ext-h">${title} <span>${f.length}건${hasPair ? ` · 왕복 ${tot >= 0 ? '+' : '−'}$${Math.abs(tot).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : ''}</span></div>${lines.map((x) => `<div class="ext-l"><span>${esc(x.t)}</span><span>${esc(x.r)}</span></div>`).join('')}</div>`;
 }
 function viewHome() {
   const s = parseSummary(data.tabs['요약']); const p = parsePy(data.tabs['파이썬대조']); const o = parseOrders(data.tabs['주문']);
@@ -497,7 +503,7 @@ function viewHome() {
   const rc = rzOf();
   const t2 = `<div class="tile"><small>실현 손익 (V1 누적)</small><b class="${SGN(rc)}">${esc(money(rc))}</b><em>IBS3 ${esc(money(rzOf('IBS3')))} · TAIL ${esc(money(rzOf('TAIL')))}</em></div>`;
   const mineO = o ? o.orders.filter((x) => OWN(x.acct) === ow) : [];
-  const v1 = mineO.filter((x) => x.kind !== '수동'), man = mineO.filter((x) => x.kind === '수동');
+  const v1 = mineO.filter((x) => !EXTK(x)), man = mineO.filter((x) => EXTK(x));
   const v1f = v1.filter((x) => num(x.fqty) > 0).length, manf = man.filter((x) => num(x.fqty) > 0).length;
   const ownW = names.map((a) => (s.accounts[a] || []).map((r) => r.kind)).flat().filter((k) => k === 'bad' || k === 'warn');
   const t3 = `<div class="tile"><small>${newDay ? '지난 거래일' : '오늘'} ${esc(lastD)}</small><b>주문 ${v1.length} · 체결 ${v1f}</b><em>${ownW.length ? `<span class="t-${ownW.includes('bad') ? 'bad' : 'warn'}">${ownW.includes('bad') ? '차단' : '주의'} ${ownW.length}건</span> · ` : ''}${man.length ? `수동 ${manf}건 체결` : '수동 주문 없음'}</em></div>`;
@@ -519,7 +525,7 @@ function viewHome() {
       if (t) { if (num(String(t.bq).replace(/[^0-9.]/g, '')) > 0) ords.push({ side: '매수', qty: t.bq, px: t.bp, st: '모의', kind: '' });
         if (num(String(t.sq).replace(/[^0-9.]/g, '')) > 0) ords.push({ side: '매도', qty: t.sq, px: t.sp, st: '모의', kind: '' }); }
     }
-    const v1o = ords.filter((y) => y.kind !== '수동'), oth = ords.filter((y) => y.kind === '수동');
+    const v1o = ords.filter((y) => !EXTK(y)), oth = ords.filter((y) => EXTK(y));
     const ws = w === 'bad' || w === 'warn' ? chip(w) : (s.accounts[a] && s.accounts[a].length ? chip('ok', '정상') : '');
     const othTxt = oth.length ? `<div class="dim small pad">수동 ${oth.length}건${oth.some((y) => num(y.fqty) > 0) ? ' · ' + oth.map((y) => `${y.side} ${Q(y.qty)} ${num(y.fqty) > 0 ? '@' + P(y.fpx) : y.st}`).map(esc).join(', ') : ''}</div>` : '';
     const past = `${v1o.length ? v1o.map((y) => oline(y, y.st === '미체결' ? closeTxt : '')).join('') : '<div class="dim small pad">V1 주문 없음</div>'}`;   // v12.24m: '수동 n건' 줄 뺌
@@ -543,7 +549,7 @@ function viewHome() {
   const tl = st.length ? `<details class="card stg"><summary><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 단계` : '단계'}</b> · ${st.length}개 중 ${done}개 끝 · <span class="t-${worst}">${esc(LABEL[worst] || '')}${worst === 'warn' || worst === 'bad' ? ' ' + nw : ''}</span></span><span class="caret">▾</span></summary>
     <div class="dim tiny mt8">끝난 시각(한국) · 장마감 기준</div><ul class="tl">${st.map(li).join('')}</ul></details>` : '';
   // v12.25o (운용자 12-25 22:09 "오늘탭 계좌가 필요하나? 계좌탭과 중복"): 계좌 카드·소유자 버튼 뺌 → 주문 요약 한 줄(누르면 계좌 탭)
-  const allV1 = o ? o.orders.filter((x) => x.kind !== '수동') : [];
+  const allV1 = o ? o.orders.filter((x) => !EXTK(x)) : [];
   const nF = allV1.filter((x) => num(x.fqty) > 0).length, nSim = allV1.filter((x) => /모의/.test(String(x.st))).length, nU = allV1.length - nF - nSim;
   const acc = `<button class="card osum" data-act="go-acct"><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 주문` : '오늘 주문'}</b> · ${allV1.length ? `${allV1.length}건 · 체결 ${nF}건${nU ? ` · 미체결 ${nU}건` : ''}${nSim ? ` · 모의 ${nSim}건` : ''}` : '없음'}</span><span class="dim">계좌 탭 ›</span></button>`;
   if (newDay) {   // v12.30b: 프리장부터 '오늘' = 새 거래일 — 지난 거래일은 한 줄(누르면 주문·단계 펼침), 문제가 있었던 날만 색과 함께 맨 위
@@ -553,7 +559,7 @@ function viewHome() {
     const pk = pw.some((x) => x.k === 'bad') ? 'bad' : pw.length ? 'warn' : 'ok';
     const word = pk === 'bad' ? '차단 ' + pw.filter((x) => x.k === 'bad').length + '건' : pk === 'warn' ? '확인 ' + pw.length + '건' : '정상';
     const byAcct = {}; (o ? o.orders : []).forEach((x) => { (byAcct[x.acct] = byAcct[x.acct] || []).push(x); });
-    const ordHtml = Object.keys(byAcct).sort((x, y) => acctIx(x) - acctIx(y)).map((a) => { const v = byAcct[a].filter((y) => y.kind !== '수동');
+    const ordHtml = Object.keys(byAcct).sort((x, y) => acctIx(x) - acctIx(y)).map((a) => { const v = byAcct[a].filter((y) => !EXTK(y));
       return `<div class="pv-a"><b>${esc(NAME(a))}</b>${v.length ? v.map((y) => oline(y, y.st === '미체결' ? closeTxt : '')).join('') : '<div class="dim small pad">V1 주문 없음</div>'}${extHtml(byAcct[a])}</div>`; }).join('') || '<div class="dim small pad">V1 주문 없음</div>';
     const why = pw.length ? `<div class="pv-why">${pw.map((x) => `<div class="ti"><span class="chip s-${x.k}">${x.k === 'bad' ? '차단' : '확인'}</span><div><b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</div></div>`).join('')}</div>` : '';
     const prevC = `<details class="card pvday c-${pk}"${pk === 'ok' ? '' : ' open'}><summary><span><b>지난 거래일 ${esc(lastD)}</b> · <span class="t-${pk}">${esc(word)}</span> · 주문 ${allV1.length}건${allV1.length ? ` 체결 ${nF}` : ''}${nSim ? ` · 모의 ${nSim}` : ''}</span><span class="caret">▾</span></summary>
@@ -571,7 +577,7 @@ function viewOrders() {
   o.orders.forEach((x) => (by[x.acct] = by[x.acct] || []).push(x));
   const cards = Object.keys(by).sort().map((a) => `<div class="card"><div class="acct-h"><b>${esc(a)}</b><span class="dim small">${by[a].length}건</span></div>
     ${by[a].map((x) => `<div class="ord"><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span>
-      <div class="ord-m"><b>${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</b>${x.kind === '수동' ? ' <span class="chip s-skip">수동</span>' : ''}
+      <div class="ord-m"><b>${esc(Q(x.qty) || '-')} @${esc(P(x.px) || '-')}</b>${EXTK(x) ? ` <span class="chip s-skip">${esc(x.kind)}</span>` : ''}
         <div class="dim small">${num(x.fqty) > 0 ? '체결 ' + esc(Q(x.fqty)) + ' @' + esc(P(x.fpx)) : ''}</div></div>${chip(ST_KIND(x.st), x.st)}</div>`).join('')}</div>`).join('');
   const rw = o.runway.length ? `<div class="sec">예수금 여유 <span class="dim">다음 매수 몇 번 가능한지</span></div><div class="card rows">${o.runway.map((r) =>
     `<div class="r"><span>${esc(r.acct)}</span><span><b class="big2">${r.n === '' ? '?' : esc(r.n) + '회'}</b> ${chip(r.st === '충분' ? 'ok' : r.st === '이체 권장' ? 'warn' : r.st === '부족' ? 'bad' : 'skip', r.st)}</span></div>`).join('')}</div>` : '';
@@ -848,7 +854,8 @@ function parseV1Rz(rows) {
   if (!rows || !rows.length || String((rows[0] || [])[0]) !== 'V1실현손익') return null;
   return rows.slice(2).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r[0]))).map((r) => ({
     day: String(r[0]), id: RID(r), owner: FIXOWN(String(r[1] || ''), RID(r)), kind: String(r[2] || ''),
-    v1: r[3] === '' || r[3] == null ? null : num(r[3]), oth: r[4] === '' || r[4] == null ? null : num(r[4]) }));
+    v1: r[3] === '' || r[3] == null ? null : num(r[3]), oth: r[4] === '' || r[4] == null ? null : num(r[4]),
+    asn: r[9] === '' || r[9] == null || num(r[9]) === 0 ? null : num(r[9]) }));   // 0 = 그날 암살자 거래 없음(서버 RC331 표기) → 칸 비움   // RC331: 그 밖 중 암살자 몫 (12-28부터)
 }
 function realizedSection(owner) {
   const R = parseV1Rz(data.tabs['V1실현손익']);
@@ -876,11 +883,13 @@ function realizedSection(owner) {
   const tot = (list) => { const vs = cols.map((c) => sum(list, c, 'v1')); const v = vs.every((x) => x == null) ? null : vs.reduce((a, x) => a + (x || 0), 0);
     return `<span>${v == null ? '<span class="dim">-</span>' : `<b class="${SGN(v)}">${esc(money(v))}</b>`}</span>`; };
   // v12.30d (운용자 12-30 06:38): 합계 오른쪽 'V1 외' = 그 기간 메리츠 실현손익 중 V1이 아닌 몫(암살자·수동, 근사), 연한 색
+  const D0 = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
   const ext = (list) => { const xs = list.filter((r) => r.oth != null); const v = xs.length ? xs.reduce((a, r) => a + r.oth, 0) : null;
-    return `<span class="rz-ext">${v == null ? '<span class="dim">-</span>' : esc((v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 0 }))}</span>`; };   // 달러 단위
+    const as = list.filter((r) => r.asn != null); const av = as.length ? as.reduce((a, r) => a + r.asn, 0) : null;
+    return `<span class="rz-ext">${av == null ? '<span class="dim">-</span>' : esc(D0(av))}</span>`; };   // v12.30d: 암살자 몫만   // 달러 단위
   const line = (lab, list, cls) => `<div class="rz-r rz-n${cols.length} rz-x${cls ? ' ' + cls : ''}"><span>${lab}</span>${cols.map((c) => cell(list, c)).join('')}${tot(list)}${ext(list)}</div>`;
   const sec = (t) => `<div class="rz-sec tiny dim">${esc(t)}</div>`;
-  const hasV1 = (list) => list.some((r) => r.v1 != null || r.oth != null);   // v12.30d: V1 외만 있는 날도 줄
+  const hasV1 = (list) => list.some((r) => r.v1 != null || r.asn != null);   // v12.30d: 암살자만 있는 날도 줄
   let h = line('누적', mine, 'rz-cum');
   const days = [...new Set(mine.filter((r) => wkOf(r.day) === curW).map((r) => r.day))].sort().reverse()
     .filter((d) => hasV1(mine.filter((r) => r.day === d)));
@@ -897,8 +906,8 @@ function realizedSection(owner) {
     .filter((y) => hasV1(mine.filter((r) => r.day.slice(0, 4) === y)));
   if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
   return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b><span class="tiny dim">V1 매도분</span></div>
-    <div class="rz-r rz-h rz-n${cols.length} rz-x"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span>합계</span><span class="rz-ext">V1 외</span></div>${h}
-    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 − 수수료) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만 · V1 외 = 암살자·수동 몫(메리츠 값, 근사)${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
+    <div class="rz-r rz-h rz-n${cols.length} rz-x"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span>합계</span><span class="rz-ext">🗡 암살자</span></div>${h}
+    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 · 수수료 무료 계좌) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만 · 🗡 암살자 = 같은 계좌 암살자 거래 손익(12-28부터)${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
 }
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터
 const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
@@ -965,7 +974,7 @@ function viewAccounts() {
         if (num(String(t.sq).replace(/[^0-9.]/g, '')) > 0) ords.push({ side: '매도', qty: t.sq, px: t.sp, st: '모의', kind: '' });
       }
     }
-    const v1o = ords.filter((y) => y.kind !== '수동'), oth = ords.filter((y) => y.kind === '수동');   // v12.23c: V1 주문 / 그 밖(암살자·수동)
+    const v1o = ords.filter((y) => !EXTK(y)), oth = ords.filter((y) => EXTK(y));   // v12.23c: V1 주문 / 그 밖(암살자·수동)
     const lr = L && L.runway.find((r) => ROWIS(r, x.code));
     const usd = x.usd ? String(x.usd).replace(/^([+-])/, '$1$') : '';
     const lv = L && L.accts.find((r) => ROWIS(r, x.code));
@@ -1268,8 +1277,8 @@ function viewPy() {
   const sw = 28, st = Math.min(+p.streak || 0, sw);
   const realTabs = p.tabs.filter((t) => t.kind === '실계좌').sort(byCode((t) => t.tab)), simTabs = p.tabs.filter((t) => t.kind !== '실계좌').sort(byCode((t) => t.tab));
   const code6 = (t) => String(t.tab || t).replace(/SOXL$/, '');
-  const sentOf = (c) => O.orders.filter((x) => String(x.acct) === c && x.kind !== '수동');
-  const manualOf = (c) => O.orders.filter((x) => String(x.acct) === c && x.kind === '수동');
+  const sentOf = (c) => O.orders.filter((x) => String(x.acct) === c && !EXTK(x));
+  const manualOf = (c) => O.orders.filter((x) => String(x.acct) === c && EXTK(x));
   const ordLine = (list) => list.length ? list.map((x) => `${esc(x.side)} ${esc(Q(x.qty))} @${esc(P(x.px))}`).join(' · ') : '';
   const fillLine = (list) => list.filter((x) => num(x.fqty) > 0).map((x) => `${esc(x.side)} 체결 ${esc(Q(x.fqty))} @${esc(P(x.fpx))}`).join(' · ');
   const bt = F && F.btpost;
@@ -1314,7 +1323,7 @@ function viewPy() {
     const none = NONE(t.bp) && NONE(t.sp);
     return `<div class="card pc pc-sim"><div class="pc-h"><b>${esc(c)}</b>${chip('skip', none && /시드 0|0주/.test(rest) ? '쉬는 중' : '모의')}</div>
       <div class="pc-1 small">${none ? '<span class="dim">주문 없음</span>' : `매수 ${esc(ORD(t.bq, t.bp))} · 매도 ${esc(ORD(t.sq, t.sp))}`}</div></div>`; };
-  const nSent = O.orders.filter((x) => x.kind !== '수동').length;
+  const nSent = O.orders.filter((x) => !EXTK(x)).length;
   const worst = p.v2 ? (W[p.word] || 'wait') : kind(p.code);
   const hero = `<div class="card hero c-${worst}"><div class="state"><span class="dot"></span>${esc(S.day ? MD(S.day) + ' · ' : '')}실주문 ${nSent}건${p.v2 ? ' · 대조 ' + esc(p.word) : ''}</div>
     <div class="when">${esc(p.text || '')}</div>
