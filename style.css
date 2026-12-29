@@ -814,3 +814,8 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .extb.ext-a{border-color:rgba(167,139,250,.45)}
 .extb.ext-a .ext-h{color:#c4b5fd}
 .rz-r .rz-asn{display:block;font-size:10.5px;color:#a78bfa;line-height:1.2}
+
+/* v12.30e: 확정 종가 대조 한 줄 */
+.cc-l{font-size:12px;margin-top:6px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}.cc-l.ok{color:var(--ok,#3fb950)}.cc-l.dim{color:var(--muted)}.cc-l.warn{color:var(--warn,#d29922)}.cc-w{white-space:nowrap;font-size:11px}
+.fixbox{margin-top:10px;padding:10px;border:1px solid var(--bad);border-radius:10px;background:var(--badbg)}.fx-h{font-size:12px;font-weight:700;color:var(--bad);margin-bottom:6px}
+.fx-need{margin:4px 0 8px}.fx-tr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line)}.fx-b{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.fx-q{font-size:12px;color:var(--warn)}
