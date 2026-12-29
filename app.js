@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.29e';
+const APP_VER = 'v12.30a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -705,7 +705,7 @@ function parseLive(rows) {     // RC218: '현재' 탭 = 앱을 열 때 서버가
     if (r[0] === '세션') o.sess = { day: r[1], phase: r[2], close: r[3], pre: r[4], next: r[5], npre: r[6], at: r[7] };    // RC220
     if (r[0] === '시세') o.quote = { o: num(r[1]), h: num(r[2]), l: num(r[3]), c: num(r[4]), at: r[5] };
     if (r[0] === '예상') o.prev.push({ id, owner: ow, kind: r[2], bpx: num(r[3]), bq: num(r[4]), spx: num(r[5]), sq: num(r[6]), note: r[7] || '' });
-    if (r[0] === '여유') o.runway.push({ id, owner: ow, kind: r[2], n: r[3] === '' ? '' : num(r[3]), st: r[4] || '', target: r[5] || '', at: r[6] || '' });   // RC221
+    if (r[0] === '여유') o.runway.push({ id, owner: ow, kind: r[2], n: r[3] === '' ? '' : num(r[3]), st: r[4] || '', target: r[5] || '', at: r[6] || '', basis: String(r[7] || '') });   // RC329: basis 'PRE <시각>' = 프리장 시작 잔액 · 'NOW' = 지금 값으로 다시 셈   // RC221
     if (r[0] === '출처') (o.src = o.src || []).push({ id, owner: ow, kind: r[2], src: r[3], ok: r[4] === '승인', when: r[5] || '' });   // RC253
     if (r[0] === '예수금') o.cash.push({ id, owner: ow, kind: r[2], need: num(r[3]), able: num(r[4]), short: num(r[5]) });
   });
@@ -976,7 +976,7 @@ function viewAccounts() {
         ${v1o.length ? v1o.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
           <div class="ord-m"><b>${esc(ORD(y.qty, y.px))}</b>
           <div class="dim small">${num(y.fqty) > 0 ? '체결 ' + esc(Q(y.fqty)) + ' @' + esc(P(y.fpx)) : ''}</div></div>${chip(ST_KIND(y.st), y.st)}</div>`).join('') : (isSim ? '<div class="dim small mt8">모의 주문 없음</div>' : '<div class="dim small mt8">오늘 주문 없음</div>')}
-        ${lr ? `<div class="r mt8"><span class="dim small">다음 매수 예수금<span class="tiny blk">잔액 ${esc(/\(/.test(String(lr.at)) ? lr.at : (L.at || lr.at))} 조회 (한국시간)</span></span><span> ${hasN ? esc(lr.n) + '회분' : '?'} ${chip(lr.st === '충분' ? 'ok' : lr.st === '이체 권장' ? 'warn' : lr.st === '부족' ? 'bad' : 'skip', lr.st)}</span></div>` : ''}
+        ${lr ? `<div class="r mt8"><span class="dim small">다음 매수 예수금<span class="tiny blk">${esc(rwBasis(lr, L))}</span></span><span> ${hasN ? esc(lr.n) + '회분' : '?'} ${chip(lr.st === '충분' ? 'ok' : lr.st === '이체 권장' ? 'warn' : lr.st === '부족' ? 'bad' : 'skip', lr.st)}</span></div>` : ''}
       </div>${isSim ? '' : nsBox(x, realQ, SET, S)}</div>`;
   };
   // v12.19a: 앱키 없는 계좌도 실계좌와 같은 카드(파이썬 장부 시드·보유·분할·모의 주문·예상 주문), '모의' 표시, 잔액·새로 시작 없음
@@ -2014,6 +2014,13 @@ function btSplit(kind) { const st = parseSet(data.tabs['설정']); const it = st
 const BTS_CHOICES = { IBS3: [9, 10, 12], TAIL: [8, 9, 10] };
 const btsErr = {};
 let btsPend = {}; try { btsPend = JSON.parse(ls('soxl_bts_pend') || '{}') || {}; } catch (e) { btsPend = {}; }
+// v12.30a (RC329): 몇 회분의 기준 — 프리장 시작~다음 날 사전점검은 프리장 시작 때 읽은 잔액(암살자 매수 전)
+function rwBasis(lr, L) {
+  const b = String(lr.basis || '');
+  if (/^PRE/.test(b)) return `프리장 시작 ${b.replace(/^PRE\s*/, '')} 잔액 기준`;
+  if (b === 'NOW_NOPRE') return `프리장 시작 값 없음 · 지금 값 ${lr.at || ''} (암살자 보유 중일 수 있음)`;
+  return `잔액 ${/\(/.test(String(lr.at)) ? lr.at : (L.at || lr.at)} 조회 (한국시간)`;
+}
 function btSplitHead(b, kind) {
   const sp = b.split, live = sp ? (sp['l' + kind] || btSplit(kind)) : btSplit(kind), used = sp ? (sp[kind] || live) : live;
   const name = `<span>${esc(kind)}</span>`;
