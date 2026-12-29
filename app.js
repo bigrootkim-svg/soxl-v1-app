@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.29d';
+const APP_VER = 'v12.29e';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2017,7 +2017,7 @@ let btsPend = {}; try { btsPend = JSON.parse(ls('soxl_bts_pend') || '{}') || {};
 function btSplitHead(b, kind) {
   const sp = b.split, live = sp ? (sp['l' + kind] || btSplit(kind)) : btSplit(kind), used = sp ? (sp[kind] || live) : live;
   const name = `<span>${esc(kind)}</span>`;
-  if (!sp) return `<span>${esc(kind)}${live ? ` <span class="spn2">· 분할 ${esc(live)}회</span>` : ''}</span>`;   // 서버 RC328 전
+  if (!live) return name;   // v12.29e: 백테스트 탭에 '분할수' 줄이 아직 없어도(서버가 다시 게시하기 전) 버튼은 보임
   const pend = btsPend[kind];
   if (pend && (Date.now() - pend.at > 30 * 60e3 || pend.v === used)) { delete btsPend[kind]; ls('soxl_bts_pend', JSON.stringify(btsPend)); }
   const p = btsPend[kind], sel = p ? p.v : used;
