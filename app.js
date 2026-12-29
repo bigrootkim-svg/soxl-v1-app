@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.30a';
+const APP_VER = 'v12.30b';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -467,8 +467,8 @@ function viewHome() {
     L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', tag: '부족', t: `${c.id ? NAME(c.id) : c.owner + '_' + String(c.kind).slice(0, 1)} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` }));
   }
   const pre = newDay ? `지난 거래일(${lastD}) ` : '';
-  problems.forEach((b) => todo.push({ k: b.kind, tag: b.kind === 'bad' ? '차단' : '확인', t: `${pre}${stageName(b)}`, d: koWhy(b.reason, b.code) }));
-  Object.keys(s.accounts).sort().forEach((a) => (s.accounts[a] || []).forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn')
+  if (!newDay) problems.forEach((b) => todo.push({ k: b.kind, tag: b.kind === 'bad' ? '차단' : '확인', t: `${pre}${stageName(b)}`, d: koWhy(b.reason, b.code) }));
+  if (!newDay) Object.keys(s.accounts).sort().forEach((a) => (s.accounts[a] || []).forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn')
     todo.push({ k: r.kind, tag: r.kind === 'bad' ? '차단' : '확인', t: `${a} ${pre}${stageName({ name: r.stage })}`, d: koWhy(r.reason, r.code) }); }));
   const todoC = todo.length ? `<div class="card todo"><div class="todo-h">👉 할 일 <span class="dim">${todo.length}건</span></div>${todo.map((x) =>
     `<div class="ti"><span class="chip s-${x.k}">${esc(x.tag)}</span><div><b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</div></div>`).join('')}</div>` : '';
@@ -532,6 +532,19 @@ function viewHome() {
   const allV1 = o ? o.orders.filter((x) => x.kind !== '수동') : [];
   const nF = allV1.filter((x) => num(x.fqty) > 0).length, nSim = allV1.filter((x) => /모의/.test(String(x.st))).length, nU = allV1.length - nF - nSim;
   const acc = `<button class="card osum" data-act="go-acct"><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 주문` : '오늘 주문'}</b> · ${allV1.length ? `${allV1.length}건 · 체결 ${nF}건${nU ? ` · 미체결 ${nU}건` : ''}${nSim ? ` · 모의 ${nSim}건` : ''}` : '없음'}</span><span class="dim">계좌 탭 ›</span></button>`;
+  if (newDay) {   // v12.30b: 프리장부터 '오늘' = 새 거래일 — 지난 거래일은 한 줄(누르면 주문·단계 펼침), 문제가 있었던 날만 색과 함께 맨 위
+    const pw = [];
+    problems.forEach((b) => pw.push({ k: b.kind, t: stageName(b), d: koWhy(b.reason, b.code) }));
+    Object.keys(s.accounts).sort().forEach((a) => (s.accounts[a] || []).forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn') pw.push({ k: r.kind, t: `${NAME(a)} ${stageName({ name: r.stage })}`, d: koWhy(r.reason, r.code) }); }));
+    const pk = pw.some((x) => x.k === 'bad') ? 'bad' : pw.length ? 'warn' : 'ok';
+    const word = pk === 'bad' ? '차단 ' + pw.filter((x) => x.k === 'bad').length + '건' : pk === 'warn' ? '확인 ' + pw.length + '건' : '정상';
+    const byAcct = {}; allV1.forEach((x) => { (byAcct[x.acct] = byAcct[x.acct] || []).push(x); });
+    const ordHtml = Object.keys(byAcct).sort((x, y) => acctIx(x) - acctIx(y)).map((a) => `<div class="pv-a"><b>${esc(NAME(a))}</b>${byAcct[a].map((y) => oline(y, y.st === '미체결' ? closeTxt : '')).join('')}</div>`).join('') || '<div class="dim small pad">V1 주문 없음</div>';
+    const why = pw.length ? `<div class="pv-why">${pw.map((x) => `<div class="ti"><span class="chip s-${x.k}">${x.k === 'bad' ? '차단' : '확인'}</span><div><b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</div></div>`).join('')}</div>` : '';
+    const prevC = `<details class="card pvday c-${pk}"${pk === 'ok' ? '' : ' open'}><summary><span><b>지난 거래일 ${esc(lastD)}</b> · <span class="t-${pk}">${esc(word)}</span> · 주문 ${allV1.length}건${allV1.length ? ` 체결 ${nF}` : ''}${nSim ? ` · 모의 ${nSim}` : ''}</span><span class="caret">▾</span></summary>
+      ${why}<div class="ol-h first">주문</div>${ordHtml}<div class="ol-h">단계 <span class="dim">끝난 시각(한국)</span></div><ul class="tl">${st.map(li).join('')}</ul></details>`;
+    return pk === 'ok' ? `${band}${todoC}${prevC}` : `${band}${prevC}${todoC}`;
+  }
   return `${band}${todoC}${tiles}${acc}${tl}`;
 }
 

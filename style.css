@@ -783,3 +783,14 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .btsb+.btsb{border-left:1px solid var(--line)}
 .btsb.live{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--dim)}
 .btsb.on{background:var(--accent,#60a5fa);color:#0b1020}
+/* v12.30b: 지난 거래일 한 줄 카드 */
+.pvday summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none}
+.pvday summary::-webkit-details-marker{display:none}
+.pvday[open] .caret{transform:rotate(180deg)}
+.pvday.c-ok{opacity:.92}
+.pvday.c-warn{border-color:rgba(251,191,36,.45)}
+.pvday.c-bad{border-color:rgba(248,113,113,.55)}
+.pvday .pv-a{margin-top:6px}
+.pvday .pv-a>b{font-size:12px;color:var(--muted)}
+.pvday .pv-why{margin-top:10px}
+.pvday[open] summary{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
