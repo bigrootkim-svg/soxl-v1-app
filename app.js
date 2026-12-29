@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.28h';
+const APP_VER = 'v12.29a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -390,7 +390,7 @@ function flowInner(S) {   // v12.24b: 지금 시각까지 선이 차오름 · �
   const c = kstHM(S && S.close); if (c == null) return '';
   const pre = kstHM(S.pre);
   const n0 = c + (16 - (EARLY_CLOSE[S.day] || 16)) * 60;   // v12.24n: 조기 마감일도 프리장(NY 04:00)·정규장(09:30)은 평소 시각 — 평소 마감 시각에서 계산
-  const steps = [['프리장', n0 - 720], ['정규장', n0 - 390], ['사전점검', pre != null ? pre : c - 2], ['LOC 주문', c - 1], ['장마감', c], ['하루 마감', c + 255]];
+  const steps = [['프리장', n0 - 720], ['정규장', n0 - 390], ['사전점검', pre != null ? pre : c - 2], ['LOC 주문', c - 1], ['장마감', c], ['하루 마감', c + 23]];   // v12.29a (서버 RC326): 후처리·공식 종가·하루 요약 = 장마감 23분 뒤
   const ph = S.phase;
   let t = null;   // 지금 = 장마감 기준 분 (−720 … +255)
   if (['프리장', '정규장', '애프터장'].includes(ph)) {
@@ -970,7 +970,7 @@ function viewAccounts() {
       ${(() => { const p = pvOf(x.code); return p ? `<div class="pv-acct"><div class="r"><b class="small">${esc(S.day.slice(5))} 예상 주문</b><span class="chip s-skip">참고</span></div>
         <div class="dim small">${p.bq > 0 ? '매수 ' + esc(Q(p.bq)) + ' @' + esc(P(p.bpx)) : '매수 없음'} · ${p.sq > 0 ? '매도 ' + esc(Q(p.sq)) + ' @' + esc(P(p.spx)) : '매도 없음'}${p.note ? ` · <span class="t-bad">${esc(p.note)}</span>` : ''}</div></div>` : ''; })()}
       ${x.real && x.v1q ? v1Line(x) : ''}
-      ${x.vd && !(S && S.day && a.day && S.day !== a.day) && /확인 못/.test(x.vd) ? `<div class="eng-line small dim">· 보유 대조 못 함 (${esc(String(a.day).slice(5))} 10:01 실제 보유 기록 없음)</div>` : ''}
+      ${x.vd && !(S && S.day && a.day && S.day !== a.day) && /확인 못/.test(x.vd) ? `<div class="eng-line small dim">· 보유 대조 못 함 (${esc(String(a.day).slice(5))} 후처리 실제 보유 기록 없음)</div>` : ''}
       ${x.vd && !(S && S.day && a.day && S.day !== a.day) && !/확인 못/.test(x.vd) ? `<div class="eng-line small ${/이유 없음/.test(x.vd) ? 't-bad' : /다름/.test(x.vd) ? 't-warn' : 'dim'}">${/같음/.test(x.vd) ? '✓' : /이유 없음/.test(x.vd) ? '⛔' : /다름/.test(x.vd) ? '⚠' : '·'} 보유 엔진 ${esc(x.eh || '-')} · 실제 ${esc(x.qty || '-')}${x.why ? ' (' + esc(x.why) + ')' : /같음/.test(x.vd) ? ' 같음' : ''}</div>` : ''}
       <div class="ordbox"><div class="r"><b class="small">${esc(isSim ? ordLabel.replace('주문', '모의 주문') : ordLabel)} ${v1o.length}건</b></div>
         ${v1o.length ? v1o.map((y) => `<div class="ord"><span class="side ${y.side === '매수' ? 'buy' : 'sell'}">${esc(y.side)}</span>
@@ -1251,7 +1251,7 @@ function viewPy() {
     const first = lv ? (ok ? `✅ ${esc(lv.sent)} → 접수 ${sent.length}건${lv.took ? ` (${esc(lv.took)}초)` : ''}` : `⛔ 파이썬 주문 없음 — ${esc(lv.code)}`)
       : (sent.length ? `✅ ${ordLine(sent)} → 접수 ${sent.length}건` : '아직 기록 없음 (다음 05:58 전송부터)');
     const second = lv ? `시세 ${esc(lv.quote)} · ${esc(lv.checks)}` : stLine(c);
-    const chips = [lv && lv.vs !== '-' ? chip(lv.vs === '같음' ? 'ok' : 'warn', '시트가 냈을 값과 ' + lv.vs) : '', btChip(c), fills ? chip('ok', fills) : (sent.length ? chip('skip', '체결 10:11 뒤') : '')].filter(Boolean).join('');
+    const chips = [lv && lv.vs !== '-' ? chip(lv.vs === '같음' ? 'ok' : 'warn', '시트가 냈을 값과 ' + lv.vs) : '', btChip(c), fills ? chip('ok', fills) : (sent.length ? chip('skip', '체결 장마감 20분 뒤') : '')].filter(Boolean).join('');
     const det = lv ? `<details class="more"><summary>상세 보기 ▾</summary><div class="rows">
       <div class="r"><span>입력 · 시세 (시/고/저/현)</span><span>${esc(lv.quote)}</span></div>
       <div class="r"><span>검사</span><span>${esc(lv.checks)}</span></div>
@@ -1344,7 +1344,7 @@ function cmpView(c) {
 }
 function postView(p) {
   if (!p) return '';
-  const head = `<div class="sec">사후 대조</div><div class="sec-sub dim small">10:06 · 사본 시트(같은 T-67 시세) vs 파이썬</div>`;
+  const head = `<div class="sec">사후 대조</div><div class="sec-sub dim small">T+10분 · 사본 시트(같은 T-67 시세) vs 파이썬</div>`;
   if (!p.res) return head + `<div class="card empty">${esc(p.empty || '기록 없음')}</div>`;
   const kk = (st) => (st === '정상' ? 'ok' : st === '차단' ? 'bad' : 'warn');
   const short = (w, st) => (w && String(w).length <= 7 ? w : st);       // 칩은 짧게, 긴 설명은 아래 줄로
@@ -1600,7 +1600,7 @@ function viewSet(part) {
   const roles = `<div class="sec">운용 구조</div><div class="card roles4">
     <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송</span>${NOORIG() || NOCMP() ? '' : '<span class="dim tiny">06:10 실전시트와 사후 대조</span>'}</div>
     <div><span class="dim tiny">알림·조작</span><b>텔레그램</b><span class="dim tiny">경보 + 하루 두 줄 요약 (소리 없이)</span></div>
-    <div><span class="dim tiny">상세 보기</span><b>앱 · 대시보드</b><span class="dim tiny">장마감 직후 · 10:17쯤 갱신</span></div>
+    <div><span class="dim tiny">상세 보기</span><b>앱 · 대시보드</b><span class="dim tiny">장마감 직후 · 장마감 23분 뒤 갱신</span></div>
     <div><span class="dim tiny">수수료</span><b>${esc(feeText(fee))}</b></div></div>`;
   const exc = st.exc.length ? `<div class="sec">④ 계좌별 예외</div><div class="card rows">${st.exc.map((e) =>
     `<div class="r"><span>${esc(e.code)} <span class="c">${esc(e.cell)}</span></span><span>${esc(e.v)}${mark(diffAt(e.code, e.cell))}</span></div>`).join('')}</div>` : '';
@@ -2087,7 +2087,7 @@ document.addEventListener('click', (ev) => {
 });
 function viewBt() {
   const b = parseBt(data.tabs['백테스트']);
-  if (!b) return `<div class="empty">'백테스트' 탭을 아직 받지 못했습니다<br><br><span class="dim">서버 RC196 설치 뒤 다음 대시보드 게시(하루 마감 10:07 또는 수동)부터 나옵니다</span></div>`;
+  if (!b) return `<div class="empty">'백테스트' 탭을 아직 받지 못했습니다<br><br><span class="dim">서버 RC196 설치 뒤 다음 대시보드 게시(하루 마감 = 장마감 23분 뒤, 또는 수동)부터 나옵니다</span></div>`;
   // v12.17i: 분할 배수 11회~ '파일 (빈칸)' vs '설정 1' = 둘 다 1배 → 차이 아님 (서버 RC203에서 바로잡음)
   const fake = (c) => /^배수 /.test(c.key) && /^\(?빈칸\)?$/.test(c.a.trim()) && /^1(\.0+)?$/.test(c.b.trim());
   b.changes = b.changes.filter((c) => !fake(c));
