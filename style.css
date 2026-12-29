@@ -794,3 +794,20 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .pvday .pv-a>b{font-size:12px;color:var(--muted)}
 .pvday .pv-why{margin-top:10px}
 .pvday[open] summary{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+/* v12.30c: V1 외 매매 */
+.extb{margin-top:8px;padding:6px 8px;border:1px dashed var(--line);border-radius:8px;color:var(--dim);font-size:12px}
+.ext-h{display:flex;justify-content:space-between;font-weight:600;color:var(--muted);margin-bottom:2px}
+.ext-h span{font-weight:500;color:var(--dim)}
+.ext-l{display:flex;justify-content:space-between;gap:8px;line-height:1.7}
+.ext-l span:first-child{font-variant-numeric:tabular-nums}
+.pvday .ol-h{margin-top:12px}
+/* v12.30d: 실현손익 'V1 외' 열 */
+.rz-r.rz-x{grid-template-columns:clamp(50px,13vw,110px) repeat(3,minmax(0,1fr)) minmax(0,.9fr)}
+.rz-r.rz-x.rz-n1{grid-template-columns:clamp(50px,13vw,110px) repeat(2,minmax(0,1fr)) minmax(0,.9fr)}
+.rz-r.rz-x.rz-n3{grid-template-columns:clamp(46px,12vw,100px) repeat(4,minmax(0,1fr)) minmax(0,.9fr)}
+.rz-r.rz-x.rz-n4{grid-template-columns:clamp(46px,12vw,100px) repeat(5,minmax(0,1fr)) minmax(0,.9fr)}
+.rz-r .rz-ext{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;border-left:1px dashed var(--line);padding-left:4px}
+.rz-r.rz-h .rz-ext{color:var(--dim)}
+.rz-r.rz-x{grid-template-columns:clamp(46px,12vw,110px) repeat(3,minmax(0,1fr)) minmax(0,.7fr)}
+.rz-r.rz-h.rz-x>span.rz-ext{padding-right:0}
+@media (max-width:420px){.rz-r.rz-x{font-size:clamp(10.5px,3vw,14px);gap:2px}}
