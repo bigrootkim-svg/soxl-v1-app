@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.30e';
+const APP_VER = 'v12.30g';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -440,7 +440,7 @@ function ccHtml(a) {
   const it = cc.items.filter((x) => String(x.alias).slice(0, 6) === String(a).slice(0, 6));
   if (!it.length) return '';
   const dif = it.filter((x) => x.dec !== 'SAME');
-  if (!dif.length) return `<div class="cc-l ok">✓ 확정 종가로 계산해도 같은 주문</div>`;
+  if (!dif.length) return '';   // v12.30f (운용자 12-30 08:43): 확정 종가로 계산해도 같은 주문이면 표시 안 함
   return dif.map((x) => { const w = CC_OUTK[x.out]; const m = /실제 (.+?) → 확정 종가면 (.+?) · /.exec(String(x.txt)) || [];
     const alt = m[2] === '없음' ? `${x.side} 없음` : `${x.side} ${m[2] || '?'}`;
     return `<div class="cc-l ${w ? 'warn' : 'dim'}"><span>${w ? '⚠' : '·'} 확정 종가로 계산하면 <b>${esc(alt)}</b> <span class="tiny">(실제 ${esc(m[1] || '?')})</span></span><span class="cc-w">${esc(w || '결과 같음')}</span></div>`; }).join('');
@@ -1198,10 +1198,11 @@ async function v1Save(code, have) {
 function parseFix() {
   const t = data.tabs['확정보정'];
   if (!t || !t.length || t[0][0] !== '확정보정') return null;
-  const f = { at: t[0][1], day: String(t[0][2] || ''), close: t[0][3], need: [], trades: [] };
+  const f = { at: t[0][1], day: String(t[0][2] || ''), close: t[0][3], need: [], trades: [], fixes: [] };
   t.slice(2).forEach((r) => {
     if (r[0] === '필요') f.need.push({ code: String(r[1]), nick: r[2], side: r[3], q: r[4], why: r[5], desc: r[8] || '' });
     else if (r[0] === '매매') f.trades.push({ code: String(r[1]), nick: r[2], side: r[3], q: r[4], px: r[5], no: String(r[6]), at: r[7] });
+    else if (r[0] === '보정') f.fixes.push({ code: String(r[1]), nick: r[2], side: r[3], q: r[4], px: r[5], no: String(r[6]), leg: r[7], st: r[8] });   // RC333
   });
   return f;
 }
@@ -1219,17 +1220,20 @@ function fixHtml(code) {
   const f = parseFix(); if (!f) return '';
   const c6 = String(code).slice(0, 6);
   const need = f.need.filter((x) => x.code.slice(0, 6) === c6), tr = f.trades.filter((x) => x.code.slice(0, 6) === c6);
-  if (!need.length && !tr.length) return '';
+  const fx = f.fixes.filter((x) => x.code.slice(0, 6) === c6);
+  if (!need.length && !tr.length && !fx.length) return '';
   const open = fixOpen(f), e = fixEnd(f.day), k = e ? kstParts(e) : null, until = k ? `${k.mo}/${k.d} ${k.hh}:${k.mi}` : '다음 프리장';
-  const needH = need.map((x) => `<div class="fx-need"><b>🚨 수동 ${esc(x.side)} ${esc(Q(x.q) || x.q + '주')}</b> <span class="dim">· 기준가 ${esc(P(f.close))}</span>
+  const needH = need.map((x) => `<div class="fx-need"><b>🚨 ${fx.length ? '남은 ' : ''}수동 ${esc(x.side)} ${esc(Q(x.q) || x.q + '주')}</b> <span class="dim">· 기준가 ${esc(P(f.close))}</span>
       <div class="tiny">${esc(x.why)} — ${esc(x.desc)}</div>${open ? `<div class="tiny dim">애프터장·데이장에서 ${esc(until)} 전까지</div>` : ''}</div>`).join('');
   const trH = tr.map((x) => { const a = fixAnswered(x.no);
     const btn = a && a.yes ? `<span class="t-ok">V1분으로 넣음 ✓</span> <button class="undo-b" data-act="v1-undo" data-code="${esc(c6)}" data-id="${esc(a.id)}">취소</button>`
       : a && a.no ? `<span class="dim">V1 아님</span> <button class="undo-b" data-act="cc-ask" data-no="${esc(x.no)}">다시 묻기</button>`
       : `<span class="fx-q">V1분으로 넣을까요?</span><button class="mini" data-act="cc-yes" data-code="${esc(c6)}" data-no="${esc(x.no)}" data-side="${esc(x.side)}" data-q="${esc(x.q)}" data-px="${esc(x.px)}" data-day="${esc(f.day)}">V1분으로</button><button class="mini ghost" data-act="cc-no" data-no="${esc(x.no)}">V1 아님</button>`;
     return `<div class="fx-tr"><div><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span> <b>${esc(Q(x.q) || x.q + '주')} @${esc(P(x.px))}</b> <span class="dim tiny">${esc(x.at)} 수동</span></div><div class="fx-b">${btn}</div></div>`; }).join('');
+  const fxH = fx.map((x) => { const done = /^체결/.test(String(x.st)); return `<div class="fx-tr"><div><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span> <b>${esc(Q(x.q) || x.q + '주')} @${esc(P(x.px))}</b> <span class="dim tiny">V1 보정 · ${esc(x.leg)}</span></div><div class="fx-b"><span class="${done ? 't-ok' : 'dim'}">${esc(x.st)}${done ? ' · V1 장부 반영' : ''}</span></div></div>`; }).join('');
   const empty = need.length && !tr.length ? `<div class="tiny dim">${open ? '아직 수동 매매 기록 없음 · 10분마다 확인' : '그 시간 안에 수동 매매 없음'}</div>` : '';
-  return `<div class="fixbox"><div class="fx-h">확정 종가 주의 · ${esc(f.day.slice(5))}</div>${needH}${trH}${empty}${v1Msg['cc' + c6] ? `<div class="tiny ${v1Msg['cc' + c6].ok ? 'dim' : 't-bad'}">${esc(v1Msg['cc' + c6].text)}</div>` : ''}</div>`;
+  const allDone = !need.length && fx.length;
+  return `<div class="fixbox${allDone ? ' done' : ''}"><div class="fx-h">확정 종가 ${allDone ? '보정 완료' : '주의'} · ${esc(f.day.slice(5))}</div>${fxH}${needH}${trH}${empty}${v1Msg['cc' + c6] ? `<div class="tiny ${v1Msg['cc' + c6].ok ? 'dim' : 't-bad'}">${esc(v1Msg['cc' + c6].text)}</div>` : ''}</div>`;
 }
 function fixTodo() {           // 오늘 탭 할 일
   const f = parseFix(); if (!f || !fixOpen(f)) return [];
