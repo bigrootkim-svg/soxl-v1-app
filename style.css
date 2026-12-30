@@ -823,4 +823,4 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 
 .cc-box{margin-top:8px;padding:6px 8px;border:1px solid var(--line,#30363d);border-radius:8px;background:rgba(127,127,127,.06)}.cc-box.warn{border-color:var(--warn,#d29922)}
 .cc-h{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.02em;padding:1px 7px;border-radius:999px;background:rgba(127,127,127,.18);color:var(--muted)}.cc-box.warn .cc-h{background:rgba(210,153,34,.18);color:var(--warn,#d29922)}
-.cc-box .cc-l{margin-top:4px}
+.cc-box .cc-l{margin-top:0;align-items:center}.cc-box .cc-l+.cc-l{margin-top:4px}.cc-box .cc-h{margin-right:6px;vertical-align:1px}
