@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.30i';
+const APP_VER = 'v12.30j';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -87,7 +87,32 @@ function parseSummary(rows) {
         state: r[ist], code: r[ic], reason: ir < 0 ? '' : r[ir] }); });
     }
   });
+  s.stages = tidyStages(s.stages);
   return s.stages.length ? s : null;
+}
+// v12.30j (운용자 12-30 09:48~09:50, 서버 RC333 순서): 장마감 뒤 단계 = 공식 종가 확정 · 후처리 → 실전시트 사후 대조(공식 종가 입력 + 사후 대조 한 줄) → 확정 종가 대조 · 보정
+const RANKK = { bad: 5, warn: 4, run: 3, wait: 2, lock: 1, skip: 0, ok: 0 };
+function tidyStages(st) {
+  const isPost = (x) => /후처리/.test(x.name), isRef = (x) => /공식 종가( · 원본 줄 정리)?$/.test(String(x.name)) && !/후처리/.test(x.name), isPh = (x) => /사후 대조/.test(x.name);
+  const post = st.find(isPost), ref = st.find(isRef), ph = st.find(isPh);
+  const out = st.filter((x) => !isRef(x) && !isPh(x)).map((x) => isPost(x) ? Object.assign({}, x, { name: '공식 종가 확정 · 후처리', sub: '(체결·운용일지·보유)' }) : x);
+  if (ref || ph) {
+    const parts = [ref, ph].filter(Boolean);
+    const worst = parts.reduce((a, b) => ((RANKK[b.kind] || 0) > (RANKK[a.kind] || 0) ? b : a));
+    const waiting = parts.some((x) => x.kind === 'wait');
+    const took = ph && ph.kind !== 'wait' && ph.end != null && ph.start != null ? ph.end - ph.start : 0;
+    const end = ref && ref.end != null && !waiting ? ref.end + took : (ph && !ref ? ph.end : null);
+    const m = { name: '실전시트 사후 대조', kind: waiting && worst.kind === 'ok' ? 'wait' : worst.kind, state: ph ? ph.state : ref.state,
+      code: worst.code, start: ref ? ref.start : ph.start, end, reason: worst.reason };
+    const i = out.findIndex(isPost) >= 0 ? out.findIndex((x) => x.name === '공식 종가 확정 · 후처리') + 1 : out.length;
+    out.splice(i, 0, m);
+  }
+  return out;
+}
+function ccStage() {   // 확정 종가 대조 · 보정 (서버 '최종모의' 탭)
+  const f = data && data.tabs ? parseFinal(data.tabs['최종모의']) : null; const cc = f && f.cc;
+  if (!cc) return null;
+  return { name: '확정 종가 대조 · 보정', kind: K(cc.kind), state: cc.word, code: '', start: null, end: null, reason: cc.why || '' };
 }
 function parsePy(rows) {
   if (!rows || rows.length < 2) return null;
@@ -363,7 +388,7 @@ function rel(s) {
 }
 function dur(a, b) { if (a == null || b == null) return ''; const d = b - a; return d < 0.05 ? '' : d < 100 ? d.toFixed(1) + '초' : Math.round(d / 60) + '분'; }
 const SHORT = (n) => String(n || '').replace(/\(애프터 종가×[\d.]+%\)/, '').replace('장마감 후 종가 확정·당일 행 입력', '장마감 후 종가 확정');
-const STAGE_HIDE = /^애프터 (수식|조건|중복|지정가|주문번호)/;
+const STAGE_HIDE = /^(애프터 (수식|조건|중복|지정가|주문번호)|종가 확정|장마감 직후 종가 기록)/;   // v12.30j (운용자 12-30 09:48): 장마감 직후 종가 기록은 앱에서만 뺌
 // v12.24q (운용자 12-25 08:10): 장 뒤 단계도 장마감 기준 T+로 ('06:10 원본 사후 대조' → 'T+10분 원본 사후 대조') — 조기 마감날에도 맞음
 const AFTER_OFF = { '06:10': 600, '10:11': 15060, '10:15': 15300 };
 function tPlus(sec) { const m = Math.round(sec / 60), h = Math.floor(m / 60), r = m % 60; return 'T+' + (h ? `${h}시간${r ? r + '분' : ''}` : `${m}분`); }
@@ -398,7 +423,8 @@ function flowInner(S) {   // v12.24b: 지금 시각까지 선이 차오름 · �
   const c = kstHM(S && S.close); if (c == null) return '';
   const pre = kstHM(S.pre);
   const n0 = c + (16 - (EARLY_CLOSE[S.day] || 16)) * 60;   // v12.24n: 조기 마감일도 프리장(NY 04:00)·정규장(09:30)은 평소 시각 — 평소 마감 시각에서 계산
-  const steps = [['프리장', n0 - 720], ['정규장', n0 - 390], ['사전점검', pre != null ? pre : c - 2], ['LOC 주문', c - 1], ['장마감', c], ['하루 마감', c + 23]];   // v12.29a (서버 RC326): 후처리·공식 종가·하루 요약 = 장마감 23분 뒤
+  // v12.30j (서버 RC333): 장마감 뒤 = 공식 종가 확정(보통 T+17분, 늦어도 T+30분) → 후처리·D:G·사후 대조·보정 → 하루 마감(약 T+20분)
+  const steps = [['프리장', n0 - 720], ['정규장', n0 - 390], ['사전점검', pre != null ? pre : c - 2], ['LOC 주문', c - 1], ['장마감', c], ['공식 종가', c + 17, '~'], ['하루 마감', c + 20, '~']];
   const ph = S.phase;
   let t = null;   // 지금 = 장마감 기준 분 (−720 … +255)
   if (['프리장', '정규장', '애프터장'].includes(ph)) {
@@ -408,11 +434,12 @@ function flowInner(S) {   // v12.24b: 지금 시각까지 선이 차오름 · �
   const rel = steps.map(([, m]) => m - c);
   let pos = 0;   // 0..5 = 단계 위치(점 사이 보간)
   if (t == null) pos = -1;
-  else if (t >= rel[5]) pos = 5;
-  else { for (let i = 0; i < 5; i += 1) if (t >= rel[i] && t < rel[i + 1]) { pos = i + (t - rel[i]) / (rel[i + 1] - rel[i]); break; } if (t < rel[0]) pos = 0; }
+  const L = steps.length - 1;
+  if (t != null && t >= rel[L]) pos = L;
+  else if (t != null) { for (let i = 0; i < L; i += 1) if (t >= rel[i] && t < rel[i + 1]) { pos = i + (t - rel[i]) / (rel[i + 1] - rel[i]); break; } if (t < rel[0]) pos = 0; }
   const cur = pos < 0 ? -1 : Math.floor(pos + 1e-9);
-  const fw = pos <= 0 ? 0 : Math.min(100, Math.round(pos / 5 * 50) * 2);
-  return `<div class="fline"><i class="fw${fw}"></i></div>${steps.map(([n, m], i) => `<div class="fst${i < cur || pos === 5 ? ' done' : ''}${i === cur && pos < 5 ? ' now' : ''}"><i></i><b>${esc(n)}</b><small>${esc(HMm(m))}</small></div>`).join('')}`;
+  const fw = pos <= 0 ? 0 : Math.min(100, Math.round(pos / L * 50) * 2);
+  return `<div class="fline"><i class="fw${fw}"></i></div>${steps.map(([n, m, a], i) => `<div class="fst${i < cur || pos === L ? ' done' : ''}${i === cur && pos < L ? ' now' : ''}"><i></i><b>${esc(n)}</b><small>${esc((a || '') + HMm(m))}</small></div>`).join('')}`;
 }
 function dayFlow(S) {   // 프리장 → 정규장 → 사전점검 → LOC 주문 → 장마감 → 하루 마감 (시각은 장마감 시각에서 계산 = 서머타임 자동)
   const inner = flowInner(S); if (!inner) return '';
@@ -563,12 +590,12 @@ function viewHome() {
     return `<div class="card acard"><div class="acct-h"><span><b>${esc(NAME(a))}</b>${NAME(a) !== String(a) ? ` <span class="dim tiny">${esc(a)}</span>` : ''}</span><span class="chips">${ws}</span></div>${today}${past}</div>`;
   }).join('');
   // 5. 단계(접힘) — 애프터 단계 빼고, 아직 안 한 단계는 '대기'
-  const st = s.stages.filter((x) => !STAGE_HIDE.test(x.name));
+  const st = s.stages.filter((x) => !STAGE_HIDE.test(x.name)); { const c = ccStage(); if (c && !st.some((x) => x.name === c.name)) st.push(c); }
   const done = st.filter((x) => x.kind !== 'wait').length;
   const worst = st.map((x) => x.kind).filter((k) => k !== 'wait').sort((x, y) => rank(y) - rank(x))[0] || 'wait';
   const nw = st.filter((x) => x.kind === worst).length;
   const li = (x) => { const k = x.kind; return `<li class="s-${k}"><span class="ic">${ICON[k]}</span>
-      <div><div class="nm">${esc(stageName(x))}</div>${['ok', 'wait'].includes(k) ? '' : `<div class="cd"><span class="t-${k}">${esc(LABEL[k])}</span> · ${esc(koWhy(x.reason, x.code))}</div>`}</div>
+      <div><div class="nm">${esc(stageName(x))}</div>${x.sub ? `<div class="cd dim">${esc(x.sub)}</div>` : ''}${['ok', 'wait'].includes(k) ? '' : `<div class="cd"><span class="t-${k}">${esc(LABEL[k])}</span> · ${esc(koWhy(x.reason, x.code))}</div>`}</div>
       <div class="tm">${k === 'wait' ? '<span class="dim">대기</span>' : `<b>${esc(clockAt(s.day, x.end) || rel(x.end))}</b>${esc([clockAt(s.day, x.end) ? rel(x.end) : '', dur(x.start, x.end)].filter(Boolean).join(' · '))}`}</div></li>`; };
   const tl = st.length ? `<details class="card stg"><summary><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 단계` : '단계'}</b> · ${st.length}개 중 ${done}개 끝 · <span class="t-${worst}">${esc(LABEL[worst] || '')}${worst === 'warn' || worst === 'bad' ? ' ' + nw : ''}</span></span><span class="caret">▾</span></summary>
     <div class="dim tiny mt8">끝난 시각(한국) · 장마감 기준</div><ul class="tl">${st.map(li).join('')}</ul></details>` : '';
@@ -1486,7 +1513,7 @@ function cmpView(c) {
 }
 function postView(p) {
   if (!p) return '';
-  const head = `<div class="sec">사후 대조</div><div class="sec-sub dim small">T+10분 · 사본 시트(같은 T-67 시세) vs 파이썬</div>`;
+  const head = `<div class="sec">사후 대조</div><div class="sec-sub dim small">D:G 갱신 뒤 · 사본 시트(같은 T-67 시세) vs 파이썬</div>`;
   if (!p.res) return head + `<div class="card empty">${esc(p.empty || '기록 없음')}</div>`;
   const kk = (st) => (st === '정상' ? 'ok' : st === '차단' ? 'bad' : 'warn');
   const short = (w, st) => (w && String(w).length <= 7 ? w : st);       // 칩은 짧게, 긴 설명은 아래 줄로
@@ -1740,9 +1767,9 @@ function viewSet(part) {
     <tr><td class="rl">IBS3</td>${multRows.map((m) => multCell('IBS3', m, m.ib, 0)).join('')}</tr><tr><td class="rl">TAIL</td>${multRows.map((m) => multCell('TAIL', m, m.ta, 0)).join('')}</tr></table></div></div>` : '';
   const etcC = etc.length ? `<div class="sec">⑤ 기타</div><div class="card">${table(etc)}</div>` : '';
   const roles = `<div class="sec">운용 구조</div><div class="card roles4">
-    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송</span>${NOORIG() || NOCMP() ? '' : '<span class="dim tiny">06:10 실전시트와 사후 대조</span>'}</div>
+    <div><span class="dim tiny">주문 계산</span><b>파이썬</b><span class="dim tiny">T-70 시세로 계산·전송</span>${NOORIG() || NOCMP() ? '' : '<span class="dim tiny">공식 종가 뒤 실전시트와 사후 대조</span>'}</div>
     <div><span class="dim tiny">알림·조작</span><b>텔레그램</b><span class="dim tiny">경보 + 하루 두 줄 요약 (소리 없이)</span></div>
-    <div><span class="dim tiny">상세 보기</span><b>앱 · 대시보드</b><span class="dim tiny">장마감 직후 · 장마감 23분 뒤 갱신</span></div>
+    <div><span class="dim tiny">상세 보기</span><b>앱 · 대시보드</b><span class="dim tiny">하루 마감(공식 종가 뒤) 갱신</span></div>
     <div><span class="dim tiny">수수료</span><b>${esc(feeText(fee))}</b></div></div>`;
   const exc = st.exc.length ? `<div class="sec">④ 계좌별 예외</div><div class="card rows">${st.exc.map((e) =>
     `<div class="r"><span>${esc(e.code)} <span class="c">${esc(e.cell)}</span></span><span>${esc(e.v)}${mark(diffAt(e.code, e.cell))}</span></div>`).join('')}</div>` : '';
