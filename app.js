@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.30h';
+const APP_VER = 'v12.30i';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -441,9 +441,11 @@ function ccHtml(a) {
   if (!it.length) return '';
   const dif = it.filter((x) => x.dec !== 'SAME');
   if (!dif.length) return '';   // v12.30f (운용자 12-30 08:43): 확정 종가로 계산해도 같은 주문이면 표시 안 함
-  return dif.map((x) => { const w = CC_OUTK[x.out]; const m = /실제 (.+?) → 확정 종가면 (.+?) · /.exec(String(x.txt)) || [];
+  // v12.30h (운용자 12-30 09:40 "확정 종가 구별되게, 그 밑에 매수 없음·매수"): 머리 칩 + 아래 줄
+  const anyW = dif.some((x) => CC_OUTK[x.out]);
+  return `<div class="cc-box ${anyW ? 'warn' : ''}"><div class="cc-h">확정 종가</div>` + dif.map((x) => { const w = CC_OUTK[x.out]; const m = /실제 (.+?) → 확정 종가면 (.+?) · /.exec(String(x.txt)) || [];
     const alt = m[2] === '없음' ? `${x.side} 없음` : `${x.side} ${m[2] || '?'}`;
-    return `<div class="cc-l ${w ? 'warn' : 'dim'}"><span>${w ? '⚠' : '·'} 확정 종가 <b>${esc(alt)}</b> <span class="tiny">(실제 ${esc(m[1] || '?')})</span></span><span class="cc-w">${esc(w || '결과 같음')}</span></div>`; }).join('');
+    return `<div class="cc-l ${w ? 'warn' : 'dim'}"><span>${w ? '⚠ ' : ''}<b>${esc(alt)}</b> <span class="tiny">(실제 ${esc(m[1] || '?')})</span></span><span class="cc-w">${esc(w || '결과 같음')}</span></div>`; }).join('') + '</div>';
 }
 function extBlock(f, title, cls) {
   if (!f.length) return '';
