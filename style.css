@@ -828,3 +828,4 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .btfold>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:6px}.btfold>summary::-webkit-details-marker{display:none}.btfold>summary .caret{margin-left:auto;transition:transform .2s}.btfold[open]>summary .caret{transform:rotate(180deg)}
 .btfold>summary.small{padding:8px 0 4px}
 .sg .v i.tiny{display:block;font-style:normal}
+.card>.btfold:first-child>summary.subh{margin-top:0;border-top:0;padding-top:0}

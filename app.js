@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.31d';
+const APP_VER = 'v12.31e';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2374,9 +2374,10 @@ function viewBt() {
   const sumCell = (v) => hasSum ? `<div class="v tsum">${won(v)}</div>` : '';
   const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(String(t.fx || '').replace(/\s*\(추정\)$/, ''))}${/\(추정\)$/.test(String(t.fx || '')) ? '<i class="est">추정</i>' : ''}</span></div>${cell(t.tF, t.gF)}${cell(t.tS, t.gS)}${sumCell(t.sum)}`).join('');
   const taxSum = b.taxSum ? `<div><b>합계</b></div>${cell(b.taxSum.tF, b.taxSum.gF)}${cell(b.taxSum.tS, b.taxSum.gS)}${sumCell(b.taxSum.sum)}` : '';
-  const tax = b.tax.length ? `<div class="sec">양도세 <span class="dim">${esc((b.taxSrc || '설정 탭 조건').replace(/^설정 탭/, '파이썬'))} · 전략별 기본공제 · 다음 해 5월 납부</span></div><div class="card">
+  // v12.31e (운용자 12-31 10:04): 양도세 표도 접기
+  const tax = b.tax.length ? `<div class="card"><details class="btfold"><summary class="subh">양도세 <span class="dim">펼치기 · 전략별 공제 · 다음 해 5월 납부</span><span class="caret">▾</span></summary>
       <div class="sg tax${hasSum ? ' tax4' : ''}"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v th2">IBS3</div><div class="h v th2">TAIL</div>${hasSum ? '<div class="h v th2 ths">합계</div>' : ''}${taxRows}${taxSum}</div>
-      <div class="dim tiny mt8">큰 글씨 = 세금(원), 작은 글씨 = 그해 실현손익(달러). ${esc(b.taxNote)}</div></div>` : '';
+      <div class="dim tiny mt8">큰 글씨 = 세금(원), 작은 글씨 = 그해 실현손익(달러). ${esc(b.taxNote)}</div></details></div>` : '';
   return `<div class="bt">${hero}<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>${tax}${hold}${foot}</div>`;
 }
 function viewHist() {
