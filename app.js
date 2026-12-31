@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.31b';
+const APP_VER = 'v12.31c';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2331,7 +2331,7 @@ function viewBt() {
       return `<div>${esc(y.y)}</div><div class="v ${plCls(f)}">${esc(f)}<div class="n dim">${esc(endOf(y.y, iF))}</div></div><div class="v ${plCls(s2)}${s2 !== f && s2 !== '-' ? ' t-warn' : ''}">${esc(s2)}<div class="n dim">${esc(b.tabErr ? '' : endOf(y.y, iS))}</div></div>`; };
     // v12.31b (운용자 12-31 09:58): 최근 2개 연도만 보이고, 그 앞 연도는 접기
     const pnlNew = b.pnl.slice(-2).map(pnlRow).join(''), pnlOld = b.pnl.slice(0, -2).reverse().map(pnlRow).join('');
-    const pnl = pnlNew;
+    const pnl = pnlNew, pnlAll = b.pnl.map(pnlRow).join('');   // v12.31c (운용자 10:03): 연도별 손익 전부 접기
     const yr = b.yr.map((y) => { const f = y.v[iF] || '-', s2 = b.tabErr ? '-' : (y.v[iS] || '-');
       return `<div>${esc(y.y)}</div><div class="v ${plCls(f)}">${esc(f)}</div><div class="v ${plCls(s2)}">${esc(s2)}</div>`; }).join('');
     // RC198 cell: '125회 (59%) · +4.1% (52%)' -> top '125회 · +4.1%', below '(59%)  (52%)'
@@ -2354,7 +2354,7 @@ function viewBt() {
     const tiles = `<div class="kpis btk">${tile('최종 자산', '최종 자산', 'k-n')}${tile('연평균 수익률', '연평균')}${tile('최대 낙폭(MDD)', '최대 낙폭')}${tile('승률(매도 기준)', '승률', 'k-n')}</div>`;
     return `<div class="sec bts-sec">${btSplitHead(b, kind)}</div><div class="card">${tiles}<div class="chartbox">${no ? eqChart(b.mo, iS, null, true) : eqChart(b.mo, iF, b.tabErr ? null : iS)}</div>
       <div class="subh">상세 지표${b.kpiTax ? '<span class="dim">괄호 = 세후 · 양도세를 다음 해 5월 그 전략 계좌에서 냈다면 (전략별 공제)</span>' : ''}</div><div class="sg${no ? ' one' : ''}"><div class="h">항목</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${rows}</div>
-      ${pnl ? `<div class="subh">연도별 손익 <span class="dim">아래 작은 글씨 = 연말 자산 (그해 수익률)</span></div><div class="sg${no ? ' one' : ''}"><div class="h">연도</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${pnl}</div>${pnlOld ? `<details class="btfold"><summary class="dim small">이전 연도 ${b.pnl.length - 2}개 펼치기<span class="caret">▾</span></summary><div class="sg${no ? ' one' : ''}">${pnlOld}</div></details>` : ''}` : ''}
+      ${b.pnl.length ? `<details class="btfold"><summary class="subh">연도별 손익 <span class="dim">펼치기 · 아래 작은 글씨 = 연말 자산 (그해 수익률)</span><span class="caret">▾</span></summary><div class="sg${no ? ' one' : ''}"><div class="h">연도</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${pnlAll}</div></details>` : ''}
       <div class="subh">매도 분석 <span class="dim">횟수 · 평균 수익률, 괄호 = 비중(횟수 / 실현 손익)</span></div><div class="sg${no ? ' one' : ''}"><div class="h">구분</div><div class="h v">백테스트</div><div class="h v">파이썬</div>${sl}</div></div>`;
   };
   const hold = b.kpi['총수익률'] ? `<div class="dim small mt8">SOXL 존버(사서 들고만 있기): ${esc((b.kpi['최종 자산'] || [])[4] || '')} · 총 ${esc(b.kpi['총수익률'][4] || '-')} · 연 ${esc((b.kpi['연평균 수익률'] || [])[4] || '-')} · MDD ${esc((b.kpi['최대 낙폭(MDD)'] || [])[4] || '-')}</div>` : '';
