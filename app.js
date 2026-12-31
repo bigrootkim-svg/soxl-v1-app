@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.30k';
+const APP_VER = 'v12.31a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -597,7 +597,7 @@ function viewHome() {
   const li = (x) => { const k = x.kind; return `<li class="s-${k}"><span class="ic">${ICON[k]}</span>
       <div><div class="nm">${esc(stageName(x))}</div>${x.sub ? `<div class="cd dim">${esc(x.sub)}</div>` : ''}${['ok', 'wait'].includes(k) ? '' : `<div class="cd"><span class="t-${k}">${esc(LABEL[k])}</span> · ${esc(koWhy(x.reason, x.code))}</div>`}</div>
       <div class="tm">${k === 'wait' ? '<span class="dim">대기</span>' : `<b>${esc(clockAt(s.day, x.end) || rel(x.end))}</b>${esc([clockAt(s.day, x.end) ? rel(x.end) : '', dur(x.start, x.end)].filter(Boolean).join(' · '))}`}</div></li>`; };
-  const tl = st.length ? `<details class="card stg"><summary><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 단계` : '단계'}</b> · ${st.length}개 중 ${done}개 끝 · <span class="t-${worst}">${esc(LABEL[worst] || '')}${worst === 'warn' || worst === 'bad' ? ' ' + nw : ''}</span></span><span class="caret">▾</span></summary>
+  const tl = st.length ? `<details class="card stg"${worst === 'warn' || worst === 'bad' ? ' open' : ''}><summary><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 단계` : '단계'}</b> · ${st.length}개 중 ${done}개 끝 · <span class="t-${worst}">${esc(LABEL[worst] || '')}${worst === 'warn' || worst === 'bad' ? ' ' + nw : ''}</span></span><span class="caret">▾</span></summary>
     <div class="dim tiny mt8">끝난 시각(한국) · 장마감 기준</div><ul class="tl">${st.map(li).join('')}</ul></details>` : '';
   // v12.25o (운용자 12-25 22:09 "오늘탭 계좌가 필요하나? 계좌탭과 중복"): 계좌 카드·소유자 버튼 뺌 → 주문 요약 한 줄(누르면 계좌 탭)
   const allV1 = o ? o.orders.filter((x) => !EXTK(x)) : [];
