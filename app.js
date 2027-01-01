@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v1.01f';
+const APP_VER = 'v1.01g';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -966,7 +966,7 @@ function realizedSection(owner) {
   if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
   return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b></div>
     <div class="rz-r rz-h rz-n${cols.length} rz-x"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span><span class="rz-sub">V1 매도분</span>합계</span><span class="rz-ext">🗡 암살자</span></div>${h}
-    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 · 수수료 무료 계좌) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만 · 🗡 암살자 = 같은 계좌 암살자 거래 손익(12-28부터)${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
+    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 · 수수료 무료 계좌) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만 · 🗡 암살자 = 같은 계좌 암살자 거래 손익(K 12-28부터 · S·O·C·G 12-01부터)${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
 }
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터
 const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
@@ -1060,7 +1060,7 @@ function viewAccounts() {
     const kQ = own ? (Q(oQ) || oQ + '주') : (x.qty || '-'), kA = own ? (oQ > 0 && oA ? P(oA) : '-') : (x.avg || '-');
     const kPct = own ? (oPct == null ? '-' : (oPct >= 0 ? '+' : '') + oPct.toFixed(2) + '%') : (x.pct || '-');
     const kUsd = own ? (oUsd == null ? '' : (oUsd >= 0 ? '+$' : '-$') + Math.abs(oUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : usd;
-    return `<div class="card${isSim ? ' simc' : ''}"><div class="acct-h"><span class="acct-hl"><b>${esc(NAME(x.code))}</b>${NAME(x.code) !== String(x.code) ? ` <span class="dim tiny">${esc(x.code)}</span>` : ""}${isSim ? (x.ro ? ' <span class="chip s-run">조회 전용</span>' : ' <span class="chip s-skip">모의</span>') : ''}<span class="acct-hc">${mini}${isSim ? (x.ro ? '<span class="tiny dim blk">앱키 있음 · 조회만 · 주문은 모의</span>' : '<span class="tiny dim blk">앱키 없음 · 파이썬 장부 · 실제 주문 없음</span>') : since}</span></span></div>
+    return `<div class="card${isSim ? ' simc' : ''}"><div class="acct-h"><span class="acct-hl"><span class="acct-nm"><span><b>${esc(NAME(x.code))}</b>${isSim ? (x.ro ? ' <span class="chip s-run">조회 전용</span>' : ' <span class="chip s-skip">모의</span>') : ''}</span>${NAME(x.code) !== String(x.code) ? `<span class="dim tiny acct-id">${esc(x.code)}</span>` : ""}</span><span class="acct-hc">${mini}${isSim ? (x.ro ? '<span class="tiny dim blk">앱키 있음 · 조회만 · 주문은 모의</span>' : '<span class="tiny dim blk">앱키 없음 · 파이썬 장부 · 실제 주문 없음</span>') : since}</span></span></div>
       <div class="kpis acct-k"><div class="kpi"><small>${isSim ? '엔진 보유' : '보유'}</small><b>${esc(kQ)}</b>${othTxt}</div>
         <div class="kpi"><small>${isSim ? '엔진 평단' : '평단'}</small><b>${esc(kA)}</b></div>
         <div class="kpi"><small>평가손익</small><b class="${plCls(kPct)}">${esc(kPct)}</b><span class="dim tiny ${plCls(kUsd)}">${esc(kUsd)}</span></div>

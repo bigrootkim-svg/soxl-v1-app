@@ -838,3 +838,6 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .steps3 span.on.live{background:var(--okbg);color:var(--ok)}
 
 .rz-r.rz-h .rz-sub{display:block;font-size:10px;line-height:1.2;opacity:.85}   /* v1.01e: 'V1 매도분' 을 합계 머리글 위로 (운용자 1/1) */
+/* v1.01g: 계좌 카드 ID를 이름 밑으로 (관리자 1/1 13:11) */
+.acct-nm{display:flex;flex-direction:column;flex:none;min-width:0}
+.acct-nm .acct-id{margin-top:1px;white-space:nowrap}
