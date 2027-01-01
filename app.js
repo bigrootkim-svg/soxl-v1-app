@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v1.01d';
+const APP_VER = 'v1.01e';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -964,8 +964,8 @@ function realizedSection(owner) {
   const years = [...new Set(mine.filter((r) => r.day.slice(0, 4) !== curY).map((r) => r.day.slice(0, 4)))].sort().reverse()
     .filter((y) => hasV1(mine.filter((r) => r.day.slice(0, 4) === y)));
   if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
-  return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b><span class="tiny dim">V1 매도분</span></div>
-    <div class="rz-r rz-h rz-n${cols.length} rz-x"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span>합계</span><span class="rz-ext">🗡 암살자</span></div>${h}
+  return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b></div>
+    <div class="rz-r rz-h rz-n${cols.length} rz-x"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span><span class="rz-sub">V1 매도분</span>합계</span><span class="rz-ext">🗡 암살자</span></div>${h}
     <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 · 수수료 무료 계좌) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만 · 🗡 암살자 = 같은 계좌 암살자 거래 손익(12-28부터)${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
 }
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터

@@ -836,3 +836,5 @@ button.primary.golive,.row button.primary.golive{background:#f59e0b;color:#1a130
 .steps3 span small{display:block;font-size:10px;font-weight:500;margin-top:2px}
 .steps3 span.on{background:rgba(96,165,250,.16);color:var(--accent)}
 .steps3 span.on.live{background:var(--okbg);color:var(--ok)}
+
+.rz-r.rz-h .rz-sub{display:block;font-size:10px;line-height:1.2;opacity:.85}   /* v1.01e: 'V1 매도분' 을 합계 머리글 위로 (운용자 1/1) */
