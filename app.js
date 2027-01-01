@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v1.01c';
+const APP_VER = 'v1.01d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1850,7 +1850,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
     return bal == null ? null : Math.ceil(bal - 1e-9); };
   const rows = st.acct.slice().sort(byCode((a) => a.code)).map((a) => {
     const id = String(a.code), stt = R.status[id] || '', name = String(a.name || '').trim() || id, on = String(a.use).trim() !== '꺼짐';
-    const tag = stt === '실전' ? '<span class="tag live">실전</span>' : '<span class="tag">모의</span>';
+    const tag = stt === '실전' ? '<span class="tag live">실전</span>' : stt === '조회 전용' ? '<span class="tag ro">조회</span>' : '<span class="tag">모의</span>';   // v1.01d (RC338)
     const pend = Object.values(acctReqs).some((q) => q.id === id) ? '<span class="tag ref">처리 중</span>' : '';
     const sd = seed(a);
     return `<div class="acc1${stt === '실전' ? '' : ' sim'}" data-act="ac-edit" data-id="${esc(id)}" title="ID ${esc(id)}"><span class="udot ${on ? 'on' : 'off'}"></span>
@@ -1858,7 +1858,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
       <span class="kd">${esc(a.kind || '?')}<i class="spn">${esc(String(splitOfAcct(id, a.kind) || ''))}</i></span><span class="dt">${esc(String(a.start || '-').slice(5) || '-')}${markOf ? markOf(a) : ''}</span>
       <span class="sd">${sd == null ? '–' : sd ? USD0(sd) : '$0'}</span></div>`;
   }).join('');
-  const recent = R.res.slice(0, 3).map((x) => `<div class="tiny ${/^RC297_(REGISTERED|NO_KEY|KEY_ADDED|KEY_REPLACED|LIVE_SET|SIM_SET)/.test(x.code) ? 'dim' : 't-warn'}">${esc(x.when)} ${esc(x.id)} · ${esc(ACCT_RES_KO[x.code] || x.note || x.code)}</div>`).join('');
+  const recent = R.res.slice(0, 3).map((x) => `<div class="tiny ${/^(RC297_(REGISTERED|NO_KEY|KEY_ADDED|KEY_REPLACED|LIVE_SET|SIM_SET)|RC338_REGISTERED)/.test(x.code) ? 'dim' : 't-warn'}">${esc(x.when)} ${esc(x.id)} · ${esc(ACCT_RES_KO[x.code] || x.note || x.code)}</div>`).join('');
   const waiting = Object.keys(acctReqs).length ? '<div class="tiny dim mt8">요청은 서버가 1~2분 안에 처리해요 (장 시간 앞뒤에는 그 뒤에)</div>' : '';
   const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤 새 계좌·앱키 등록을 쓸 수 있어요</div>';
   return `<div class="sec">계좌목록 <span class="dim">● 운용 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div><div class="card">
