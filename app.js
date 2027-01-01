@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v1.01a';
+const APP_VER = 'v1.01b';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -788,6 +788,9 @@ function parseLive(rows) {     // RC218: '현재' 탭 = 앱을 열 때 서버가
     const id = RID(r), ow = ['계좌', '예상', '여유', '출처', '예수금'].includes(r[0]) ? FIXOWN(r[1], id) : r[1];
     if (r[0] === '계좌') o.accts.push({ id, owner: ow, kind: r[2], tot: num(r[3]), frcr: num(r[4]), estm: num(r[5]), qty: num(r[6]), avg: num(r[7]) });
     if (r[0] === '세션') o.sess = { day: r[1], phase: r[2], close: r[3], pre: r[4], next: r[5], npre: r[6], at: r[7] };    // RC220
+    // v1.01b (운용자 01-01 09:57): '현재' 탭이 장중에 쓴 뒤 안 바뀌면(휴장·조용한 시간) 단계가 '정규장'에 멈춤 → 장마감이 지났으면 앱이 단계를 바꿔 봄
+    if (r[0] === '세션' && ['프리장', '정규장'].includes(o.sess.phase)) { const c = kstMs(o.sess.close);
+      if (c != null && Date.now() >= c) { o.sess.phase = Date.now() >= c + 4 * 3600e3 ? '하루 마감' : '애프터장'; o.sess.stale = true; } }
     if (r[0] === '시세') o.quote = { o: num(r[1]), h: num(r[2]), l: num(r[3]), c: num(r[4]), at: r[5] };
     if (r[0] === '예상') o.prev.push({ id, owner: ow, kind: r[2], bpx: num(r[3]), bq: num(r[4]), spx: num(r[5]), sq: num(r[6]), note: r[7] || '' });
     if (r[0] === '여유') o.runway.push({ id, owner: ow, kind: r[2], n: r[3] === '' ? '' : num(r[3]), st: r[4] || '', target: r[5] || '', at: r[6] || '', basis: String(r[7] || '') });   // RC329: basis 'PRE <시각>' = 프리장 시작 잔액 · 'NOW' = 지금 값으로 다시 셈   // RC221
@@ -797,12 +800,17 @@ function parseLive(rows) {     // RC218: '현재' 탭 = 앱을 열 때 서버가
   return o;
 }
 let liveReq = '', liveTries = 0, liveTimer = null;
-function untilKst(t) {     // 'MM-DD(목) HH:MM' (KST) -> '1시간 40분' (from now)
-  const m = /^(\d\d)-(\d\d)\(.\) (\d\d):(\d\d)$/.exec(String(t || '')); if (!m) return '';
-  const now = new Date(); let y = now.getUTCFullYear();
+function kstMs(t) {        // v1.01b: 'MM-DD(목) HH:MM' (KST) -> epoch ms, 연도는 지금과 가까운 쪽 (12-31 ↔ 01-01 넘어갈 때)
+  const m = /^(\d\d)-(\d\d)\(.\) (\d\d):(\d\d)$/.exec(String(t || '')); if (!m) return null;
+  const now = Date.now(), y = new Date(now).getUTCFullYear();
   let ms = Date.UTC(y, +m[1] - 1, +m[2], +m[3] - 9, +m[4]);
-  if (ms - now.getTime() < -200 * 864e5) ms = Date.UTC(y + 1, +m[1] - 1, +m[2], +m[3] - 9, +m[4]);
-  const d = Math.round((ms - now.getTime()) / 60000); if (d <= 0) return '';
+  if (ms - now < -200 * 864e5) ms = Date.UTC(y + 1, +m[1] - 1, +m[2], +m[3] - 9, +m[4]);
+  else if (ms - now > 200 * 864e5) ms = Date.UTC(y - 1, +m[1] - 1, +m[2], +m[3] - 9, +m[4]);
+  return ms;
+}
+function untilKst(t) {     // 'MM-DD(목) HH:MM' (KST) -> '1시간 40분' (from now)
+  const ms = kstMs(t); if (ms == null) return '';
+  const d = Math.round((ms - Date.now()) / 60000); if (d <= 0) return '';
   return d >= 60 ? `${Math.floor(d / 60)}시간 ${d % 60}분` : `${d}분`;
 }
 function sessionCard(L, sumDay) {   // RC220: the app's day = the NY session from its pre-market
