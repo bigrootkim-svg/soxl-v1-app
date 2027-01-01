@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v1.01g';
+const APP_VER = 'v1.01h';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1263,9 +1263,10 @@ function fixHtml(code) {
   const needH = need.map((x) => `<div class="fx-need"><b>🚨 ${fx.length ? '남은 ' : ''}수동 ${esc(x.side)} ${esc(Q(x.q) || x.q + '주')}</b> <span class="dim">· 기준가 ${esc(P(f.close))}</span>
       <div class="tiny">${esc(x.why)} — ${esc(x.desc)}</div>${open ? `<div class="tiny dim">애프터장·데이장에서 ${esc(until)} 전까지</div>` : ''}</div>`).join('');
   const trH = tr.map((x) => { const a = fixAnswered(x.no);
-    const btn = a && a.yes ? `<span class="t-ok">V1분으로 넣음 ✓</span> <button class="undo-b" data-act="v1-undo" data-code="${esc(c6)}" data-id="${esc(a.id)}">취소</button>`
-      : a && a.no ? `<span class="dim">V1 아님</span> <button class="undo-b" data-act="cc-ask" data-no="${esc(x.no)}">다시 묻기</button>`
-      : `<span class="fx-q">V1분으로 넣을까요?</span><button class="mini" data-act="cc-yes" data-code="${esc(c6)}" data-no="${esc(x.no)}" data-side="${esc(x.side)}" data-q="${esc(x.q)}" data-px="${esc(x.px)}" data-day="${esc(f.day)}">V1분으로</button><button class="mini ghost" data-act="cc-no" data-no="${esc(x.no)}">V1 아님</button>`;
+    const kd = KIND(code);   // (운용자 01-01 23:46): 'V1분' → 전략 이름 'IBS3분'·'TAIL분'
+    const btn = a && a.yes ? `<span class="t-ok">${esc(kd)}분으로 넣음 ✓</span> <button class="undo-b" data-act="v1-undo" data-code="${esc(c6)}" data-id="${esc(a.id)}">취소</button>`
+      : a && a.no ? `<span class="dim">${esc(kd)} 아님</span> <button class="undo-b" data-act="cc-ask" data-no="${esc(x.no)}">다시 묻기</button>`
+      : `<span class="fx-q">${esc(kd)}분으로 넣을까요?</span><button class="mini" data-act="cc-yes" data-code="${esc(c6)}" data-no="${esc(x.no)}" data-side="${esc(x.side)}" data-q="${esc(x.q)}" data-px="${esc(x.px)}" data-day="${esc(f.day)}">${esc(kd)}분으로</button><button class="mini ghost" data-act="cc-no" data-no="${esc(x.no)}">${esc(kd)} 아님</button>`;
     return `<div class="fx-tr"><div><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span> <b>${esc(Q(x.q) || x.q + '주')} @${esc(P(x.px))}</b> <span class="dim tiny">${esc(x.at)} 수동</span></div><div class="fx-b">${btn}</div></div>`; }).join('');
   const fxH = fx.map((x) => { const done = /^체결/.test(String(x.st)); return `<div class="fx-tr"><div><span class="side ${x.side === '매수' ? 'buy' : 'sell'}">${esc(x.side)}</span> <b>${esc(Q(x.q) || x.q + '주')} @${esc(P(x.px))}</b> <span class="dim tiny">V1 보정 · ${esc(x.leg)}</span></div><div class="fx-b"><span class="${done ? 't-ok' : 'dim'}">${esc(x.st)}${done ? ' · V1 장부 반영' : ''}</span></div></div>`; }).join('');
   const empty = need.length && !tr.length ? `<div class="tiny dim">${open ? '아직 수동 매매 기록 없음 · 10분마다 확인' : '그 시간 안에 수동 매매 없음'}</div>` : '';
@@ -1277,7 +1278,7 @@ function fixTodo() {           // 오늘 탭 할 일
   const out = [], e = fixEnd(f.day), k = e ? kstParts(e) : null, until = k ? `${k.hh}:${k.mi}` : '';
   f.need.forEach((x) => { if (!f.trades.some((t) => t.code.slice(0, 6) === x.code.slice(0, 6) && t.side === x.side))
     out.push({ k: 'bad', tag: '수동 매매', t: `${NAME(x.code)} 수동 ${x.side} ${Q(x.q) || x.q + '주'} · 기준가 ${P(f.close)}`, d: `확정 종가 대조 ${x.why} — 애프터장·데이장 ${until} 전까지` }); });
-  f.trades.forEach((x) => { if (!fixAnswered(x.no)) out.push({ k: 'warn', tag: '답 필요', t: `${NAME(x.code)} 수동 ${x.side} ${Q(x.q) || x.q + '주'} @${P(x.px)} — V1분으로 넣을까요?`, d: '계좌 탭 카드에서 고르세요' }); });
+  f.trades.forEach((x) => { if (!fixAnswered(x.no)) out.push({ k: 'warn', tag: '답 필요', t: `${NAME(x.code)} 수동 ${x.side} ${Q(x.q) || x.q + '주'} @${P(x.px)} — ${KIND(x.code)}분으로 넣을까요?`, d: '계좌 탭 카드에서 고르세요' }); });
   return out;
 }
 async function ccYes(b) {
