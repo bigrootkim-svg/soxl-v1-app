@@ -964,8 +964,8 @@ function realizedSection(owner) {
   const years = [...new Set(mine.filter((r) => r.day.slice(0, 4) !== curY).map((r) => r.day.slice(0, 4)))].sort().reverse()
     .filter((y) => hasV1(mine.filter((r) => r.day.slice(0, 4) === y)));
   if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
-  return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b></div>
-    <div class="rz-r rz-h rz-n${cols.length} rz-x"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span><span class="rz-sub">V1 매도분</span>합계</span><span class="rz-ext">🗡 암살자</span></div>${h}
+  return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b><span class="tiny dim">V1 매도분</span></div>
+    <div class="rz-r rz-h rz-n${cols.length} rz-x"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span>합계</span><span class="rz-ext">🗡 암살자</span></div>${h}
     <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 · 수수료 무료 계좌) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만 · 🗡 암살자 = 같은 계좌 암살자 거래 손익(12-28부터)${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
 }
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 소유자(K)부터
@@ -1048,7 +1048,7 @@ function viewAccounts() {
     const hasN = !!lr && lr.n != null && lr.n !== '';
     const rcls = hasN ? (lr.st === '부족' ? 't-bad' : lr.st === '충분' ? 't-ok' : 't-warn') : '';
     const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${isSim ? '' : ''}${!isSim && lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}</span>`;
-    const realQ = Math.max(num(String(x.qty || '').replace(/[^0-9.]/g, '')) || 0, lv && num(lv.qty) ? num(lv.qty) : 0);
+    const realQ = v1HeldOf(x);   // v1.01e: 새로 시작 막기 = V1 보유분만 (암살자·수동 몫은 빼고)
     const since = seed != null ? sinceLine(x.since, String(x.code).slice(0, 6), anyUndo) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
     // v12.20b: 실계좌 보유·평단·평가손익 = 그 전략(V1 장부) 몫만, 수동·암살자 몫은 보유 칸 아래 작게 '그 밖 n주'
     const own = !isSim && x.real && x.v1q !== undefined && String(x.v1q) !== '';
@@ -1166,7 +1166,7 @@ function nsBox(x, realQ, SET, S) {
   const lgL = (parseLog(data.tabs['일자별기록']) || { acct: {} }).acct[code] || [];
   const lgBtn = `<button class="mini${logOpen[code] ? '' : ' ghost'}" data-act="lg-open" data-code="${esc(code)}">일자별 기록</button>`;   // v12.18zg: '· n줄' 뺌
   if (nsOpen !== code) return `<div class="ns-row"><span class="ns-l">${lgBtn}${done && !done.ok ? `<span class="small t-bad">${esc(done.text)}</span>` : ''}</span><span>${undoBtn}</span></div>${logOpen[code] ? acctLog(code) : ''}`;
-  if (realQ > 0) return `<div class="ns-box"><b class="small">새로 시작</b><div class="small t-warn mt8">⚠ 지금 ${esc(realQ)}주 보유 중이라 새로 시작할 수 없어요. 매도로 0주가 된 뒤에 하세요.</div><div class="btedit"><button class="mini ghost" data-act="ns-x">닫기</button></div></div>`;
+  if (realQ > 0) return `<div class="ns-box"><b class="small">새로 시작</b><div class="small t-warn mt8">⚠ V1 장부에 ${esc(realQ)}주 보유 중이라 새로 시작할 수 없어요. 매도로 0주가 된 뒤에 하세요.</div><div class="btedit"><button class="mini ghost" data-act="ns-x">닫기</button></div></div>`;
   const minF = nsMinFirst(S);
   return `<div class="ns-box"><b class="small">새로 시작 · ${esc(code)}</b>
     <div class="ns-f"><label class="small dim">첫 매매일</label><input id="nsFirst" type="date" min="${esc(minF)}" value="${esc(minF)}"></div>
@@ -1907,12 +1907,19 @@ function acctOpenNew() {
   acctWire(d);
   if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
 }
+// v1.01e (관리자 2027-01-01 13:00 "V1보유분 0이면 새로 시작 가능하게"): 실계좌 = '계좌현황' V1 보유(그 전략 장부), 없으면 보유 / 모의 = 엔진 보유
+function v1HeldOf(x) {
+  if (!x) return 0;
+  const n = (v) => num(String(v == null ? '' : v).replace(/[^0-9.]/g, ''));
+  const v1 = x.real && x.v1q != null && String(x.v1q).trim() !== '' ? n(x.v1q) : null;
+  return (v1 != null ? v1 : n(x.qty)) || 0;
+}
 function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창에서 (ID만 고정)
   const st = parseSet(data.tabs['설정']); const a = st && st.acct.find((x) => String(x.code) === id); if (!a) return;
   const R = parseAcctRes(data.tabs['계좌결과']) || { status: {}, made: {} };
   const stt = R.status[id] || '', A = parseAcct(data.tabs['계좌현황']);
-  const held = A ? (A.accts.find((x) => String(x.code).slice(0, 6) === id.slice(0, 6)) || {}).qty : '';
-  const heldN = num(String(held || '').replace(/[^0-9.]/g, '')) || 0;
+  const hx = A ? A.accts.find((x) => String(x.code).slice(0, 6) === id.slice(0, 6)) : null;
+  const heldN = v1HeldOf(hx), held = heldN + '주 (V1)';   // v1.01e: V1 보유분만
   const live = stt === '실전', on = String(a.use).trim() !== '꺼짐';
   const S = parseSummary(data.tabs['요약']), first = nsMinFirst(S);
   const curSeed = (() => { const bal = num(String(a.bal || '').replace(/[$,\s]/g, ''));   // RC299: 시드 = 입력 금액 그대로
