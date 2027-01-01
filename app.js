@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v1.01b';
+const APP_VER = 'v1.01c';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -996,7 +996,7 @@ function viewAccounts() {
   if (!a) return '<div class="card empty">계좌 현황이 아직 없습니다<br><span class="dim">서버 RC187 설치 뒤 대시보드 게시 때 나옵니다</span></div>';
   const tt = parseTotal(data.tabs['총현황']);
   { const RS = (parseAcctRes(data.tabs['계좌결과']) || {}).status || {};   // v12.26f: 실전·모의는 '계좌결과' 상태(바로 갱신)가 우선 — 계좌현황은 거래일 게시 때만 바뀜
-    a.accts.forEach((x) => { const st = RS[String(x.code)]; if (st === '실전') x.real = true; else if (st === '모의') x.real = false; }); }
+    a.accts.forEach((x) => { const st = RS[String(x.code)]; if (st === '실전') x.real = true; else if (st === '모의' || st === '조회 전용') { x.real = false; x.ro = st === '조회 전용'; } }); }   // v1.01c (RC338): 조회 전용 = 읽기만, 주문은 모의
   if (parseSet(data.tabs['설정'])) a.accts = a.accts.filter((x) => x.real || setAcct(x.code));   // v12.26e: 설정에서 지운 모의 계좌(예 G_TAIL)는 탭·카드에서 뺌
   const seen = new Set(a.accts.map((x) => OWN(x.code)));   // v12.25t: 계좌가 있는 소유자만 (총현황의 옛 소유자 이름은 탭으로 안 만듦)
   const owners = OWN_ORDER.filter((k) => seen.has(k)).concat([...seen].filter((k) => !OWN_ORDER.includes(k)).sort());
@@ -1060,7 +1060,7 @@ function viewAccounts() {
     const kQ = own ? (Q(oQ) || oQ + '주') : (x.qty || '-'), kA = own ? (oQ > 0 && oA ? P(oA) : '-') : (x.avg || '-');
     const kPct = own ? (oPct == null ? '-' : (oPct >= 0 ? '+' : '') + oPct.toFixed(2) + '%') : (x.pct || '-');
     const kUsd = own ? (oUsd == null ? '' : (oUsd >= 0 ? '+$' : '-$') + Math.abs(oUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : usd;
-    return `<div class="card${isSim ? ' simc' : ''}"><div class="acct-h"><span class="acct-hl"><b>${esc(NAME(x.code))}</b>${NAME(x.code) !== String(x.code) ? ` <span class="dim tiny">${esc(x.code)}</span>` : ""}${isSim ? ' <span class="chip s-skip">모의</span>' : ''}<span class="acct-hc">${mini}${isSim ? '<span class="tiny dim blk">앱키 없음 · 파이썬 장부 · 실제 주문 없음</span>' : since}</span></span></div>
+    return `<div class="card${isSim ? ' simc' : ''}"><div class="acct-h"><span class="acct-hl"><b>${esc(NAME(x.code))}</b>${NAME(x.code) !== String(x.code) ? ` <span class="dim tiny">${esc(x.code)}</span>` : ""}${isSim ? (x.ro ? ' <span class="chip s-run">조회 전용</span>' : ' <span class="chip s-skip">모의</span>') : ''}<span class="acct-hc">${mini}${isSim ? (x.ro ? '<span class="tiny dim blk">앱키 있음 · 조회만 · 주문은 모의</span>' : '<span class="tiny dim blk">앱키 없음 · 파이썬 장부 · 실제 주문 없음</span>') : since}</span></span></div>
       <div class="kpis acct-k"><div class="kpi"><small>${isSim ? '엔진 보유' : '보유'}</small><b>${esc(kQ)}</b>${othTxt}</div>
         <div class="kpi"><small>${isSim ? '엔진 평단' : '평단'}</small><b>${esc(kA)}</b></div>
         <div class="kpi"><small>평가손익</small><b class="${plCls(kPct)}">${esc(kPct)}</b><span class="dim tiny ${plCls(kUsd)}">${esc(kUsd)}</span></div>
@@ -1374,7 +1374,7 @@ function srcMap() {
   ((L && L.src) || []).forEach((r) => { m[r.id || (r.owner + '_' + r.kind)] = r.ok && r.src === 'PYTHON' ? 'PYTHON' : 'SHEET'; });
   // v12.26h: 출처가 파이썬이어도 '계좌결과' 상태가 모의인 계좌는 실주문 표시(🐍) 안 함 — 주문 계산 출처일 뿐, 실제 전송은 실전 계좌만
   const RS = (data && parseAcctRes(data.tabs['계좌결과']) || {}).status || {};
-  Object.keys(m).forEach((c) => { if (RS[c] === '모의') m[c] = 'SIM'; });
+  Object.keys(m).forEach((c) => { if (RS[c] === '모의' || RS[c] === '조회 전용') m[c] = 'SIM'; });
   return m;
 }
 function liveKinds() {           // {IBS3: ['K_IBS3'], TAIL: []} — 파이썬 실주문 계좌가 있는 전략
@@ -1799,8 +1799,8 @@ function viewSet(part) {
 const ACCT_ERR = { SPLITS: '분할수는 정해 둔 값에서 골라 주세요 (IBS3 9·10·12, TAIL 8·9·10)', OWNER_FULL: '소유자 한 명에 계좌는 최대 4개예요', RC305_OWNER_ACCOUNT_LIMIT: '소유자 한 명에 계좌는 최대 4개예요', ID: '계좌 ID 형식이 맞지 않아요 (영문 대문자·숫자·밑줄 3~12자, 숫자 4개 연속 불가)', ID_TAKEN: '이미 있는 계좌 ID예요', NAME_TAKEN: '다른 계좌가 쓰는 이름이에요',
   KIND: '전략을 고르세요', DATE: '시작일(첫 매매일)이 맞지 않아요', BAL: '계좌잔액은 숫자로', RATE: '가상증률은 0~100%', CIPHER: '앱키 잠금이 맞지 않아요', HOLDING: '보유 중이라 전략을 못 바꿔요',
   NO_BLOCK: "'설정' 탭 ① 계좌 블록을 찾지 못했어요", NO_ROW: "'설정' 탭에 이 계좌 줄이 없어요", CONFIRM: "확인 칸에 '실전'을 입력하세요", KEY: '비밀키가 맞지 않아요' };
-const ACCT_RES_KO = { RC297_REGISTERED_SIM: '등록 완료 · 모의로 시작', RC297_NO_KEY_SIM_ONLY: '앱키 없이 등록 · 파이썬 모의 계산만', RC297_KEY_ADDED_SIM: '앱키 등록 · 모의로 시작',
-  RC297_KEY_REPLACED: '앱키 교체 완료', RC297_LIVE_SET: '실전으로 올림 · 다음 사전점검부터', RC297_SIM_SET: '모의로 내림', RC297_ID_TAKEN: '이미 있는 계좌 ID', RC297_APP_KEY_ALREADY_USED: '다른 계좌가 쓰는 앱키',
+const ACCT_RES_KO = { RC338_REGISTERED_READ_ONLY: '등록 완료 · 조회 전용으로 시작 (주문은 모의) · 실전은 ④에서', RC297_REGISTERED_SIM: '등록 완료 · 모의로 시작', RC297_NO_KEY_SIM_ONLY: '앱키 없이 등록 · 모의 (파이썬 계산만)', RC297_KEY_ADDED_SIM: '앱키 등록 · 조회 전용으로 시작 (주문은 모의)',
+  RC297_KEY_REPLACED: '앱키 교체 완료', RC297_LIVE_SET: '실전으로 올림 · 다음 사전점검부터', RC297_SIM_SET: '조회 전용으로 내림 (주문은 모의)', RC297_ID_TAKEN: '이미 있는 계좌 ID', RC297_APP_KEY_ALREADY_USED: '다른 계좌가 쓰는 앱키',
   RC297_TOKEN_FAILED: '앱키로 토큰을 못 받음 — 앱키·시크릿 확인', RC297_LIVE_NEEDS_SHEET_INDEPENDENCE: '앱에서 만든 계좌는 아직 모의만 (원본 시트 없이 주문하는 단계 뒤 실전)',
   RC297_TOO_MANY_ACCOUNTS: '계좌는 최대 10개', RC297_CIPHER_OLD_KEY: '서버 공개키가 바뀜 — 앱을 새로 고친 뒤 다시', RC297_CRYPTO_LIBRARY_MISSING: '서버 암호 모듈 없음 — 서버 설치 다시' };
 function parseAcctRes(rows) {     // '계좌결과' 탭: 1행 [계좌결과, 공개키, 키ID, 시각], '상태' 줄, 결과 줄
@@ -1922,7 +1922,7 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
   const lvCash = lvRow && lvRow.estm != null ? Math.floor(lvRow.estm) : null, lvSeed = lvCash != null ? lvCash : curSeed;
   const lock = heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 보유 중엔 바꿀 수 없어요 (0주가 된 날 바꾸고 같은 날 새로 시작)</div>` : '';
   const d = acctDlg();
-  d.innerHTML = `<form method="dialog" id="acForm"><h2>${esc(String(a.name || '').trim() || id)} ${live ? '<span class="tag live">실전</span>' : '<span class="tag">모의</span>'}</h2>
+  d.innerHTML = `<form method="dialog" id="acForm"><h2>${esc(String(a.name || '').trim() || id)} ${live ? '<span class="tag live">실전</span>' : stt === '조회 전용' ? '<span class="tag ro">조회 전용</span>' : '<span class="tag">모의</span>'}</h2>
     <p class="muted tiny">ID ${esc(id)} (고정 · 기록은 ID로 이어짐)${heldN > 0 ? ' · 보유 ' + esc(held) : ' · 보유 0주'}</p>
     <div class="acgrid"><div>
     <div class="acsec">① 기본</div>
@@ -1942,12 +1942,12 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     ${acctField('acSec', '시크릿', '', 'type="password" autocomplete="off"')}
     ${acctField('acExp', '만료일', '', 'type="date"')}
     <div class="row"><button type="button" data-ac="key">🔒 잠가서 보내기</button></div>
-    <div class="acsec">④ 실전 · 모의</div>
-    ${live ? `<div class="tiny dim">지금 실전 · 모의로 내리면 바로 실제 주문이 멈춰요</div><div class="row"><button type="button" class="ghost2" data-ac="sim">모의로 내리기</button></div>`
+    <div class="acsec">④ 모의 → 조회 전용 → 실전</div><div class="steps3"><span class="${!live && stt !== '조회 전용' ? 'on' : ''}">모의<small>앱키 없음</small></span><span class="${stt === '조회 전용' ? 'on' : ''}">조회 전용<small>읽기만 · 주문 모의</small></span><span class="${live ? 'on live' : ''}">실전<small>실제 주문</small></span></div>
+    ${live ? `<div class="tiny dim">지금 실전 · 조회 전용으로 내리면 바로 실제 주문이 멈춰요 (조회는 계속)</div><div class="row"><button type="button" class="ghost2" data-ac="sim">조회 전용으로 내리기</button></div>`
       : stt === '해지' ? '<div class="tiny dim">해지된 계좌 · 주문 안 함 (기록은 남음)</div>'
-      : !R.status[id] || stt === '앱키 없음' ? '<div class="tiny dim">지금 모의 · ③에서 앱키를 먼저 등록하면 실전으로 올릴 수 있어요</div>'
+      : !R.status[id] || stt === '앱키 없음' ? '<div class="tiny dim">지금 모의 · ③에서 앱키를 등록하면 조회 전용이 돼요 (실전은 그다음)</div>'
       : heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 실전 전환은 새로 시작과 함께라 0주일 때만 할 수 있어요</div>`
-      : `<div class="tiny dim">지금 모의 · 실전으로 올리면 <b>장부를 새로 시작</b>해요 (모의 기록은 남고, 장부는 실전 첫 매매일부터)</div>
+      : `<div class="tiny dim">지금 조회 전용 · 실전으로 올리면 <b>장부를 새로 시작</b>해요 (모의 기록은 남고, 장부는 실전 첫 매매일부터)</div>
     <div class="two">${acctField('acLvSeed', '실전 시드 (USD)', lvSeed == null ? '' : String(lvSeed), 'inputmode="decimal"')}${acctField('acLvStart', '실전 첫 매매일', first, `type="date" min="${first}"`)}</div>
     <div class="tiny dim">시드 기본값 = ${lvCash != null ? '메리츠 추정예수금' : '지금 시드'} · 다음 사전점검부터 실제 주문</div>
     <label>확인 칸에 '실전' 입력<input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">새로 시작 + 실전으로 올리기</button></div>`}
@@ -1974,8 +1974,7 @@ function acctWire(d) {
 function acctModeShow() {   // v12.25h: 세 칸 모두 = 실전, 모두 비움 = 모의
   const g = $('acGo'); if (!g || !$('acExp')) return;
   const n = ['acKey', 'acSec', 'acExp'].filter((i) => (($(i) || {}).value || '').trim()).length;
-  g.textContent = n === 3 ? '실전으로 등록' : '모의로 등록';
-  g.classList.toggle('golive', n === 3);
+  g.textContent = n === 3 ? '등록 (조회 전용으로 시작)' : '모의로 등록 (앱키 없이)';   // v1.01c (RC338): 새 키는 항상 조회 전용부터
 }
 // v12.27e: 계좌별 분할수 — 정해 둔 값에서 고름 (IBS3 9·10·12, TAIL 8·9·10). '설정' 탭 ④ 계좌별 예외(AC3)에 저장, 없으면 전략 기본값
 const SPLIT_CH = { IBS3: [9, 10, 12], TAIL: [8, 9, 10] };
@@ -2074,7 +2073,7 @@ async function acctAct(what, d) {
     if (!confirm(d.dataset.id + ' 계좌를 해지합니다.\n주문을 멈추고 목록에서 빼요(기록은 남음). 계속할까요?')) return;
     body = { op: 'acct_req', action: 'CLOSE', id: d.dataset.id, confirm: '해지' };
   } else if (what === 'sim') {
-    if (!confirm(d.dataset.id + '를 모의로 내립니다.\n바로 실제 주문이 멈추고 계산·기록만 해요. 계속할까요?')) return;
+    if (!confirm(d.dataset.id + '를 조회 전용으로 내립니다.\n바로 실제 주문이 멈추고 조회·계산·기록만 해요. 계속할까요?')) return;
     body = { op: 'acct_req', action: 'SIM', id: d.dataset.id };
   }
   acctMsg('보내는 중…');
