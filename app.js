@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v12.31e';
+const APP_VER = 'v1.01a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -452,11 +452,11 @@ setInterval(() => { const el = document.getElementById('dayflow'); if (el && FLO
 function NOCMP() { const t = data && data.tabs && data.tabs['요약']; return !!(t && t.some((r) => r && r[0] === '원본 대조' && /안 함/.test(String(r[1] || '')))); }
 function NOORIG() { const t = data && data.tabs && data.tabs['요약']; return !!(t && t.some((r) => r && r[0] === '원본 사용' && /안 함/.test(String(r[1] || '')))); }
 // v12.30c (운용자 12-30 06:30~06:32): V1 외 매매(수동·다른 시스템) = V1 주문 아래 연한 묶음, 같은 수량 사고판 건 한 줄(왕복 손익)
-const EXTK = (y) => !!y && (y.kind === '수동' || y.kind === '암살자');   // RC331: V1 외 = 수동 + 암살자
+const EXTK = (y) => !!y && (y.kind === '수동' || /^암살자/.test(String(y.kind || '')));   // RC331: V1 외 = 수동 + 암살자 · RC337: '암살자(미체결)'도
 function extHtml(list) {
   const all = (list || []).filter((y) => EXTK(y));
   if (!all.length) return '';
-  const asn = all.filter((y) => y.kind === '암살자');   // v12.30d (운용자 12-30 07:25 "모두 암살자만"): 그 밖·나누기 전 수동은 표시 안 함
+  const asn = all.filter((y) => /^암살자/.test(String(y.kind || '')));   // RC337: 암살자(미체결) = 체결 안 된 진입 주문도 같은 묶음   // v12.30d (운용자 12-30 07:25 "모두 암살자만"): 그 밖·나누기 전 수동은 표시 안 함
   return extBlock(asn, '🗡 암살자', 'ext-a');
 }
 // v12.30e (서버 RC332): 확정 종가(공식 일봉)로 계산했다면 — 계좌 주문 아래 한 줄 (기록만, 같으면 ✓)
